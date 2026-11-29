@@ -245,6 +245,128 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
   );
 
   const isMarketSnapshot = fullHref === "/market-snapshot" || meta.pageLabel === "Market Snapshot";
+  const isWatchlist = fullHref === "/watchlist" || meta.pageLabel === "Watchlist";
+
+  interface WatchlistEntry {
+    symbol: string;
+    name: string;
+    lastPrice: number;
+    targetPrice: number;
+    dayPct: number;
+    currency?: string;
+  }
+
+  const DEFAULT_WATCHLIST: WatchlistEntry[] = [
+    { symbol: "AAPL", name: "Apple Inc.", lastPrice: 234.80, targetPrice: 262.00, dayPct: 1.12, currency: "USD" },
+    { symbol: "NVDA", name: "NVIDIA Corp.", lastPrice: 142.30, targetPrice: 168.00, dayPct: 4.32, currency: "USD" },
+    { symbol: "BTC-USD", name: "Bitcoin USD", lastPrice: 96450.00, targetPrice: 115000.00, dayPct: 2.85, currency: "USD" },
+    { symbol: "005930.KS", name: "Samsung Electronics", lastPrice: 58400, targetPrice: 72000, dayPct: 0.86, currency: "KRW" },
+  ];
+
+  const [watchlist, setWatchlist] = useState<WatchlistEntry[]>(DEFAULT_WATCHLIST);
+  const [watchTickerInput, setWatchTickerInput] = useState("");
+  const [watchTargetInput, setWatchTargetInput] = useState("");
+  const [addingAsset, setAddingAsset] = useState(false);
+
+  const fmtAssetPrice = (val: number, curr = "USD") => {
+    const prefix = curr === "KRW" ? "₩" : curr === "JPY" ? "¥" : curr === "EUR" ? "€" : "$";
+    const decimals = val >= 1000 && (curr === "KRW" || curr === "JPY") ? 0 : val < 2 ? 4 : 2;
+    return prefix + val.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  };
+
+  useEffect(() => {
+    if (!isWatchlist) return;
+    try {
+      const saved = window.localStorage.getItem("orbistone_watchlist_v1");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) setWatchlist(parsed);
+      }
+    } catch {}
+  }, [isWatchlist]);
+
+  const refreshWatchlistPrices = async (listToRefresh: WatchlistEntry[]) => {
+    if (!isWatchlist || listToRefresh.length === 0) return;
+    const updated = await Promise.all(
+      listToRefresh.map(async (item) => {
+        try {
+          const res = await fetch(`/api/markets?quote=${encodeURIComponent(item.symbol)}`, { cache: "no-store" });
+          if (!res.ok) return item;
+          const data = await res.json();
+          if (data?.found && data?.quote) {
+            return {
+              ...item,
+              symbol: data.quote.symbol || item.symbol,
+              name: data.quote.name || item.name,
+              lastPrice: data.quote.price,
+              dayPct: data.quote.pct ?? item.dayPct,
+              currency: data.quote.currency || item.currency,
+            };
+          }
+        } catch {}
+        return item;
+      })
+    );
+    setWatchlist(updated);
+    try {
+      window.localStorage.setItem("orbistone_watchlist_v1", JSON.stringify(updated));
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (!isWatchlist) return;
+    refreshWatchlistPrices(watchlist);
+    const timer = window.setInterval(() => refreshWatchlistPrices(watchlist), 45000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isWatchlist, watchlist.length]);
+
+  const handleAddWatchlistAsset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = watchTickerInput.trim().toUpperCase();
+    if (!raw) return;
+    setAddingAsset(true);
+    try {
+      const res = await fetch(`/api/markets?quote=${encodeURIComponent(raw)}`, { cache: "no-store" });
+      const data = res.ok ? await res.json() : null;
+      const livePrice: number = data?.found && data?.quote?.price ? data.quote.price : 100;
+      const resolvedSymbol: string = data?.found && data?.quote?.symbol ? data.quote.symbol : raw;
+      const resolvedName: string = data?.found && data?.quote?.name ? data.quote.name : `${raw} Asset`;
+      const resolvedCurrency: string = data?.found && data?.quote?.currency ? data.quote.currency : "USD";
+      const dayPct: number = data?.found && typeof data?.quote?.pct === "number" ? data.quote.pct : 0;
+
+      const parsedTarget = parseFloat(watchTargetInput);
+      const targetPrice = Number.isFinite(parsedTarget) && parsedTarget > 0
+        ? parsedTarget
+        : Number((livePrice * 1.15).toFixed(livePrice < 2 ? 4 : 2));
+
+      const nextList = [
+        { symbol: resolvedSymbol, name: resolvedName, lastPrice: livePrice, targetPrice, dayPct, currency: resolvedCurrency },
+        ...watchlist.filter((w) => w.symbol.toUpperCase() !== resolvedSymbol.toUpperCase()),
+      ];
+      setWatchlist(nextList);
+      try {
+        window.localStorage.setItem("orbistone_watchlist_v1", JSON.stringify(nextList));
+      } catch {}
+      setWatchTickerInput("");
+      setWatchTargetInput("");
+      setActionBanner(
+        data?.found
+          ? `Added ${resolvedSymbol} (${resolvedName}) at live price ${fmtAssetPrice(livePrice, resolvedCurrency)}.`
+          : `Added ${resolvedSymbol} to watchlist.`
+      );
+    } finally {
+      setAddingAsset(false);
+    }
+  };
+
+  const handleRemoveWatchlistAsset = (sym: string) => {
+    const nextList = watchlist.filter((w) => w.symbol !== sym);
+    setWatchlist(nextList);
+    try {
+      window.localStorage.setItem("orbistone_watchlist_v1", JSON.stringify(nextList));
+    } catch {}
+  };
   const [liveKpis, setLiveKpis] = useState<Array<{ label: string; value: string; delta: string; positive: boolean }> | null>(null);
   const [liveRows, setLiveRows] = useState<Array<{ col1: string; col2: string; col3: string; col4: string; positive: boolean }> | null>(null);
   const [isRefreshingSnapshot, setIsRefreshingSnapshot] = useState(false);
@@ -309,8 +431,36 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMarketSnapshot]);
 
-  const activeKpis = isMarketSnapshot && liveKpis ? liveKpis : spec.kpis;
-  const activeRows = isMarketSnapshot && liveRows ? liveRows : spec.rows;
+  const watchlistKpis = useMemo(() => {
+    if (!isWatchlist || watchlist.length === 0) return spec.kpis;
+    const upsides = watchlist.map((w) => (w.lastPrice > 0 ? ((w.targetPrice - w.lastPrice) / w.lastPrice) * 100 : 0));
+    const avgUpside = upsides.reduce((a, b) => a + b, 0) / upsides.length;
+    const best = [...watchlist].sort((a, b) => b.dayPct - a.dayPct)[0];
+    return [
+      { label: "TRACKED ASSETS", value: String(watchlist.length), delta: "Live cross-asset feed", positive: true },
+      { label: "AVG TARGET UPSIDE", value: `${avgUpside >= 0 ? "+" : ""}${avgUpside.toFixed(1)}%`, delta: "Live vs. Target", positive: avgUpside >= 0 },
+      { label: "TOP DAILY MOVER", value: best?.symbol || "—", delta: `${(best?.dayPct ?? 0) >= 0 ? "+" : ""}${(best?.dayPct ?? 0).toFixed(2)}%`, positive: (best?.dayPct ?? 0) >= 0 },
+      { label: "ASSET COVERAGE", value: "Global", delta: "Stocks · Crypto · ETFs · FX", positive: true },
+    ];
+  }, [isWatchlist, watchlist, spec.kpis]);
+
+  const watchlistRows = useMemo(() => {
+    if (!isWatchlist) return spec.rows;
+    return watchlist.map((w) => {
+      const upsidePct = w.lastPrice > 0 ? ((w.targetPrice - w.lastPrice) / w.lastPrice) * 100 : 0;
+      return {
+        col1: `${w.symbol} — ${w.name}`,
+        col2: fmtAssetPrice(w.lastPrice, w.currency),
+        col3: fmtAssetPrice(w.targetPrice, w.currency),
+        col4: `${upsidePct >= 0 ? "+" : ""}${upsidePct.toFixed(2)}%`,
+        positive: upsidePct >= 0,
+        symbol: w.symbol,
+      };
+    });
+  }, [isWatchlist, watchlist, spec.rows]);
+
+  const activeKpis = isMarketSnapshot && liveKpis ? liveKpis : isWatchlist ? watchlistKpis : spec.kpis;
+  const activeRows = isMarketSnapshot && liveRows ? liveRows : isWatchlist ? watchlistRows : spec.rows;
   const pageNotes = notesByPage[fullHref] ?? [];
 
   const handleAddNote = (e: React.FormEvent) => {
@@ -338,7 +488,13 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => (isMarketSnapshot ? syncMarketSnapshot(true) : setActionBanner(spec.actionResult))}
+              onClick={() => {
+                if (isMarketSnapshot) syncMarketSnapshot(true);
+                else if (isWatchlist) {
+                  refreshWatchlistPrices(watchlist);
+                  setActionBanner(`Synced live prices across ${watchlist.length} watchlist assets.`);
+                } else setActionBanner(spec.actionResult);
+              }}
               className="rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-sky-500"
             >
               {isRefreshingSnapshot ? "Refreshing..." : spec.actionLabel}
@@ -378,7 +534,35 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
         </div>
 
         <div className="mt-6 rounded-xl border border-slate-800 bg-[#060e21] p-4">
-          <h2 className="text-sm font-semibold text-white">{meta.pageLabel} Data Breakdown</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-white">{meta.pageLabel} Data Breakdown</h2>
+            {isWatchlist ? (
+              <form onSubmit={handleAddWatchlistAsset} className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={watchTickerInput}
+                  onChange={(e) => setWatchTickerInput(e.target.value)}
+                  placeholder="Any ticker: NVDA, BTC-USD, ETH, 005930.KS, GC=F..."
+                  className="w-64 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-sky-500 focus:outline-none sm:w-72"
+                />
+                <input
+                  type="number"
+                  step="any"
+                  value={watchTargetInput}
+                  onChange={(e) => setWatchTargetInput(e.target.value)}
+                  placeholder="Target (opt.)"
+                  className="w-28 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={addingAsset}
+                  className="rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-60"
+                >
+                  {addingAsset ? "Adding..." : "+ Add Asset"}
+                </button>
+              </form>
+            ) : null}
+          </div>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-800 text-slate-400">
@@ -400,7 +584,17 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
                         r.positive ? "text-emerald-400" : "text-rose-400"
                       }`}
                     >
-                      {r.col4}
+                      <span>{r.col4}</span>
+                      {isWatchlist && "symbol" in r && r.symbol ? (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveWatchlistAsset(String(r.symbol))}
+                          title="Remove from watchlist"
+                          className="ml-3 rounded border border-slate-700 px-1.5 py-0.5 text-[10px] font-medium text-slate-400 hover:border-rose-500/50 hover:text-rose-300"
+                        >
+                          Remove
+                        </button>
+                      ) : null}
                     </td>
                   </tr>
                 ))}

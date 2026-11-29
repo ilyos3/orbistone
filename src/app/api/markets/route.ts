@@ -224,10 +224,53 @@ async function fetchYahooMover(item: (typeof MOVER_UNIVERSE)[number]): Promise<L
   }
 }
 
+async function fetchUniversalQuote(rawSymbol: string) {
+  const cleaned = rawSymbol.trim().toUpperCase();
+  if (!cleaned) return null;
+
+  const candidates = cleaned.includes("-") || cleaned.includes(".") || cleaned.includes("=") || cleaned.startsWith("^")
+    ? [cleaned]
+    : [cleaned, `${cleaned}-USD`];
+
+  for (const sym of candidates) {
+    try {
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=15m`;
+      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" }, cache: "no-store" });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const meta = json?.chart?.result?.[0]?.meta;
+      const price: number | undefined = meta?.regularMarketPrice;
+      const prev: number | undefined = meta?.chartPreviousClose ?? meta?.previousClose;
+      if (typeof price !== "number" || !Number.isFinite(price)) continue;
+
+      const pct = typeof prev === "number" && prev > 0 ? ((price - prev) / prev) * 100 : 0;
+      return {
+        symbol: meta?.symbol || sym,
+        name: meta?.longName || meta?.shortName || sym,
+        currency: meta?.currency || "USD",
+        instrumentType: meta?.instrumentType || "EQUITY",
+        price,
+        pct,
+      };
+    } catch {}
+  }
+  return null;
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("q") ?? undefined;
   const assetClass = searchParams.get("assetClass") ?? undefined;
+  const quoteSymbol = searchParams.get("quote") ?? undefined;
+
+  if (quoteSymbol) {
+    const quote = await fetchUniversalQuote(quoteSymbol);
+    return NextResponse.json({
+      found: Boolean(quote),
+      quote,
+      updatedAt: new Date().toISOString(),
+    });
+  }
 
   const providerStatus = getMarketProviderStatus();
   const instruments = filterInstrumentsByQuery(
