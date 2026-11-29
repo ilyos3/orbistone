@@ -302,6 +302,19 @@ export function DashboardOverview() {
   return (
     <div className="space-y-5">
 <section className="relative overflow-hidden rounded-2xl border border-sky-500/20 bg-gradient-to-br from-[#060f24] via-[#0a1938] to-[#07132b] px-6 py-8 shadow-xl sm:px-8">
+        <img
+          src="https://images.unsplash.com/photo-1534430480872-3498386e7856?auto=format&fit=crop&w=1600&q=85"
+          alt="Lower Manhattan Financial District"
+          className="pointer-events-none absolute inset-y-0 right-0 h-full w-3/4 object-cover object-center opacity-50 mix-blend-luminosity"
+          style={{
+            WebkitMaskImage: "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,1) 100%)",
+            maskImage: "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,1) 100%)",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060f24] via-[#060f24]/85 to-sky-950/35"
+        />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-30"
