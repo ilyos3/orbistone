@@ -9,7 +9,7 @@ interface TradingViewAdvancedWidgetProps {
 
 export function TradingViewAdvancedWidget({
   symbol = "FOREXCOM:SPXUSD",
-  height = 620,
+  height = 680,
 }: TradingViewAdvancedWidgetProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -30,7 +30,9 @@ export function TradingViewAdvancedWidget({
     script.type = "text/javascript";
     script.async = true;
     script.innerHTML = JSON.stringify({
-      autosize: true,
+      autosize: false,
+      width: "100%",
+      height,
       symbol,
       interval: "D",
       timezone: "Etc/UTC",
@@ -61,7 +63,7 @@ export function TradingViewAdvancedWidget({
     <div
       ref={containerRef}
       className="tradingview-widget-container w-full overflow-hidden rounded-2xl border border-slate-800/90 bg-[#060e21]"
-      style={{ height: `${height}px` }}
+      style={{ height: `${height}px`, minHeight: `${height}px` }}
     />
   );
 }
