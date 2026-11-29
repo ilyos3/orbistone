@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { OrbistoneNav } from "@/components/layout/OrbistoneNav";
 
 const TRADES = [
   { id: "TRD-104", ticker: "NVDA", side: "BUY", qty: 25, entry: "$136.40", mark: "$142.29", pnl: "+4.32%", up: true },
@@ -15,17 +14,18 @@ export function TradingPageView() {
   const [ticker, setTicker] = useState("AAPL");
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
   const [shares, setShares] = useState("15");
+  const [note, setNote] = useState("Breakout above 20-day moving average with volume confirmation.");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   return (
     <div className="space-y-5">
-<section className="rounded-2xl border border-slate-800/85 bg-[#091227]/95 p-6">
+      <section className="rounded-2xl border border-slate-800/85 bg-[#091227]/95 p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="text-xs font-semibold text-sky-400">05 · TRADING</span>
-            <h1 className="text-2xl font-bold text-white mt-0.5">Trading Workbench</h1>
-            <p className="text-sm text-slate-400 mt-1">
-              Simulator · Trading Journal · Trade Analytics
+            <h1 className="mt-0.5 text-2xl font-bold text-white">Trading Workbench</h1>
+            <p className="mt-1 text-sm text-slate-300">
+              Simulator · Trading Journal · Trade Analytics · <span className="text-amber-300">Sample data</span>
             </p>
           </div>
           <div className="flex gap-1 rounded-lg bg-slate-900 p-1 text-xs">
@@ -35,7 +35,7 @@ export function TradingPageView() {
                 type="button"
                 onClick={() => setTab(t)}
                 className={`rounded-md px-3 py-1.5 font-semibold transition ${
-                  tab === t ? "bg-sky-600 text-white" : "text-slate-400 hover:text-white"
+                  tab === t ? "bg-sky-500 text-slate-950" : "text-slate-300 hover:text-white"
                 }`}
               >
                 {t}
@@ -49,7 +49,7 @@ export function TradingPageView() {
             <h2 className="text-sm font-semibold text-white">Order Ticket (Paper Simulator)</h2>
             <div className="mt-3 space-y-3 text-xs">
               <div>
-                <label className="text-slate-400 block mb-1">Symbol</label>
+                <label className="mb-1 block text-slate-300">Symbol</label>
                 <input
                   value={ticker}
                   onChange={(e) => setTicker(e.target.value.toUpperCase())}
@@ -61,7 +61,7 @@ export function TradingPageView() {
                   type="button"
                   onClick={() => setSide("BUY")}
                   className={`rounded-lg py-2 font-semibold ${
-                    side === "BUY" ? "bg-emerald-600 text-white" : "bg-slate-900 text-slate-400"
+                    side === "BUY" ? "bg-emerald-500 text-slate-950" : "bg-slate-900 text-slate-300"
                   }`}
                 >
                   BUY
@@ -70,14 +70,14 @@ export function TradingPageView() {
                   type="button"
                   onClick={() => setSide("SELL")}
                   className={`rounded-lg py-2 font-semibold ${
-                    side === "SELL" ? "bg-rose-600 text-white" : "bg-slate-900 text-slate-400"
+                    side === "SELL" ? "bg-rose-500 text-white" : "bg-slate-900 text-slate-300"
                   }`}
                 >
                   SELL
                 </button>
               </div>
               <div>
-                <label className="text-slate-400 block mb-1">Quantity</label>
+                <label className="mb-1 block text-slate-300">Quantity</label>
                 <input
                   type="number"
                   value={shares}
@@ -88,50 +88,80 @@ export function TradingPageView() {
               <button
                 type="button"
                 onClick={() => setStatusMsg(`Simulated ${side} ${shares} ${ticker} order logged.`)}
-                className="w-full rounded-lg bg-sky-600 py-2.5 font-semibold text-white hover:bg-sky-500"
+                className="w-full rounded-lg bg-sky-500 py-2.5 font-semibold text-slate-950 hover:bg-sky-400"
               >
-                Execute Simulated Order
+                Submit Simulated Order
               </button>
-              {statusMsg && <p className="text-emerald-400 font-medium">{statusMsg}</p>}
+              {statusMsg ? (
+                <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-300">
+                  {statusMsg}
+                </p>
+              ) : null}
             </div>
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-[#060e21] p-4 lg:col-span-7">
-            <h2 className="text-sm font-semibold text-white">{tab} — Recent Executions</h2>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 text-slate-400">
-                  <tr>
-                    <th className="py-2">ID</th>
-                    <th className="py-2">Asset</th>
-                    <th className="py-2">Side</th>
-                    <th className="py-2">Qty</th>
-                    <th className="py-2">Entry</th>
-                    <th className="py-2">Last</th>
-                    <th className="py-2 text-right">Return</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/70">
-                  {TRADES.map((tr) => (
-                    <tr key={tr.id}>
-                      <td className="py-2.5 text-slate-400">{tr.id}</td>
-                      <td className="py-2.5 font-semibold text-white">{tr.ticker}</td>
-                      <td className="py-2.5 text-sky-300">{tr.side}</td>
-                      <td className="py-2.5 tabular-nums text-slate-300">{tr.qty}</td>
-                      <td className="py-2.5 tabular-nums text-slate-300">{tr.entry}</td>
-                      <td className="py-2.5 tabular-nums text-slate-200">{tr.mark}</td>
-                      <td
-                        className={`py-2.5 tabular-nums text-right font-semibold ${
-                          tr.up ? "text-emerald-400" : "text-rose-400"
-                        }`}
-                      >
-                        {tr.pnl}
-                      </td>
+            <h2 className="text-sm font-semibold text-white">{tab}</h2>
+            {tab === "Simulator" ? (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-800 text-slate-400">
+                      <th className="py-2">Order</th>
+                      <th className="py-2">Ticker</th>
+                      <th className="py-2">Side</th>
+                      <th className="py-2">Qty</th>
+                      <th className="py-2">Entry</th>
+                      <th className="py-2">Mark</th>
+                      <th className="py-2 text-right">Return</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {TRADES.map((tr) => (
+                      <tr key={tr.id} className="border-b border-slate-800/60 text-slate-200">
+                        <td className="py-2.5 font-mono text-[11px] text-slate-400">{tr.id}</td>
+                        <td className="py-2.5 font-semibold text-white">{tr.ticker}</td>
+                        <td className="py-2.5">{tr.side}</td>
+                        <td className="py-2.5">{tr.qty}</td>
+                        <td className="py-2.5">{tr.entry}</td>
+                        <td className="py-2.5">{tr.mark}</td>
+                        <td className={`py-2.5 text-right font-semibold ${tr.up ? "text-emerald-400" : "text-rose-400"}`}>
+                          {tr.pnl}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : tab === "Trading Journal" ? (
+              <div className="mt-3 space-y-3 text-xs text-slate-200">
+                <textarea
+                  rows={3}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-900 p-3 text-white"
+                />
+                <div className="rounded-lg border border-slate-800 bg-[#091227] p-3">
+                  <p className="font-semibold text-white">Recent Setup Note</p>
+                  <p className="mt-1 text-slate-300">{note}</p>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+                <div className="rounded-lg border border-slate-800 bg-[#091227] p-3">
+                  <p className="text-slate-400">Win Rate</p>
+                  <p className="mt-1 text-lg font-bold text-emerald-400">68.4%</p>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-[#091227] p-3">
+                  <p className="text-slate-400">Avg Risk / Reward</p>
+                  <p className="mt-1 text-lg font-bold text-white">1 : 2.15</p>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-[#091227] p-3">
+                  <p className="text-slate-400">Profit Factor</p>
+                  <p className="mt-1 text-lg font-bold text-sky-400">1.84</p>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>
