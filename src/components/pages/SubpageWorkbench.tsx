@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { TradingViewAdvancedWidget } from "@/components/charts/TradingViewAdvancedWidget";
 import Link from "next/link";
 import { NAV_ITEMS, EXTRA_NAV_GROUPS } from "@/lib/constants/navigation";
 
@@ -321,6 +320,8 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
   const marketTabConfig = MARKET_TAB_CONFIG[meta.pageLabel] ?? null;
   const isGlobalExchanges = meta.pageLabel === "Global Exchanges";
   const isEconomicCalendar = meta.pageLabel === "Economic Calendar";
+  const isMarketScreener = meta.pageLabel === "Market Screener";
+  const [screenerFilter, setScreenerFilter] = useState<"ALL" | "GAINERS" | "DECLINERS">("ALL");
 
   const [marketSubQuotes, setMarketSubQuotes] = useState<
     Array<{ symbol: string; label: string; venue: string; currency: string; price: number; pct: number }>
@@ -705,11 +706,15 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
       { label: "SESSION BREADTH", value: `${advancers} / ${list.length}`, delta: "Advancing vs. total", positive: advancers >= list.length / 2 },
       { label: "WEAKEST MOVER", value: laggard ? laggard.symbol : "—", delta: laggard ? `${laggard.pct >= 0 ? "+" : ""}${laggard.pct.toFixed(2)}%` : "0.00%", positive: (laggard?.pct ?? 0) >= 0 },
     ];
-  }, [marketTabConfig, marketSubQuotes]);
+  }, [marketTabConfig, marketSubQuotes, isMarketScreener, screenerFilter]);
 
   const marketSubRows = useMemo(() => {
     if (!marketTabConfig) return null;
-    const list = marketSubQuotes.length > 0 ? marketSubQuotes : marketTabConfig.items.map((i) => ({ ...i, price: i.fallback, pct: 0 }));
+    let list = marketSubQuotes.length > 0 ? marketSubQuotes : marketTabConfig.items.map((i) => ({ ...i, price: i.fallback, pct: 0 }));
+    if (isMarketScreener) {
+      if (screenerFilter === "GAINERS") list = list.filter((i) => i.pct >= 0);
+      if (screenerFilter === "DECLINERS") list = list.filter((i) => i.pct < 0);
+    }
     return list.map((item) => ({
       col1: `${item.symbol} — ${item.label}`,
       col2: item.venue,
@@ -866,8 +871,23 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
         <div className="mt-6 rounded-xl border border-slate-800 bg-[#060e21] p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-white">{meta.pageLabel} Data Breakdown</h2>
-            {marketTabConfig ? (
-        <TradingViewAdvancedWidget symbol={marketTabConfig.tvSymbol} height={460} />
+            {isMarketScreener ? (
+        <div className="mb-4 flex items-center gap-2">
+          {(["ALL", "GAINERS", "DECLINERS"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setScreenerFilter(mode)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                screenerFilter === mode
+                  ? "bg-sky-500 text-slate-950"
+                  : "border border-slate-700 bg-[#060e21] text-slate-300 hover:text-white"
+              }`}
+            >
+              {mode === "ALL" ? "All Screened Assets" : mode === "GAINERS" ? "Session Gainers" : "Session Decliners"}
+            </button>
+          ))}
+        </div>
       ) : null}
 
       {isWatchlist ? (
