@@ -5,6 +5,7 @@ import { OrbistoneNav } from "@/components/layout/OrbistoneNav";
 import Link from "next/link";
 import {
   TrendingUp,
+  Building2,
   Globe,
   Briefcase,
   FileText,
@@ -300,49 +301,51 @@ export function DashboardOverview() {
 
   return (
     <div className="space-y-5">
-<section className="relative overflow-hidden rounded-2xl border border-slate-800/80 bg-gradient-to-br from-[#07132b] via-[#0b1d42] to-[#081530] px-6 py-8 sm:px-8">
+<section className="relative overflow-hidden rounded-2xl border border-slate-800/80 bg-[#07132b] px-6 py-8 sm:px-8">
+        <img
+          src="https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=1600&q=80"
+          alt="Financial District Skyline"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover object-right opacity-45 blur-[2px]"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060e22]/95 via-[#07132c]/80 to-[#07132c]/45" />
         <svg
           aria-hidden="true"
           viewBox="0 0 900 260"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-65"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
           preserveAspectRatio="xMaxYMid slice"
         >
-          <defs>
-            <radialGradient id="orbGlow1" cx="80%" cy="35%" r="50%">
-              <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#07132b" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="orbGlow2" cx="62%" cy="80%" r="45%">
-              <stop offset="0%" stopColor="#10b981" stopOpacity="0.20" />
-              <stop offset="100%" stopColor="#07132b" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <rect width="900" height="260" fill="url(#orbGlow1)" />
-          <rect width="900" height="260" fill="url(#orbGlow2)" />
-          <g stroke="#38bdf8" strokeOpacity="0.16" fill="none">
-            <circle cx="720" cy="130" r="190" strokeWidth="1" />
-            <circle cx="720" cy="130" r="135" strokeWidth="1" strokeDasharray="6 6" />
-            <circle cx="720" cy="130" r="80" strokeWidth="1.2" />
-            <path d="M 480 220 Q 610 120 880 55" strokeWidth="1.5" stroke="#34d399" strokeOpacity="0.32" />
-            <path d="M 520 245 Q 660 155 895 115" strokeWidth="1.2" stroke="#38bdf8" strokeOpacity="0.28" />
+          <g stroke="#38bdf8" strokeOpacity="0.18" fill="none">
+            <circle cx="740" cy="130" r="175" strokeWidth="1" />
+            <circle cx="740" cy="130" r="120" strokeWidth="1" strokeDasharray="5 5" />
+            <path d="M 520 225 Q 650 125 890 60" strokeWidth="1.5" stroke="#34d399" strokeOpacity="0.32" />
           </g>
         </svg>
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            {isLoading ? (
-              <div className="h-9 w-72 animate-pulse rounded-xl bg-slate-800/80" />
-            ) : profile.isAuthenticated ? (
-              <h1 className="text-2xl font-bold tracking-tight text-white sm:text-[34px]">
-                Welcome back, {profile.firstName}!
-              </h1>
-            ) : (
-              <h1 className="text-2xl font-bold tracking-tight text-white sm:text-[34px]">
-                Welcome to Orbistone
-              </h1>
-            )}
-            <p className="mt-1.5 text-sm text-slate-300 sm:text-[15px]">
-              Explore markets. Analyze value. Build wealth.
-            </p>
+          <div className="flex items-start gap-4">
+            <div className="mt-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-400/35 bg-[#0c1d3d]/90 text-sky-300 shadow-lg ring-1 ring-white/10">
+              <Building2 className="h-6 w-6" />
+            </div>
+            <div>
+              <div className="mb-1 inline-flex items-center gap-2 rounded-full border border-sky-400/25 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-sky-300 uppercase">
+                <span>Orbistone</span>
+                <span className="text-slate-500">•</span>
+                <span>Financial Intelligence</span>
+              </div>
+              {isLoading ? (
+                <div className="h-9 w-72 animate-pulse rounded-xl bg-slate-800/80" />
+              ) : profile.isAuthenticated ? (
+                <h1 className="text-2xl font-bold tracking-tight text-white sm:text-[34px]">
+                  Welcome back, {profile.firstName}!
+                </h1>
+              ) : (
+                <h1 className="text-2xl font-bold tracking-tight text-white sm:text-[34px]">
+                  Welcome to Orbistone
+                </h1>
+              )}
+              <p className="mt-1.5 text-sm text-slate-300 sm:text-[15px]">
+                Explore markets. Analyze value. Build wealth.
+              </p>
+            </div>
           </div>
           {!isLoading && !profile.isAuthenticated ? (
             <button
