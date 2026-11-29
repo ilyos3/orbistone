@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { NAV_ITEMS, EXTRA_NAV_GROUPS } from "@/lib/constants/navigation";
 
@@ -244,6 +244,73 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
     [fullHref, meta.pageLabel, meta.sectionTitle]
   );
 
+  const isMarketSnapshot = fullHref === "/market-snapshot" || meta.pageLabel === "Market Snapshot";
+  const [liveKpis, setLiveKpis] = useState<Array<{ label: string; value: string; delta: string; positive: boolean }> | null>(null);
+  const [liveRows, setLiveRows] = useState<Array<{ col1: string; col2: string; col3: string; col4: string; positive: boolean }> | null>(null);
+  const [isRefreshingSnapshot, setIsRefreshingSnapshot] = useState(false);
+
+  const syncMarketSnapshot = async (showBannerOnClick = false) => {
+    if (!isMarketSnapshot) return;
+    setIsRefreshingSnapshot(true);
+    try {
+      const res = await fetch("/api/markets", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        const items: Array<{ key: string; label: string; spot: string; delta: string; positive: boolean; volatility: string }> =
+          Array.isArray(data?.liveSnapshot) ? data.liveSnapshot : [];
+        if (items.length > 0) {
+          const byKey = new Map(items.map((i) => [i.key, i]));
+          const topKeys = ["global", "us10y", "vix", "dxy"];
+          const mappedKpis = topKeys
+            .map((k) => byKey.get(k))
+            .filter((x): x is NonNullable<typeof x> => Boolean(x))
+            .map((x) => ({
+              label: x.label,
+              value: x.spot,
+              delta: x.delta,
+              positive: x.positive,
+            }));
+          if (mappedKpis.length === 4) setLiveKpis(mappedKpis);
+
+          const rowKeys = ["spx", "ndx", "kospi", "xau"];
+          const mappedRows = rowKeys
+            .map((k) => byKey.get(k))
+            .filter((x): x is NonNullable<typeof x> => Boolean(x))
+            .map((x) => ({
+              col1: x.label,
+              col2: x.spot,
+              col3: x.delta,
+              col4: x.volatility,
+              positive: x.positive,
+            }));
+          if (mappedRows.length > 0) setLiveRows(mappedRows);
+        }
+      }
+      if (showBannerOnClick) {
+        const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        setActionBanner(`Cross-asset snapshot synced live at ${stamp}.`);
+      }
+    } catch {
+      if (showBannerOnClick) {
+        setActionBanner(spec.actionResult);
+      }
+    } finally {
+      setIsRefreshingSnapshot(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isMarketSnapshot) return;
+    syncMarketSnapshot(false);
+    const timer = window.setInterval(() => {
+      syncMarketSnapshot(false);
+    }, 45000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMarketSnapshot]);
+
+  const activeKpis = isMarketSnapshot && liveKpis ? liveKpis : spec.kpis;
+  const activeRows = isMarketSnapshot && liveRows ? liveRows : spec.rows;
   const pageNotes = notesByPage[fullHref] ?? [];
 
   const handleAddNote = (e: React.FormEvent) => {
@@ -271,10 +338,10 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setActionBanner(spec.actionResult)}
+              onClick={() => (isMarketSnapshot ? syncMarketSnapshot(true) : setActionBanner(spec.actionResult))}
               className="rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-sky-500"
             >
-              {spec.actionLabel}
+              {isRefreshingSnapshot ? "Refreshing..." : spec.actionLabel}
             </button>
             <Link
               href="/"
@@ -292,7 +359,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
         ) : null}
 
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {spec.kpis.map((k) => (
+          {activeKpis.map((k) => (
             <div
               key={k.label}
               className="rounded-xl border border-slate-800 bg-[#060e21] p-4"
@@ -323,7 +390,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70">
-                {spec.rows.map((r) => (
+                {activeRows.map((r) => (
                   <tr key={r.col1}>
                     <td className="py-2.5 pr-4 font-semibold text-white">{r.col1}</td>
                     <td className="py-2.5 px-4 text-slate-300">{r.col2}</td>

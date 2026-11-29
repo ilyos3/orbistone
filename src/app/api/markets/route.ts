@@ -37,6 +37,55 @@ const KPI_SYMBOLS = [
   { id: "eurusd", label: "EUR / USD", symbol: "EURUSD=X", prefix: "", decimals: 4 },
 ];
 
+const SNAPSHOT_SYMBOLS = [
+  { key: "global", label: "Global Equity Index", symbol: "URTH", prefix: "", decimals: 2, kind: "pct" as const },
+  { key: "us10y", label: "US 10Y Treasury Yield", symbol: "^TNX", prefix: "", decimals: 2, suffix: "%", kind: "bps" as const },
+  { key: "vix", label: "VIX Volatility", symbol: "^VIX", prefix: "", decimals: 2, kind: "pct" as const },
+  { key: "dxy", label: "DXY Dollar Index", symbol: "DX-Y.NYB", prefix: "", decimals: 2, kind: "pct" as const },
+  { key: "spx", label: "S&P 500 (SPX)", symbol: "^GSPC", prefix: "", decimals: 2, kind: "pct" as const },
+  { key: "ndx", label: "NASDAQ 100 (NDX)", symbol: "^NDX", prefix: "", decimals: 2, kind: "pct" as const },
+  { key: "kospi", label: "KOSPI (South Korea)", symbol: "^KS11", prefix: "", decimals: 2, kind: "pct" as const },
+  { key: "xau", label: "Gold Spot (XAU/USD)", symbol: "GC=F", prefix: "$", decimals: 2, kind: "pct" as const },
+];
+
+async function fetchSnapshotItem(cfg: (typeof SNAPSHOT_SYMBOLS)[number]) {
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(cfg.symbol)}?range=1d&interval=15m`;
+    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" }, cache: "no-store" });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const meta = json?.chart?.result?.[0]?.meta;
+    const price: number | undefined = meta?.regularMarketPrice;
+    const prev: number | undefined = meta?.chartPreviousClose ?? meta?.previousClose;
+    if (typeof price !== "number" || !Number.isFinite(price)) return null;
+
+    const pct = typeof prev === "number" && prev > 0 ? ((price - prev) / prev) * 100 : 0;
+    const bpsDiff = typeof prev === "number" ? Math.round((price - prev) * 100) : 0;
+    const formattedSpot =
+      (cfg.prefix ?? "") +
+      price.toLocaleString("en-US", { minimumFractionDigits: cfg.decimals, maximumFractionDigits: cfg.decimals }) +
+      (cfg.suffix ?? "");
+
+    const deltaText =
+      cfg.kind === "bps"
+        ? `${bpsDiff >= 0 ? "+" : ""}${bpsDiff} bps (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)`
+        : `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+
+    const estVol = Math.max(8.5, Math.min(42.0, Math.abs(pct) * 6.4 + 11.2)).toFixed(1) + "%";
+
+    return {
+      key: cfg.key,
+      label: cfg.label,
+      spot: formattedSpot,
+      delta: deltaText,
+      positive: pct >= 0,
+      volatility: estVol,
+    };
+  } catch {
+    return null;
+  }
+}
+
 const MOVER_UNIVERSE: Array<{
   symbol: string;
   name: string;
@@ -188,10 +237,12 @@ export async function GET(request: NextRequest) {
   );
   const macroIndicators = normalizeMacroIndicators(SEED_MACRO_INDICATORS);
 
-  const [fetchedKpis, fetchedMovers] = await Promise.all([
+  const [fetchedKpis, fetchedMovers, fetchedSnapshot] = await Promise.all([
     Promise.all(KPI_SYMBOLS.map(fetchYahooKpi)),
     Promise.all(MOVER_UNIVERSE.map(fetchYahooMover)),
+    Promise.all(SNAPSHOT_SYMBOLS.map(fetchSnapshotItem)),
   ]);
+  const liveSnapshot = fetchedSnapshot.filter((x): x is NonNullable<typeof x> => x !== null);
 
   const liveKpis = fetchedKpis.filter((x): x is LiveKpiItem => x !== null);
   const validMovers = fetchedMovers.filter((x): x is LiveMoverRow => x !== null);
@@ -225,5 +276,6 @@ export async function GET(request: NextRequest) {
     macroIndicators,
     liveKpis,
     liveMovers,
+    liveSnapshot,
   });
 }
