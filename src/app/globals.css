@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@theme inline{--font-sans:var(--font-inter),ui-sans-serif,system-ui,sans-serif;--font-mono:var(--font-jetbrains-mono),ui-monospace,SFMono-Regular,monospace;}
+.tabular-nums{font-variant-numeric:tabular-nums;}
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:#060d1f;}
+::-webkit-scrollbar-thumb{background:#1e293b;border-radius:9999px;}
