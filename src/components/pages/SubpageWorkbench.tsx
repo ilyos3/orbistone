@@ -264,6 +264,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
   ];
 
   const [watchlist, setWatchlist] = useState<WatchlistEntry[]>(DEFAULT_WATCHLIST);
+  const [watchlistHydrated, setWatchlistHydrated] = useState(false);
   const [watchTickerInput, setWatchTickerInput] = useState("");
   const [watchTargetInput, setWatchTargetInput] = useState("");
   const [addingAsset, setAddingAsset] = useState(false);
@@ -273,17 +274,6 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
     const decimals = val >= 1000 && (curr === "KRW" || curr === "JPY") ? 0 : val < 2 ? 4 : 2;
     return prefix + val.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   };
-
-  useEffect(() => {
-    if (!isWatchlist) return;
-    try {
-      const saved = window.localStorage.getItem("orbistone_watchlist_v1");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) setWatchlist(parsed);
-      }
-    } catch {}
-  }, [isWatchlist]);
 
   const refreshWatchlistPrices = async (listToRefresh: WatchlistEntry[]) => {
     if (!isWatchlist || listToRefresh.length === 0) return;
@@ -314,12 +304,34 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
   };
 
   useEffect(() => {
-    if (!isWatchlist) return;
-    refreshWatchlistPrices(watchlist);
+    if (!isWatchlist) {
+      setWatchlistHydrated(false);
+      return;
+    }
+    let initialList = DEFAULT_WATCHLIST;
+    try {
+      const saved = window.localStorage.getItem("orbistone_watchlist_v1");
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          initialList = parsed;
+        }
+      }
+    } catch {}
+    setWatchlist(initialList);
+    setWatchlistHydrated(true);
+    if (initialList.length > 0) {
+      refreshWatchlistPrices(initialList);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isWatchlist]);
+
+  useEffect(() => {
+    if (!isWatchlist || !watchlistHydrated || watchlist.length === 0) return;
     const timer = window.setInterval(() => refreshWatchlistPrices(watchlist), 45000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isWatchlist, watchlist.length]);
+  }, [isWatchlist, watchlistHydrated, watchlist]);
 
   const handleAddWatchlistAsset = async (e: React.FormEvent) => {
     e.preventDefault();
