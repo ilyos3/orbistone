@@ -281,9 +281,54 @@ export function DashboardOverview() {
   const [activeHub, setActiveHub] = useState<(typeof PRIMARY_HUBS)[number] | null>(null);
   const [moverTab, setMoverTab] = useState<"Gainers" | "Losers" | "Most Active">("Gainers");
   const [mounted, setMounted] = useState(false);
+  const [kpis, setKpis] = useState(KPIS);
+  const [isLiveFeed, setIsLiveFeed] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<string>("");
 
   useEffect(() => {
     setMounted(true);
+    let active = true;
+
+    const refreshLiveMarkets = async () => {
+      try {
+        const res = await fetch("/api/markets", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!active || !Array.isArray(data?.liveKpis) || data.liveKpis.length === 0) return;
+
+        setKpis((prev) =>
+          prev.map((item) => {
+            const live = data.liveKpis.find((k: { id: string }) => k.id === item.id);
+            if (!live) return item;
+            return {
+              ...item,
+              value: live.value,
+              change: live.change,
+              up: live.up,
+              stroke: live.up ? (item.id === "gold" ? "#f59e0b" : "#34d399") : "#f87171",
+              fill: live.up
+                ? item.id === "gold"
+                  ? "rgba(245, 158, 11, 0.16)"
+                  : "rgba(52, 211, 153, 0.16)"
+                : "rgba(248, 113, 113, 0.16)",
+              line: live.line,
+              area: live.area,
+            };
+          })
+        );
+        setIsLiveFeed(true);
+        setLastUpdated(
+          new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        );
+      } catch {}
+    };
+
+    refreshLiveMarkets();
+    const timer = window.setInterval(refreshLiveMarkets, 45000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, []);
 
   const countryPaths = useMemo(() => {
@@ -387,7 +432,7 @@ export function DashboardOverview() {
       </section>
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {KPIS.map((kpi) => (
+        {kpis.map((kpi) => (
           <div
             key={kpi.id}
             className="rounded-2xl border border-slate-800/85 bg-[#091227]/95 p-4 shadow-md"
@@ -432,7 +477,16 @@ export function DashboardOverview() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <Globe className="h-4 w-4 text-sky-400" />
-              <h2 className="text-[15px] font-semibold text-white">Global Market Overview <span className="ml-2 rounded border border-slate-700/80 bg-slate-800/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">Sample data</span></h2>
+              <h2 className="text-[15px] font-semibold text-white">Global Market Overview {isLiveFeed ? (
+                  <span className="ml-2 inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                    Live · {lastUpdated}
+                  </span>
+                ) : (
+                  <span className="ml-2 rounded border border-slate-700/80 bg-slate-800/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
+                    Sample data
+                  </span>
+                )}</h2>
             </div>
             <div className="flex items-center gap-1 rounded-lg bg-slate-900/90 p-1 text-[11px]">
               {["1D", "1W", "1M", "3M", "1Y"].map((tf) => (
