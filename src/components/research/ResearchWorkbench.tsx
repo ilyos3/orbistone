@@ -156,6 +156,19 @@ export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
         ...list.filter((item: { symbol?: string }) => String(item.symbol || "").toUpperCase() !== sym),
       ];
       window.localStorage.setItem("orbistone_watchlist_v1", JSON.stringify(next));
+      const rawAct = window.localStorage.getItem("orbistone_activity_v1");
+      const actList = rawAct ? JSON.parse(rawAct) : [];
+      window.localStorage.setItem("orbistone_activity_v1", JSON.stringify([
+        {
+          id: String(Date.now()),
+          action: "Added from Research to Watchlist",
+          detail: `${sym} (${price.toFixed(2)})`,
+          module: "Research",
+          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+          positive: true,
+        },
+        ...(Array.isArray(actList) ? actList : []),
+      ].slice(0, 25)));
       setWatchlistAddedMsg(`Added ${sym} to Watchlist`);
     } catch {
       setWatchlistAddedMsg(`Saved ${activeCompany.symbol} to Watchlist`);

@@ -246,6 +246,37 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
 
   const isMarketSnapshot = fullHref === "/market-snapshot" || meta.pageLabel === "Market Snapshot";
   const isWatchlist = fullHref === "/watchlist" || meta.pageLabel === "Watchlist";
+  const isMyActivity = fullHref === "/my-activity" || meta.pageLabel === "My Activity";
+  const isNotifications = fullHref === "/notifications" || meta.pageLabel === "Notifications";
+
+  interface ActivityLogItem {
+    id: string;
+    action: string;
+    detail: string;
+    module: string;
+    timestamp: string;
+    positive: boolean;
+  }
+
+  const logWorkspaceActivity = (action: string, detail: string, moduleName: string, positive = true) => {
+    try {
+      const raw = window.localStorage.getItem("orbistone_activity_v1");
+      const existing: ActivityLogItem[] = raw ? JSON.parse(raw) : [];
+      const entry: ActivityLogItem = {
+        id: String(Date.now()) + Math.random().toString(36).slice(2, 6),
+        action,
+        detail,
+        module: moduleName,
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+        positive,
+      };
+      const updated = [entry, ...(Array.isArray(existing) ? existing : [])].slice(0, 25);
+      window.localStorage.setItem("orbistone_activity_v1", JSON.stringify(updated));
+      setActivityLog(updated);
+    } catch {}
+  };
+
+  const [activityLog, setActivityLog] = useState<ActivityLogItem[]>([]);
 
   interface WatchlistEntry {
     symbol: string;
@@ -304,6 +335,37 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
   };
 
   useEffect(() => {
+    try {
+      const rawAct = window.localStorage.getItem("orbistone_activity_v1");
+      if (rawAct) {
+        const parsedAct = JSON.parse(rawAct);
+        if (Array.isArray(parsedAct) && parsedAct.length > 0) {
+          setActivityLog(parsedAct);
+        } else {
+          const seedAct: ActivityLogItem[] = [
+            { id: "init-1", action: "Live Market Feed Connected", detail: "S&P 500, NASDAQ, Gold & EUR/USD streaming", module: "Dashboard", timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), positive: true },
+            { id: "init-2", action: "Cross-Asset Watchlist Active", detail: "Global equities, crypto & FX synced", module: "Watchlist", timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), positive: true },
+          ];
+          setActivityLog(seedAct);
+        }
+      } else {
+        const seedAct: ActivityLogItem[] = [
+          { id: "init-1", action: "Live Market Feed Connected", detail: "S&P 500, NASDAQ, Gold & EUR/USD streaming", module: "Dashboard", timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), positive: true },
+          { id: "init-2", action: "Cross-Asset Watchlist Active", detail: "Global equities, crypto & FX synced", module: "Watchlist", timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), positive: true },
+        ];
+        setActivityLog(seedAct);
+      }
+      if (isNotifications || isMyActivity) {
+        const savedWl = window.localStorage.getItem("orbistone_watchlist_v1");
+        if (savedWl) {
+          const parsedWl = JSON.parse(savedWl);
+          if (Array.isArray(parsedWl) && parsedWl.length > 0) setWatchlist(parsedWl);
+        }
+      }
+    } catch {}
+  }, [fullHref, isNotifications, isMyActivity]);
+
+  useEffect(() => {
     if (!isWatchlist) {
       setWatchlistHydrated(false);
       return;
@@ -360,6 +422,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
       try {
         window.localStorage.setItem("orbistone_watchlist_v1", JSON.stringify(nextList));
       } catch {}
+      logWorkspaceActivity("Added Asset to Watchlist", `${resolvedSymbol} (${fmtAssetPrice(livePrice, resolvedCurrency)})`, "Watchlist", true);
       setWatchTickerInput("");
       setWatchTargetInput("");
       setActionBanner(
@@ -373,6 +436,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
   };
 
   const handleRemoveWatchlistAsset = (sym: string) => {
+    logWorkspaceActivity("Removed Asset from Watchlist", sym, "Watchlist", false);
     const nextList = watchlist.filter((w) => w.symbol !== sym);
     setWatchlist(nextList);
     try {
@@ -422,6 +486,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
       }
       if (showBannerOnClick) {
         const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        logWorkspaceActivity("Synced Cross-Asset Snapshot", "SPX, NDX, KOSPI, Gold, US10Y, VIX, DXY", "Market Snapshot", true);
         setActionBanner(`Cross-asset snapshot synced live at ${stamp}.`);
       }
     } catch {
@@ -471,13 +536,75 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
     });
   }, [isWatchlist, watchlist, spec.rows]);
 
-  const activeKpis = isMarketSnapshot && liveKpis ? liveKpis : isWatchlist ? watchlistKpis : spec.kpis;
-  const activeRows = isMarketSnapshot && liveRows ? liveRows : isWatchlist ? watchlistRows : spec.rows;
+  const activityKpis = useMemo(() => {
+    const latest = activityLog[0];
+    return [
+      { label: "SESSION ACTIONS", value: String(activityLog.length), delta: "Live workspace audit log", positive: true },
+      { label: "TRACKED ASSETS", value: String(watchlist.length), delta: "Persisted in Watchlist", positive: true },
+      { label: "LAST ACTIVE MODULE", value: latest?.module || "Dashboard", delta: latest?.timestamp || "Active now", positive: true },
+      { label: "DATA STREAM", value: "LIVE", delta: "45s auto-refresh active", positive: true },
+    ];
+  }, [activityLog, watchlist.length]);
+
+  const activityRows = useMemo(() => {
+    return activityLog.slice(0, 8).map((item) => ({
+      col1: item.action,
+      col2: item.detail,
+      col3: `${item.module} · ${item.timestamp}`,
+      col4: item.positive ? "Recorded" : "Removed",
+      positive: item.positive,
+    }));
+  }, [activityLog]);
+
+  const notificationKpis = useMemo(() => {
+    const upsideAlerts = watchlist.filter((w) => w.lastPrice > 0 && ((w.targetPrice - w.lastPrice) / w.lastPrice) * 100 >= 10).length;
+    return [
+      { label: "ACTIVE ALERTS", value: String(watchlist.length), delta: "Real-time price monitors", positive: true },
+      { label: "TARGET UPSIDE (>10%)", value: String(upsideAlerts), delta: "Watchlist opportunities", positive: true },
+      { label: "FEED LATENCY", value: "45s", delta: "Live Yahoo Finance API", positive: true },
+      { label: "ALERT STATUS", value: "Armed", delta: "Cross-asset coverage", positive: true },
+    ];
+  }, [watchlist]);
+
+  const notificationRows = useMemo(() => {
+    return watchlist.map((w) => {
+      const upside = w.lastPrice > 0 ? ((w.targetPrice - w.lastPrice) / w.lastPrice) * 100 : 0;
+      const triggered = upside <= 0;
+      return {
+        col1: `${w.symbol} — ${w.name}`,
+        col2: `Spot ${fmtAssetPrice(w.lastPrice, w.currency)} vs Target ${fmtAssetPrice(w.targetPrice, w.currency)}`,
+        col3: `Day ${w.dayPct >= 0 ? "+" : ""}${w.dayPct.toFixed(2)}%`,
+        col4: triggered ? "Target Reached" : `+${upside.toFixed(1)}% to Target`,
+        positive: !triggered,
+      };
+    });
+  }, [watchlist]);
+
+  const activeKpis = isMarketSnapshot && liveKpis
+    ? liveKpis
+    : isWatchlist
+    ? watchlistKpis
+    : isMyActivity
+    ? activityKpis
+    : isNotifications
+    ? notificationKpis
+    : spec.kpis;
+
+  const activeRows = isMarketSnapshot && liveRows
+    ? liveRows
+    : isWatchlist
+    ? watchlistRows
+    : isMyActivity
+    ? activityRows
+    : isNotifications
+    ? notificationRows
+    : spec.rows;
   const pageNotes = notesByPage[fullHref] ?? [];
 
   const handleAddNote = (e: React.FormEvent) => {
     e.preventDefault();
     if (!note.trim()) return;
+    logWorkspaceActivity("Saved Analyst Note", note.trim().slice(0, 48), meta.pageLabel, true);
     setNotesByPage((prev) => ({
       ...prev,
       [fullHref]: [note.trim(), ...(prev[fullHref] ?? [])],
@@ -579,10 +706,10 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-800 text-slate-400">
                 <tr>
-                  <th className="py-2 pr-4">{spec.headers[0]}</th>
-                  <th className="py-2 px-4">{spec.headers[1]}</th>
-                  <th className="py-2 px-4">{spec.headers[2]}</th>
-                  <th className="py-2 pl-4 text-right">{spec.headers[3]}</th>
+                  <th className="py-2 pr-4">{isMyActivity ? "Activity Event" : isNotifications ? "Monitored Asset" : spec.headers[0]}</th>
+                  <th className="py-2 px-4">{isMyActivity ? "Details / Ticker" : isNotifications ? "Price vs. Target Trigger" : spec.headers[1]}</th>
+                  <th className="py-2 px-4">{isMyActivity ? "Module & Time" : isNotifications ? "Session Move" : spec.headers[2]}</th>
+                  <th className="py-2 pl-4 text-right">{isMyActivity ? "Status" : isNotifications ? "Alert State" : spec.headers[3]}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70">
