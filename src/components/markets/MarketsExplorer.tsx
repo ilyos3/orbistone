@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { TradingViewPriceChart, type ChartCandlePoint } from "@/components/charts/TradingViewPriceChart";
 import { OrbistoneNav } from "@/components/layout/OrbistoneNav";
 import { Search } from "lucide-react";
 import { Card } from "@/components/ui/Card";
