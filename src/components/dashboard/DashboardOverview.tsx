@@ -275,6 +275,17 @@ function renderMoverIcon(kind: string) {
   );
 }
 
+interface MoverItem {
+  symbol?: string;
+  name: string;
+  kind: string;
+  market?: "US" | "JP";
+  pct?: number;
+  change: string;
+  volume?: number;
+  volumeLabel?: string;
+}
+
 export function DashboardOverview() {
   const { profile, isLoading, setSignInModalOpen } = useUserProfile();
   const [timeframe, setTimeframe] = useState("1M");
@@ -282,6 +293,7 @@ export function DashboardOverview() {
   const [moverTab, setMoverTab] = useState<"Gainers" | "Losers" | "Most Active">("Gainers");
   const [mounted, setMounted] = useState(false);
   const [kpis, setKpis] = useState(KPIS);
+  const [movers, setMovers] = useState<Record<"Gainers" | "Losers" | "Most Active", MoverItem[]>>(MOVERS);
   const [isLiveFeed, setIsLiveFeed] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string>("");
 
@@ -294,7 +306,7 @@ export function DashboardOverview() {
         const res = await fetch("/api/markets", { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
-        if (!active || !Array.isArray(data?.liveKpis) || data.liveKpis.length === 0) return;
+        if (!active) return;
 
         setKpis((prev) =>
           prev.map((item) => {
@@ -730,11 +742,16 @@ export function DashboardOverview() {
             ))}
           </div>
           <div className="mt-3 space-y-2.5">
-            {MOVERS[moverTab].map((m) => (
+            {movers[moverTab].map((m) => (
               <div key={m.name} className="flex items-center justify-between text-xs">
                 <div className="flex min-w-0 items-center gap-2.5">
                   {renderMoverIcon(m.kind)}
-                  <span className="truncate font-medium text-slate-200">{m.name}</span>
+                  <span className="truncate font-medium text-slate-200">
+                    {m.name}
+                    {moverTab === "Most Active" && Boolean(m.volumeLabel) ? (
+                      <span className="ml-1.5 text-[10px] text-slate-400">Vol {m.volumeLabel}</span>
+                    ) : null}
+                  </span>
                 </div>
                 <span
                   className={`tabular-nums inline-flex items-center gap-0.5 font-semibold ${
