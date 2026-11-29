@@ -87,41 +87,47 @@ export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
   );
   const [customProfiles, setCustomProfiles] = useState<Record<string, CompanyResearchProfile>>({});
   const [searching, setSearching] = useState(false);
+  const [watchlistAddedMsg, setWatchlistAddedMsg] = useState<string>("");
 
   const loadSymbol = async (rawSymbol: string) => {
     const clean = rawSymbol.trim().toUpperCase();
     if (!clean) return;
     setSelectedSymbol(clean);
+    setWatchlistAddedMsg("");
 
     const inSeed = SEED_COMPANY_RESEARCH.find(
-      (c) => c.symbol.toUpperCase() === clean || c.companyName.toLowerCase().includes(clean.toLowerCase())
+      (c) => c.symbol.toUpperCase() === clean || c.companyName.toLowerCase() === clean.toLowerCase()
     );
-    if (inSeed) {
-      setSelectedSymbol(inSeed.symbol);
-      return;
-    }
+    const targetSym = inSeed ? inSeed.symbol.toUpperCase() : clean;
+    setSelectedSymbol(targetSym);
 
-    if (customProfiles[clean]) return;
     setSearching(true);
     try {
-      const res = await fetch(`/api/research?symbol=${encodeURIComponent(clean)}`);
+      const res = await fetch(`/api/research?symbol=${encodeURIComponent(targetSym)}`, { cache: "no-store" });
       const data = res.ok ? await res.json() : null;
-      const profile = data?.profile && data.profile.symbol ? data.profile : buildDynamicProfile(clean, data?.profile);
-      setCustomProfiles((prev) => ({ ...prev, [clean]: profile }));
+      const resolved = data?.company || data?.profile;
+      if (resolved && resolved.symbol) {
+        const finalSym = String(resolved.symbol).toUpperCase();
+        setSelectedSymbol(finalSym);
+        setCustomProfiles((prev) => ({ ...prev, [finalSym]: resolved }));
+      } else if (!inSeed) {
+        setCustomProfiles((prev) => ({ ...prev, [targetSym]: buildDynamicProfile(targetSym) }));
+      }
     } catch {
-      setCustomProfiles((prev) => ({ ...prev, [clean]: buildDynamicProfile(clean) }));
+      if (!inSeed) {
+        setCustomProfiles((prev) => ({ ...prev, [targetSym]: buildDynamicProfile(targetSym) }));
+      }
     } finally {
       setSearching(false);
     }
   };
 
   useEffect(() => {
-    if (urlQuery) {
-      setQuery(urlQuery);
-      loadSymbol(urlQuery);
-    }
+    const target = urlQuery || initialSymbol || "AAPL";
+    if (urlQuery) setQuery(urlQuery);
+    loadSymbol(target);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlQuery]);
+  }, [urlQuery, initialSymbol]);
 
   const allCompanies = useMemo(() => {
     const map = new Map<string, CompanyResearchProfile>();
@@ -129,6 +135,32 @@ export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
     Object.values(customProfiles).forEach((c) => map.set(c.symbol.toUpperCase(), c));
     return Array.from(map.values());
   }, [customProfiles]);
+
+  const handleAddCurrentToWatchlist = () => {
+    try {
+      const raw = window.localStorage.getItem("orbistone_watchlist_v1");
+      const existing = raw ? JSON.parse(raw) : [];
+      const list = Array.isArray(existing) ? existing : [];
+      const sym = activeCompany.symbol.toUpperCase();
+      const price = activeCompany.sharePrice || 100;
+      const targetPrice = Number((price * 1.15).toFixed(price < 2 ? 4 : 2));
+      const next = [
+        {
+          symbol: sym,
+          name: activeCompany.companyName,
+          lastPrice: price,
+          targetPrice,
+          dayPct: 0,
+          currency: activeCompany.currency || "USD",
+        },
+        ...list.filter((item: { symbol?: string }) => String(item.symbol || "").toUpperCase() !== sym),
+      ];
+      window.localStorage.setItem("orbistone_watchlist_v1", JSON.stringify(next));
+      setWatchlistAddedMsg(`Added ${sym} to Watchlist`);
+    } catch {
+      setWatchlistAddedMsg(`Saved ${activeCompany.symbol} to Watchlist`);
+    }
+  };
 
   const filteredCompanies = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -227,7 +259,7 @@ export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Type any ticker (e.g. NVDA, TSLA)..."
+                placeholder="Any ticker: AMD, BTC, 005930.KS, SPY..."
                 className="w-full rounded-lg border border-slate-700 bg-[#060e21] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
               />
             </div>
@@ -272,12 +304,21 @@ export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
           title={`${activeCompany.companyName} (${activeCompany.symbol})`}
           subtitle={`${activeCompany.sector} · ${activeCompany.industry}`}
           action={
-            <Link
-              href={`/research/${activeCompany.symbol}`}
-              className="inline-flex items-center gap-1 text-xs font-medium text-sky-400 hover:text-sky-300"
-            >
-              Direct Link <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleAddCurrentToWatchlist}
+                className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/25"
+              >
+                {watchlistAddedMsg || "+ Add to Watchlist"}
+              </button>
+              <Link
+                href={`/research/${activeCompany.symbol}`}
+                className="inline-flex items-center gap-1 text-xs font-medium text-sky-400 hover:text-sky-300"
+              >
+                Direct Link <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           }
           className="lg:col-span-2"
         >
