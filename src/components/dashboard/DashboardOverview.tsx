@@ -217,9 +217,7 @@ const MOVERS = {
 function renderKpiIcon(type: string) {
   if (type === "nq") {
     return (
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 text-xs font-black tracking-tight text-sky-400">
-        JD
-      </span>
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400"><BarChart3 className="h-4 w-4" /></span>
     );
   }
   if (type === "au") {
@@ -277,7 +275,7 @@ function renderMoverIcon(kind: string) {
 }
 
 export function DashboardOverview() {
-  const { profile } = useUserProfile();
+  const { profile, isLoading, setSignInModalOpen } = useUserProfile();
   const [timeframe, setTimeframe] = useState("1M");
   const [activeHub, setActiveHub] = useState<(typeof PRIMARY_HUBS)[number] | null>(null);
   const [moverTab, setMoverTab] = useState<"Gainers" | "Losers" | "Most Active">("Gainers");
@@ -302,20 +300,59 @@ export function DashboardOverview() {
 
   return (
     <div className="space-y-5">
-<section className="relative overflow-hidden rounded-2xl border border-slate-800/80 bg-[#07132b] px-6 py-8 sm:px-8">
-        <img
-          src="https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=1600&q=80"
-          alt="Global Financial Skyline"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-70"
-        />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060e22] via-[#07132c]/80 to-transparent" />
-        <div className="relative z-10">
-          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-[34px]">
-            Welcome back, {mounted ? profile.firstName : "John"}!
-          </h1>
-          <p className="mt-1 text-sm text-slate-200 sm:text-[15px]">
-            Explore markets. Analyze value. Build wealth.
-          </p>
+<section className="relative overflow-hidden rounded-2xl border border-slate-800/80 bg-gradient-to-br from-[#07132b] via-[#0b1d42] to-[#081530] px-6 py-8 sm:px-8">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 900 260"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-65"
+          preserveAspectRatio="xMaxYMid slice"
+        >
+          <defs>
+            <radialGradient id="orbGlow1" cx="80%" cy="35%" r="50%">
+              <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#07132b" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="orbGlow2" cx="62%" cy="80%" r="45%">
+              <stop offset="0%" stopColor="#10b981" stopOpacity="0.20" />
+              <stop offset="100%" stopColor="#07132b" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <rect width="900" height="260" fill="url(#orbGlow1)" />
+          <rect width="900" height="260" fill="url(#orbGlow2)" />
+          <g stroke="#38bdf8" strokeOpacity="0.16" fill="none">
+            <circle cx="720" cy="130" r="190" strokeWidth="1" />
+            <circle cx="720" cy="130" r="135" strokeWidth="1" strokeDasharray="6 6" />
+            <circle cx="720" cy="130" r="80" strokeWidth="1.2" />
+            <path d="M 480 220 Q 610 120 880 55" strokeWidth="1.5" stroke="#34d399" strokeOpacity="0.32" />
+            <path d="M 520 245 Q 660 155 895 115" strokeWidth="1.2" stroke="#38bdf8" strokeOpacity="0.28" />
+          </g>
+        </svg>
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            {isLoading ? (
+              <div className="h-9 w-72 animate-pulse rounded-xl bg-slate-800/80" />
+            ) : profile.isAuthenticated ? (
+              <h1 className="text-2xl font-bold tracking-tight text-white sm:text-[34px]">
+                Welcome back, {profile.firstName}!
+              </h1>
+            ) : (
+              <h1 className="text-2xl font-bold tracking-tight text-white sm:text-[34px]">
+                Welcome to Orbistone
+              </h1>
+            )}
+            <p className="mt-1.5 text-sm text-slate-300 sm:text-[15px]">
+              Explore markets. Analyze value. Build wealth.
+            </p>
+          </div>
+          {!isLoading && !profile.isAuthenticated ? (
+            <button
+              type="button"
+              onClick={() => setSignInModalOpen(true)}
+              className="rounded-xl border border-sky-400/40 bg-sky-500/15 px-4 py-2.5 text-xs font-semibold text-sky-200 backdrop-blur-xs transition hover:bg-sky-500/25"
+            >
+              Sign in to personalize workspace →
+            </button>
+          ) : null}
         </div>
       </section>
 
@@ -365,7 +402,7 @@ export function DashboardOverview() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <Globe className="h-4 w-4 text-sky-400" />
-              <h2 className="text-[15px] font-semibold text-white">Global Market Overview</h2>
+              <h2 className="text-[15px] font-semibold text-white">Global Market Overview <span className="ml-2 rounded border border-slate-700/80 bg-slate-800/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">Sample data</span></h2>
             </div>
             <div className="flex items-center gap-1 rounded-lg bg-slate-900/90 p-1 text-[11px]">
               {["1D", "1W", "1M", "3M", "1Y"].map((tf) => (

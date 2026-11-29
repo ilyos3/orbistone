@@ -65,13 +65,13 @@ export function Sidebar({
     <div className="flex h-full w-64 flex-col border-r border-slate-800/80 bg-[#050b18] text-slate-200 select-none">
       <div className="flex h-[68px] shrink-0 items-center justify-between px-5">
         <Link href="/" onClick={onCloseMobile} className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400/20 via-cyan-500/20 to-blue-600/20 ring-1 ring-emerald-400/40">
-            <img src="/images/orbistone-icon.svg" alt="Orbistone Icon" className="h-9 w-9 rounded-xl object-contain" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400/20 via-cyan-500/20 to-blue-600/20 ring-1 ring-emerald-400/40">
+            <img src="/images/orbistone-icon.svg" alt="Orbistone Icon" className="h-11 w-11 rounded-xl object-contain" />
           </div>
           <div>
-            <span className="block text-[16px] font-bold tracking-[0.14em] text-white">ORBISTONE</span>
-            <span className="block text-[9px] font-semibold tracking-[0.22em] text-slate-400">
-              GLOBAL FINANCE
+            <span className="block text-[18px] font-bold tracking-[0.14em] text-white">ORBISTONE</span>
+            <span className="block text-[8px] leading-tight font-semibold tracking-[0.14em] text-slate-400">
+              FINANCIAL INTELLIGENCE & ANALYTICS
             </span>
           </div>
         </Link>
@@ -147,7 +147,7 @@ export function Sidebar({
           className="flex w-full items-center justify-between rounded-xl p-1 text-left hover:bg-slate-900/80"
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1a2c4e] text-xs font-bold text-sky-300 ring-1 ring-sky-400/25">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1a2c4e] text-xs font-bold text-sky-300 ring-1 ring-sky-400/25">
               {profile.initials}
             </span>
             <div className="min-w-0">
