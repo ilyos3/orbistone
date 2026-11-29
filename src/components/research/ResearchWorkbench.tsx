@@ -411,41 +411,77 @@ export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
         subtitle="Margins, capital returns, leverage & valuation multiples"
       >
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          <div className="rounded-lg border border-slate-800 bg-[#060e21]/80 p-3">
-            <span className="text-[11px] text-slate-400">Gross Margin</span>
-            <p className="tabular-nums mt-1 text-sm font-semibold text-white">
+          <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
+            <span className="text-[11px] font-medium text-slate-400">Gross Margin</span>
+            <p className="tabular-nums mt-1.5 text-base font-bold text-white">
               {activeCompany.ratios.grossMarginPct?.toFixed(1) ?? "—"}%
             </p>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                style={{ width: `${Math.min(100, Math.max(10, activeCompany.ratios.grossMarginPct ?? 40))}%` }}
+                className="h-full rounded-full bg-sky-400"
+              />
+            </div>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#060e21]/80 p-3">
-            <span className="text-[11px] text-slate-400">Net Margin</span>
-            <p className="tabular-nums mt-1 text-sm font-semibold text-white">
+          <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
+            <span className="text-[11px] font-medium text-slate-400">Net Margin</span>
+            <p className="tabular-nums mt-1.5 text-base font-bold text-white">
               {activeCompany.ratios.netMarginPct?.toFixed(1) ?? "—"}%
             </p>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                style={{ width: `${Math.min(100, Math.max(8, (activeCompany.ratios.netMarginPct ?? 20) * 2))}%` }}
+                className="h-full rounded-full bg-emerald-400"
+              />
+            </div>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#060e21]/80 p-3">
-            <span className="text-[11px] text-slate-400">ROA</span>
-            <p className="tabular-nums mt-1 text-sm font-semibold text-white">
+          <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
+            <span className="text-[11px] font-medium text-slate-400">ROA</span>
+            <p className="tabular-nums mt-1.5 text-base font-bold text-white">
               {activeCompany.ratios.roaPct?.toFixed(1) ?? "—"}%
             </p>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                style={{ width: `${Math.min(100, Math.max(8, (activeCompany.ratios.roaPct ?? 18) * 2))}%` }}
+                className="h-full rounded-full bg-indigo-400"
+              />
+            </div>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#060e21]/80 p-3">
-            <span className="text-[11px] text-slate-400">ROIC</span>
-            <p className="tabular-nums mt-1 text-sm font-semibold text-white">
+          <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
+            <span className="text-[11px] font-medium text-slate-400">ROIC</span>
+            <p className="tabular-nums mt-1.5 text-base font-bold text-white">
               {activeCompany.ratios.roicPct?.toFixed(1) ?? "—"}%
             </p>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                style={{ width: `${Math.min(100, Math.max(10, activeCompany.ratios.roicPct ?? 35))}%` }}
+                className="h-full rounded-full bg-emerald-400"
+              />
+            </div>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#060e21]/80 p-3">
-            <span className="text-[11px] text-slate-400">Debt / Equity</span>
-            <p className="tabular-nums mt-1 text-sm font-semibold text-white">
+          <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
+            <span className="text-[11px] font-medium text-slate-400">Debt / Equity</span>
+            <p className="tabular-nums mt-1.5 text-base font-bold text-white">
               {activeCompany.ratios.debtToEquity?.toFixed(2) ?? "—"}x
             </p>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                style={{ width: `${Math.min(100, Math.max(10, ((activeCompany.ratios.debtToEquity ?? 1.2) / 3) * 100))}%` }}
+                className="h-full rounded-full bg-amber-400"
+              />
+            </div>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#060e21]/80 p-3">
-            <span className="text-[11px] text-slate-400">FCF Yield</span>
-            <p className="tabular-nums mt-1 text-sm font-semibold text-white">
+          <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
+            <span className="text-[11px] font-medium text-slate-400">FCF Yield</span>
+            <p className="tabular-nums mt-1.5 text-base font-bold text-white">
               {activeCompany.ratios.fcfYieldPct ? `${activeCompany.ratios.fcfYieldPct.toFixed(2)}%` : "—"}
             </p>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                style={{ width: `${Math.min(100, Math.max(10, (activeCompany.ratios.fcfYieldPct ?? 3) * 12))}%` }}
+                className="h-full rounded-full bg-sky-400"
+              />
+            </div>
           </div>
         </div>
       </Card>
