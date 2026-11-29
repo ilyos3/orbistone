@@ -301,29 +301,43 @@ export function DashboardOverview() {
 
   return (
     <div className="space-y-5">
-<section className="relative overflow-hidden rounded-2xl border border-slate-800/80 bg-[#07132b] px-6 py-8 sm:px-8">
-        <img
-          src="https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=1600&q=80"
-          alt="Financial District Skyline"
-          className="pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover object-right opacity-45 blur-[2px]"
+<section className="relative overflow-hidden rounded-2xl border border-sky-500/20 bg-gradient-to-br from-[#060f24] via-[#0a1938] to-[#07132b] px-6 py-8 shadow-xl sm:px-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-30"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 82% 28%, rgba(56, 189, 248, 0.28), transparent 46%), radial-gradient(circle at 64% 82%, rgba(16, 185, 129, 0.18), transparent 44%), linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px)",
+            backgroundSize: "100% 100%, 100% 100%, 36px 36px, 36px 36px",
+          }}
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060e22]/95 via-[#07132c]/80 to-[#07132c]/45" />
         <svg
           aria-hidden="true"
           viewBox="0 0 900 260"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80"
           preserveAspectRatio="xMaxYMid slice"
         >
-          <g stroke="#38bdf8" strokeOpacity="0.18" fill="none">
-            <circle cx="740" cy="130" r="175" strokeWidth="1" />
-            <circle cx="740" cy="130" r="120" strokeWidth="1" strokeDasharray="5 5" />
-            <path d="M 520 225 Q 650 125 890 60" strokeWidth="1.5" stroke="#34d399" strokeOpacity="0.32" />
+          <g fill="none">
+            <ellipse cx="755" cy="130" rx="185" ry="62" transform="rotate(-22 755 130)" stroke="#38bdf8" strokeOpacity="0.24" strokeWidth="1.4" />
+            <circle cx="755" cy="130" r="145" stroke="#38bdf8" strokeOpacity="0.12" strokeWidth="1" strokeDasharray="5 5" />
+            <path d="M 470 215 L 545 182 L 615 194 L 690 132 L 765 144 L 845 74 L 905 86" stroke="#34d399" strokeOpacity="0.38" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="845" cy="74" r="4.5" fill="#34d399" fillOpacity="0.8" />
           </g>
         </svg>
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="mt-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-400/35 bg-[#0c1d3d]/90 text-sky-300 shadow-lg ring-1 ring-white/10">
-              <Building2 className="h-6 w-6" />
+          <div className="flex items-center gap-4">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-sky-400/30 bg-[#050b18]/90 shadow-lg ring-1 ring-white/10">
+              <svg viewBox="0 0 120 120" className="h-11 w-11" fill="none" aria-label="Orbistone Logo">
+                <ellipse cx="60" cy="61" rx="41" ry="14" transform="rotate(-24 60 61)" stroke="#2563eb" strokeWidth="4.5" />
+                <polygon points="60,28 38,41 60,54" fill="#e2e8f0" stroke="#0f172a" strokeWidth="1.4" />
+                <polygon points="60,28 82,41 60,54" fill="#cbd5e1" stroke="#0f172a" strokeWidth="1.4" />
+                <polygon points="38,41 38,67 60,54" fill="#94a3b8" stroke="#0f172a" strokeWidth="1.4" />
+                <polygon points="38,67 60,80 60,54" fill="#64748b" stroke="#0f172a" strokeWidth="1.4" />
+                <polygon points="82,41 60,54 82,67" fill="#64748b" stroke="#0f172a" strokeWidth="1.4" />
+                <polygon points="82,67 60,80 60,54" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.4" />
+                <path d="M 24 73 C 35 84, 63 83, 89 67" stroke="#3b82f6" strokeWidth="4.5" strokeLinecap="round" />
+                <circle cx="99" cy="64" r="4.8" fill="#2563eb" />
+              </svg>
             </div>
             <div>
               <div className="mb-1 inline-flex items-center gap-2 rounded-full border border-sky-400/25 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-sky-300 uppercase">
@@ -342,7 +356,7 @@ export function DashboardOverview() {
                   Welcome to Orbistone
                 </h1>
               )}
-              <p className="mt-1.5 text-sm text-slate-300 sm:text-[15px]">
+              <p className="mt-1 text-sm text-slate-300 sm:text-[15px]">
                 Explore markets. Analyze value. Build wealth.
               </p>
             </div>
