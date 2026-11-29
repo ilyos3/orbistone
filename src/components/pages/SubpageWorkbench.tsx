@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { TradingViewAdvancedWidget } from "@/components/charts/TradingViewAdvancedWidget";
 import Link from "next/link";
 import { NAV_ITEMS, EXTRA_NAV_GROUPS } from "@/lib/constants/navigation";
 
@@ -246,6 +247,117 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
 
   const isMarketSnapshot = fullHref === "/market-snapshot" || meta.pageLabel === "Market Snapshot";
   const isWatchlist = fullHref === "/watchlist" || meta.pageLabel === "Watchlist";
+
+  const MARKET_TAB_CONFIG: Record<
+    string,
+    {
+      tvSymbol: string;
+      headers: [string, string, string, string];
+      items: Array<{ symbol: string; label: string; venue: string; currency: string; fallback: number }>;
+    }
+  > = {
+    "Market Indices": {
+      tvSymbol: "FOREXCOM:SPXUSD",
+      headers: ["Benchmark Index", "Exchange / Region", "Last Level", "Session Move"],
+      items: [
+        { symbol: "^GSPC", label: "S&P 500 Index", venue: "NYSE / US Large-Cap", currency: "USD", fallback: 5985.4 },
+        { symbol: "^NDX", label: "NASDAQ 100", venue: "NASDAQ / US Tech", currency: "USD", fallback: 21120.8 },
+        { symbol: "^DJI", label: "Dow Jones Industrial", venue: "NYSE / US Blue-Chip", currency: "USD", fallback: 44290.1 },
+        { symbol: "^KS11", label: "KOSPI Composite", venue: "KRX / South Korea", currency: "KRW", fallback: 2518.6 },
+        { symbol: "^N225", label: "Nikkei 225", venue: "TSE / Japan", currency: "JPY", fallback: 38640.0 },
+        { symbol: "^FTSE", label: "FTSE 100", venue: "LSE / United Kingdom", currency: "GBP", fallback: 8262.4 },
+      ],
+    },
+    "Forex Markets": {
+      tvSymbol: "FX:EURUSD",
+      headers: ["Currency Pair", "Market / Session", "Spot Rate", "24h Change"],
+      items: [
+        { symbol: "EURUSD=X", label: "EUR / USD", venue: "G10 Spot FX", currency: "USD", fallback: 1.0842 },
+        { symbol: "USDJPY=X", label: "USD / JPY", venue: "G10 Spot FX", currency: "JPY", fallback: 153.85 },
+        { symbol: "GBPUSD=X", label: "GBP / USD", venue: "G10 Spot FX", currency: "USD", fallback: 1.2695 },
+        { symbol: "USDKRW=X", label: "USD / KRW", venue: "Asia Spot FX", currency: "KRW", fallback: 1396.5 },
+        { symbol: "AUDUSD=X", label: "AUD / USD", venue: "G10 Commodity FX", currency: "USD", fallback: 0.6542 },
+        { symbol: "USDCHF=X", label: "USD / CHF", venue: "G10 Safe-Haven FX", currency: "CHF", fallback: 0.8814 },
+      ],
+    },
+    Commodities: {
+      tvSymbol: "OANDA:XAUUSD",
+      headers: ["Commodity Contract", "Benchmark / Unit", "Spot Price", "Session Move"],
+      items: [
+        { symbol: "GC=F", label: "Gold Futures", venue: "COMEX · USD / oz", currency: "USD", fallback: 2674.8 },
+        { symbol: "SI=F", label: "Silver Futures", venue: "COMEX · USD / oz", currency: "USD", fallback: 31.42 },
+        { symbol: "CL=F", label: "WTI Crude Oil", venue: "NYMEX · USD / bbl", currency: "USD", fallback: 69.85 },
+        { symbol: "BZ=F", label: "Brent Crude Oil", venue: "ICE · USD / bbl", currency: "USD", fallback: 73.6 },
+        { symbol: "NG=F", label: "Natural Gas", venue: "NYMEX · USD / MMBtu", currency: "USD", fallback: 2.94 },
+        { symbol: "HG=F", label: "High-Grade Copper", venue: "COMEX · USD / lb", currency: "USD", fallback: 4.18 },
+      ],
+    },
+    Cryptocurrency: {
+      tvSymbol: "BINANCE:BTCUSDT",
+      headers: ["Digital Asset", "Network / Pair", "Spot Price", "24h Change"],
+      items: [
+        { symbol: "BTC-USD", label: "Bitcoin (BTC)", venue: "Layer-1 · BTC/USD", currency: "USD", fallback: 96450.0 },
+        { symbol: "ETH-USD", label: "Ethereum (ETH)", venue: "Smart Contracts · ETH/USD", currency: "USD", fallback: 3340.5 },
+        { symbol: "SOL-USD", label: "Solana (SOL)", venue: "High-Throughput L1 · SOL/USD", currency: "USD", fallback: 238.2 },
+        { symbol: "XRP-USD", label: "XRP", venue: "Payments · XRP/USD", currency: "USD", fallback: 1.46 },
+        { symbol: "BNB-USD", label: "BNB", venue: "Exchange Chain · BNB/USD", currency: "USD", fallback: 648.0 },
+        { symbol: "ADA-USD", label: "Cardano (ADA)", venue: "Layer-1 · ADA/USD", currency: "USD", fallback: 0.98 },
+      ],
+    },
+    "Market Screener": {
+      tvSymbol: "NASDAQ:NVDA",
+      headers: ["Ticker & Company", "Sector / Exchange", "Last Price", "Session Move"],
+      items: [
+        { symbol: "NVDA", label: "NVIDIA Corporation", venue: "Semiconductors · NASDAQ", currency: "USD", fallback: 142.3 },
+        { symbol: "AAPL", label: "Apple Inc.", venue: "Consumer Tech · NASDAQ", currency: "USD", fallback: 234.8 },
+        { symbol: "MSFT", label: "Microsoft Corp.", venue: "Enterprise Cloud · NASDAQ", currency: "USD", fallback: 428.5 },
+        { symbol: "AMD", label: "Advanced Micro Devices", venue: "Semiconductors · NASDAQ", currency: "USD", fallback: 144.2 },
+        { symbol: "TSLA", label: "Tesla, Inc.", venue: "EV & Energy · NASDAQ", currency: "USD", fallback: 345.1 },
+        { symbol: "005930.KS", label: "Samsung Electronics", venue: "Memory & Foundry · KRX", currency: "KRW", fallback: 58400 },
+      ],
+    },
+  };
+
+  const marketTabConfig = MARKET_TAB_CONFIG[meta.pageLabel] ?? null;
+  const isGlobalExchanges = meta.pageLabel === "Global Exchanges";
+  const isEconomicCalendar = meta.pageLabel === "Economic Calendar";
+
+  const [marketSubQuotes, setMarketSubQuotes] = useState<
+    Array<{ symbol: string; label: string; venue: string; currency: string; price: number; pct: number }>
+  >([]);
+
+  useEffect(() => {
+    if (!marketTabConfig) return;
+    let cancelled = false;
+    const loadMarketTab = async () => {
+      const results = await Promise.all(
+        marketTabConfig.items.map(async (item) => {
+          try {
+            const res = await fetch(`/api/markets?quote=${encodeURIComponent(item.symbol)}`, { cache: "no-store" });
+            if (res.ok) {
+              const data = await res.json();
+              if (data?.found && data?.quote && typeof data.quote.price === "number") {
+                return {
+                  ...item,
+                  price: data.quote.price,
+                  pct: typeof data.quote.pct === "number" ? data.quote.pct : 0,
+                };
+              }
+            }
+          } catch {}
+          return { ...item, price: item.fallback, pct: 0 };
+        })
+      );
+      if (!cancelled) setMarketSubQuotes(results);
+    };
+    loadMarketTab();
+    const timer = window.setInterval(loadMarketTab, 45000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [meta.pageLabel]);
+
   const isMyActivity = fullHref === "/my-activity" || meta.pageLabel === "My Activity";
   const isNotifications = fullHref === "/notifications" || meta.pageLabel === "Notifications";
 
@@ -580,6 +692,73 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
     });
   }, [watchlist]);
 
+  const marketSubKpis = useMemo(() => {
+    if (!marketTabConfig) return null;
+    const list = marketSubQuotes.length > 0 ? marketSubQuotes : marketTabConfig.items.map((i) => ({ ...i, price: i.fallback, pct: 0 }));
+    const sorted = [...list].sort((a, b) => b.pct - a.pct);
+    const leader = sorted[0];
+    const laggard = sorted[sorted.length - 1];
+    const advancers = list.filter((i) => i.pct >= 0).length;
+    return [
+      { label: "TRACKED INSTRUMENTS", value: String(list.length), delta: "Live Yahoo Finance feed", positive: true },
+      { label: "TOP PERFORMER", value: leader ? leader.symbol : "—", delta: leader ? `${leader.pct >= 0 ? "+" : ""}${leader.pct.toFixed(2)}%` : "0.00%", positive: (leader?.pct ?? 0) >= 0 },
+      { label: "SESSION BREADTH", value: `${advancers} / ${list.length}`, delta: "Advancing vs. total", positive: advancers >= list.length / 2 },
+      { label: "WEAKEST MOVER", value: laggard ? laggard.symbol : "—", delta: laggard ? `${laggard.pct >= 0 ? "+" : ""}${laggard.pct.toFixed(2)}%` : "0.00%", positive: (laggard?.pct ?? 0) >= 0 },
+    ];
+  }, [marketTabConfig, marketSubQuotes]);
+
+  const marketSubRows = useMemo(() => {
+    if (!marketTabConfig) return null;
+    const list = marketSubQuotes.length > 0 ? marketSubQuotes : marketTabConfig.items.map((i) => ({ ...i, price: i.fallback, pct: 0 }));
+    return list.map((item) => ({
+      col1: `${item.symbol} — ${item.label}`,
+      col2: item.venue,
+      col3: fmtAssetPrice(item.price, item.currency),
+      col4: `${item.pct >= 0 ? "+" : ""}${item.pct.toFixed(2)}%`,
+      positive: item.pct >= 0,
+    }));
+  }, [marketTabConfig, marketSubQuotes]);
+
+  const exchangeKpis = isGlobalExchanges
+    ? [
+        { label: "COVERED VENUES", value: "6", delta: "Americas · EMEA · APAC", positive: true },
+        { label: "PRIMARY BENCHMARKS", value: "LIVE", delta: "NYSE · NASDAQ · KRX · TSE · LSE", positive: true },
+        { label: "SETTLEMENT CYCLE", value: "T+1", delta: "US & major electronic venues", positive: true },
+        { label: "FEED STATUS", value: "ACTIVE", delta: "Real-time index routing", positive: true },
+      ]
+    : null;
+
+  const exchangeRows = isGlobalExchanges
+    ? [
+        { col1: "New York Stock Exchange (NYSE)", col2: "Americas · EST (UTC-5)", col3: "09:30 – 16:00 Local", col4: "T+1 Settlement", positive: true },
+        { col1: "NASDAQ Global Select Market", col2: "Americas · EST (UTC-5)", col3: "09:30 – 16:00 Local", col4: "T+1 Settlement", positive: true },
+        { col1: "Korea Exchange (KRX)", col2: "Asia-Pacific · KST (UTC+9)", col3: "09:00 – 15:30 Local", col4: "KRW Clearing", positive: true },
+        { col1: "Tokyo Stock Exchange (TSE)", col2: "Asia-Pacific · JST (UTC+9)", col3: "09:00 – 15:00 Local", col4: "JPY Clearing", positive: true },
+        { col1: "London Stock Exchange (LSE)", col2: "EMEA · GMT (UTC+0)", col3: "08:00 – 16:30 Local", col4: "SETS Electronic", positive: true },
+        { col1: "Euronext (Paris / Amsterdam)", col2: "EMEA · CET (UTC+1)", col3: "09:00 – 17:30 Local", col4: "Optiq Matching", positive: true },
+      ]
+    : null;
+
+  const calendarKpis = isEconomicCalendar
+    ? [
+        { label: "HIGH-IMPACT EVENTS", value: "6", delta: "G10 & Korea macro releases", positive: true },
+        { label: "US FED FUNDS TARGET", value: "4.50%", delta: "FOMC policy rate corridor", positive: true },
+        { label: "BOK BASE RATE", value: "3.00%", delta: "Bank of Korea Monetary Policy", positive: true },
+        { label: "MACRO REGIME", value: "Disinflation", delta: "Rate path & yield curve focus", positive: true },
+      ]
+    : null;
+
+  const calendarRows = isEconomicCalendar
+    ? [
+        { col1: "US Core CPI (YoY)", col2: "United States · High Impact", col3: "Cons: 3.2% · Prev: 3.3%", col4: "Inflation", positive: true },
+        { col1: "FOMC Interest Rate Decision", col2: "Federal Reserve · High Impact", col3: "Cons: 4.50% · Prev: 4.75%", col4: "Central Bank", positive: true },
+        { col1: "US Non-Farm Payrolls (NFP)", col2: "United States · High Impact", col3: "Cons: +185K · Prev: +227K", col4: "Labor Market", positive: true },
+        { col1: "Bank of Korea Base Rate", col2: "South Korea · High Impact", col3: "Cons: 3.00% · Prev: 3.25%", col4: "BOK Policy", positive: true },
+        { col1: "Eurozone Flash GDP (QoQ)", col2: "Euro Area · Medium Impact", col3: "Cons: +0.3% · Prev: +0.4%", col4: "Growth", positive: true },
+        { col1: "ISM Manufacturing PMI", col2: "United States · Medium Impact", col3: "Cons: 48.8 · Prev: 48.4", col4: "Activity", positive: true },
+      ]
+    : null;
+
   const activeKpis = isMarketSnapshot && liveKpis
     ? liveKpis
     : isWatchlist
@@ -588,6 +767,12 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
     ? activityKpis
     : isNotifications
     ? notificationKpis
+    : marketSubKpis
+    ? marketSubKpis
+    : exchangeKpis
+    ? exchangeKpis
+    : calendarKpis
+    ? calendarKpis
     : spec.kpis;
 
   const activeRows = isMarketSnapshot && liveRows
@@ -598,6 +783,12 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
     ? activityRows
     : isNotifications
     ? notificationRows
+    : marketSubRows
+    ? marketSubRows
+    : exchangeRows
+    ? exchangeRows
+    : calendarRows
+    ? calendarRows
     : spec.rows;
   const pageNotes = notesByPage[fullHref] ?? [];
 
@@ -675,7 +866,11 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
         <div className="mt-6 rounded-xl border border-slate-800 bg-[#060e21] p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-white">{meta.pageLabel} Data Breakdown</h2>
-            {isWatchlist ? (
+            {marketTabConfig ? (
+        <TradingViewAdvancedWidget symbol={marketTabConfig.tvSymbol} height={460} />
+      ) : null}
+
+      {isWatchlist ? (
               <form onSubmit={handleAddWatchlistAsset} className="flex flex-wrap items-center gap-2">
                 <input
                   type="text"
@@ -706,10 +901,10 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-800 text-slate-400">
                 <tr>
-                  <th className="py-2 pr-4">{isMyActivity ? "Activity Event" : isNotifications ? "Monitored Asset" : spec.headers[0]}</th>
-                  <th className="py-2 px-4">{isMyActivity ? "Details / Ticker" : isNotifications ? "Price vs. Target Trigger" : spec.headers[1]}</th>
-                  <th className="py-2 px-4">{isMyActivity ? "Module & Time" : isNotifications ? "Session Move" : spec.headers[2]}</th>
-                  <th className="py-2 pl-4 text-right">{isMyActivity ? "Status" : isNotifications ? "Alert State" : spec.headers[3]}</th>
+                  <th className="py-2 pr-4">{isMyActivity ? "Activity Event" : isNotifications ? "Monitored Asset" : marketTabConfig ? marketTabConfig.headers[0] : isGlobalExchanges ? "Exchange Venue" : isEconomicCalendar ? "Macro Release" : spec.headers[0]}</th>
+                  <th className="py-2 px-4">{isMyActivity ? "Details / Ticker" : isNotifications ? "Price vs. Target Trigger" : marketTabConfig ? marketTabConfig.headers[1] : isGlobalExchanges ? "Region & Timezone" : isEconomicCalendar ? "Country & Impact" : spec.headers[1]}</th>
+                  <th className="py-2 px-4">{isMyActivity ? "Module & Time" : isNotifications ? "Session Move" : marketTabConfig ? marketTabConfig.headers[2] : isGlobalExchanges ? "Trading Hours" : isEconomicCalendar ? "Consensus vs. Prior" : spec.headers[2]}</th>
+                  <th className="py-2 pl-4 text-right">{isMyActivity ? "Status" : isNotifications ? "Alert State" : marketTabConfig ? marketTabConfig.headers[3] : isGlobalExchanges ? "Market Structure" : isEconomicCalendar ? "Category" : spec.headers[3]}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70">
