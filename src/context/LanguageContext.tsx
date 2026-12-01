@@ -11,9 +11,19 @@ export const LOCALE_OPTIONS: Array<{ code: AppLocale; label: string; nativeLabel
   { code: "ko", label: "KO", nativeLabel: "한국어" },
 ];
 
-// Comprehensive English -> [uz, ru, ko] phrase dictionary for the entire Orbistone platform
+// Aksiya tickerlari va qisqa kodlar tarjima qilinmasligi uchun ro'yxat
+const TICKER_ALLOWLIST = new Set([
+  "AAPL", "MSFT", "JPM", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "AMD", "BTC", "ETH",
+  "SOL", "XRP", "BNB", "ADA", "SPY", "QQQ", "DIA", "TALA", "USD", "EUR", "JPY", "GBP",
+  "KRW", "AUD", "CHF", "NYSE", "NASDAQ", "KRX", "TSE", "LSE", "EST", "LIVE", "DEMO",
+  "API", "DCF", "ROE", "ROA", "ROIC", "EBITDA", "FCF", "CPI", "FOMC", "NFP", "BOK",
+  "GDP", "PMI", "P&L", "EN", "UZ", "RU", "KO", "005930.KS", "^KS11", "^FTSE", "^GSPC",
+  "^IXIC", "^DJI", "^N225",
+]);
+
+// English -> [uz, ru, ko]
 const PHRASES: Record<string, [string, string, string]> = {
-  // Primary Navigation & Sections
+  // Asosiy bo'limlar
   Dashboard: ["Boshqaruv paneli", "Дашборд", "대시보드"],
   Markets: ["Bozorlar", "Рынки", "마켓"],
   Research: ["Tahlil va tadqiqot", "Исследования", "리서치"],
@@ -24,18 +34,24 @@ const PHRASES: Record<string, [string, string, string]> = {
   "Corporate Finance": ["Korporativ moliya", "Корп. финансы", "기업 금융"],
   Advisory: ["Konsalting", "Консалтинг", "어드바이저리"],
   Academy: ["Akademiya", "Академия", "아카데미"],
-  "FINANCIAL INTELLIGENCE & ANALYTICS": ["MOLIYAVIY RAZVEDKA VA TAHLIL", "ФИНАНСОВАЯ РАЗВЕДКА И АНАЛИТИКА", "금융 인텔리전스 및 애널리틱스"],
+  "FINANCIAL INTELLIGENCE & ANALYTICS": [
+    "MOLIYAVIY RAZVEDKA VA TAHLIL",
+    "ФИНАНСОВАЯ РАЗВЕДКА И АНАЛИТИКА",
+    "금융 인텔리전스 및 애널리틱스",
+  ],
 
-  // Horizontal Subnav Items
+  // Subnav va sahifa nomlari
   "Executive Overview": ["Ijroiya sharhi", "Общий обзор", "경영진 요약"],
-  "Watchlist": ["Kuzatuv roʻyxati", "Список наблюдения", "관심종목"],
+  Overview: ["Umumiy koʻrinish", "Обзор", "개요"],
+  "Market Snapshot": ["Bozor holati", "Снимок рынка", "시장 스냅샷"],
+  Watchlist: ["Kuzatuv roʻyxati", "Список наблюдения", "관심종목"],
   "My Activity": ["Mening faolligim", "Моя активность", "내 활동"],
-  "Notifications": ["Bildirishnomalar", "Уведомления", "알림"],
+  Notifications: ["Bildirishnomalar", "Уведомления", "알림"],
   "Global Markets": ["Global bozorlar", "Глобальные рынки", "글로벌 마켓"],
   "Market Indices": ["Bozor indekslari", "Рыночные индексы", "시장 지수"],
   "Forex Markets": ["Valyuta bozorlari", "Валютный рынок", "외환 시장"],
-  "Commodities": ["Xomashyo bozori", "Сырьевые товары", "원자재"],
-  "Cryptocurrency": ["Kriptovalyuta", "Криптовалюты", "암호화폐"],
+  Commodities: ["Xomashyo bozori", "Сырьевые товары", "원자재"],
+  Cryptocurrency: ["Kriptovalyuta", "Криптовалюты", "암호화폐"],
   "Global Exchanges": ["Global birjalar", "Мировые биржи", "글로벌 거래소"],
   "Economic Calendar": ["Iqtisodiy taqvim", "Экономический календарь", "경제 캘린더"],
   "Market Screener": ["Bozor skriniri", "Скринер рынка", "마켓 스크리너"],
@@ -46,11 +62,11 @@ const PHRASES: Record<string, [string, string, string]> = {
   "Earnings Analysis": ["Daromadlar tahlili", "Анализ прибыли", "실적 분석"],
   "Investment Theses": ["Investitsiya tezislari", "Инвест-тезисы", "투자 테시스"],
   "Portfolio Overview": ["Portfel sharhi", "Обзор портфеля", "포트폴리오 개요"],
-  "Holdings": ["Aktivlar", "Позиции", "보유 종목"],
+  Holdings: ["Aktivlar", "Позиции", "보유 종목"],
   "Asset Allocation": ["Aktivlarni taqsimlash", "Распределение активов", "자산 배분"],
   "Performance Analytics": ["Samaradorlik tahlili", "Аналитика доходности", "성과 분석"],
   "Risk Analytics": ["Xatarlar tahlili", "Анализ рисков", "리스크 분석"],
-  "Rebalancing": ["Muvozanatlash", "Ребалансировка", "리밸런싱"],
+  Rebalancing: ["Muvozanatlash", "Ребалансировка", "리밸런싱"],
   "Budget Planner": ["Byudjet rejalashtiruvchi", "Планировщик бюджета", "예산 플래너"],
   "Trading Terminal": ["Savdo terminali", "Торговый терминал", "트레이딩 터미널"],
   "Order Execution": ["Buyurtmalar ijrosi", "Исполнение ордеров", "주문 체결"],
@@ -76,29 +92,101 @@ const PHRASES: Record<string, [string, string, string]> = {
   "Learning Tracks": ["Oʻquv yoʻnalishlari", "Учебные треки", "학습 트랙"],
   "Valuation Courses": ["Baholash kurslari", "Курсы по оценке", "밸류에이션 강좌"],
   "Case Studies": ["Amaliy keyslar", "Кейс-стади", "사례 연구"],
-  "Glossary": ["Atamalar lugʻati", "Глоссарий", "용어 사전"],
+  Glossary: ["Atamalar lugʻati", "Глоссарий", "용어 사전"],
 
-  // Header & Sidebar Common UI
+  // Header, Sidebar va umumiy UI
+  searchPlaceholder: [
+    "Aksiya, kompaniya yoki mavzuni qidiring...",
+    "Поиск акций, компаний или тем...",
+    "종목, 기업 또는 주제 검색...",
+  ],
   "Search stocks, companies, or topics...": [
     "Aksiya, kompaniya yoki mavzuni qidiring...",
     "Поиск акций, компаний или тем...",
     "종목, 기업 또는 주제 검색...",
   ],
+  sampleData: ["Namuna maʼlumot", "Демо-данные", "샘플 데이터"],
   "Sample Data": ["Namuna maʼlumot", "Демо-данные", "샘플 데이터"],
   "SAMPLE DATA": ["NAMUNA MAʼLUMOT", "ДЕМО-ДАННЫЕ", "샘플 데이터"],
+  upgradeTitle: ["Premiumga oʻtish", "Перейти на Premium", "프리미엄으로 업그레이드"],
   "Upgrade to Premium": ["Premiumga oʻtish", "Перейти на Premium", "프리미엄으로 업그레이드"],
+  upgradeDesc: [
+    "Kengaytirilgan tahlil, eksklyuziv tadqiqotlar va boshqalar.",
+    "Расширенная аналитика, эксклюзивные исследования и многое другое.",
+    "고급 분석, 독점 리서치 및 추가 기능을 이용하세요.",
+  ],
   "Get advanced analytics, exclusive research and more.": [
     "Kengaytirilgan tahlil, eksklyuziv tadqiqotlar va boshqalar.",
     "Расширенная аналитика, эксклюзивные исследования и многое другое.",
     "고급 분석, 독점 리서치 및 추가 기능을 이용하세요.",
   ],
+  upgradeCta: ["Hoziroq yangilash", "Улучшить план", "지금 업그레이드"],
   "Upgrade Now": ["Hoziroq yangilash", "Улучшить план", "지금 업그레이드"],
   "Sign In": ["Kirish", "Войти", "로그인"],
   "Sign Out": ["Chiqish", "Выйти", "로그아웃"],
   "Active User Profile": ["Faol foydalanuvchi profili", "Профиль пользователя", "활성 사용자 프로필"],
   "Apply Profile": ["Profilni saqlash", "Применить профиль", "프로필 적용"],
 
-  // Research & Financial Tables
+  // Subpage metrikalari, jadval va harakatlar
+  "SESSION ACTIONS": ["SESSIYA AMALLARI", "ДЕЙСТВИЯ В СЕССИИ", "세션 작업 수"],
+  "TRACKED ASSETS": ["KUZATILAYOTGAN AKTIVLAR", "ОТСЛЕЖИВАЕМЫЕ АКТИВЫ", "추적 자산 수"],
+  "LAST ACTIVE MODULE": ["SOʻNGGI FAOL MODUL", "ПОСЛЕДНИЙ МОДУЛЬ", "최근 활성 모듈"],
+  "DATA STREAM": ["MAʼLUMOT OQIMI", "ПОТОК ДАННЫХ", "데이터 스트림"],
+  "45s auto-refresh active": [
+    "45 soniyada avtomatik yangilanish faol",
+    "Автообновление каждые 45 сек активно",
+    "45초 자동 새로고침 활성화됨",
+  ],
+  "Live workspace audit log": [
+    "Jonli ish maydoni audit jurnali",
+    "Журнал действий в реальном времени",
+    "실시간 워크스페이스 활동 로그",
+  ],
+  "Persisted in Watchlist": [
+    "Kuzatuv roʻyxatida saqlangan",
+    "Сохранено в списке наблюдения",
+    "관심종목에 저장됨",
+  ],
+  "Activity Event": ["Faollik hodisasi", "Событие активности", "활동 이벤트"],
+  "Details / Ticker": ["Tafsilot / Ticker", "Детали / Тикер", "상세 / 티커"],
+  "Module & Time": ["Modul va vaqt", "Модуль и время", "모듈 및 시간"],
+  Status: ["Holat", "Статус", "상태"],
+  Removed: ["Oʻchirilgan", "Удалено", "삭제됨"],
+  "Removed Asset from Watchlist": [
+    "Aktiv kuzatuv roʻyxatidan oʻchirildi",
+    "Актив удалён из списка наблюдения",
+    "관심종목에서 자산을 삭제했습니다",
+  ],
+  "Added Asset to Watchlist": [
+    "Aktiv kuzatuv roʻyxatiga qoʻshildi",
+    "Актив добавлен в список наблюдения",
+    "관심종목에 자산을 추가했습니다",
+  ],
+  "Save Note": ["Eslatmani saqlash", "Сохранить заметку", "메모 저장"],
+  "Save": ["Saqlash", "Сохранить", "저장"],
+  Cancel: ["Bekor qilish", "Отмена", "취소"],
+  Delete: ["Oʻchirish", "Удалить", "삭제"],
+  Edit: ["Tahrirlash", "Редактировать", "수정"],
+  Reset: ["Tiklash", "Сбросить", "초기화"],
+  "All Screened Assets": ["Barcha aktivlar", "Все активы", "전체 스크리닝 종목"],
+  "Session Gainers": ["Oʻsgan aktivlar", "Лидеры роста", "상승 종목"],
+  "Session Decliners": ["Pasaygan aktivlar", "Лидеры падения", "하락 종목"],
+  "TRACKED INSTRUMENTS": ["KUZATILAYOTGAN INSTRUMENTLAR", "ОТСЛЕЖИВАЕМЫЕ ИНСТРУМЕНТЫ", "추적 중인 종목 수"],
+  "TOP PERFORMER": ["ENG YAXSHI NATIJA", "ЛИДЕР СЕССИИ", "최고 수익 종목"],
+  "SESSION BREADTH": ["BOZOR KENGLIGI", "ШИРИНА РЫНКА", "시장 등락 비율"],
+  "WEAKEST MOVER": ["ENG PAST NATIJA", "АУТСАЙДЕР СЕССИИ", "최저 수익 종목"],
+  "Live Yahoo Finance feed": [
+    "Jonli Yahoo Finance maʼlumot oqimi",
+    "Лента данных Yahoo Finance в реальном времени",
+    "실시간 Yahoo Finance 피드",
+  ],
+  "Advancing vs. total": [
+    "Oʻsayotganlar va jami",
+    "Растущие к общему числу",
+    "상승 종목 / 전체",
+  ],
+
+  // Research & Moliyaviy jadval
   "Coverage Universe & Global Ticker Search": [
     "Qamrov bazasi va global ticker qidiruvi",
     "Список покрытия и глобальный поиск тикеров",
@@ -183,7 +271,7 @@ const PHRASES: Record<string, [string, string, string]> = {
   "Debt / Equity": ["Qarz / Kapital", "Долг / Капитал", "부채비율 (D/E)"],
   "FCF Yield": ["FCF daromadliligi", "Доходность FCF", "FCF 수익률"],
 
-  // Budget Planner & Portfolio
+  // Byudjet rejalashtiruvchi
   "Personal & Portfolio Budget Planner": [
     "Shaxsiy va portfel byudjet rejalashtiruvchisi",
     "Планировщик личного и портфельного бюджета",
@@ -200,21 +288,7 @@ const PHRASES: Record<string, [string, string, string]> = {
   Amount: ["Miqdor", "Сумма", "금액"],
   Description: ["Tavsif", "Описание", "설명"],
   Date: ["Sana", "Дата", "날짜"],
-  Status: ["Holat", "Статус", "상태"],
   Action: ["Amal", "Действие", "작업"],
-  Save: ["Saqlash", "Сохранить", "저장"],
-  Cancel: ["Bekor qilish", "Отмена", "취소"],
-  Delete: ["Oʻchirish", "Удалить", "삭제"],
-  Edit: ["Tahrirlash", "Редактировать", "수정"],
-  Reset: ["Tiklash", "Сбросить", "초기화"],
-  "Save Note": ["Eslatmani saqlash", "Сохранить заметку", "메모 저장"],
-  "All Screened Assets": ["Barcha aktivlar", "Все активы", "전체 스크리닝 종목"],
-  "Session Gainers": ["Oʻsgan aktivlar", "Лидеры роста", "상승 종목"],
-  "Session Decliners": ["Pasaygan aktivlar", "Лидеры падения", "하락 종목"],
-  "TRACKED INSTRUMENTS": ["KUZATILAYOTGAN INSTRUMENTLAR", "ОТСЛЕЖИВАЕМЫЕ ИНСТРУМЕНТЫ", "추적 중인 종목 수"],
-  "TOP PERFORMER": ["ENG YAXSHI NATIJA", "ЛИДЕР СЕССИИ", "최고 수익 종목"],
-  "SESSION BREADTH": ["BOZOR KENGLIGI", "ШИРИНА РЫНКА", "시장 등락 비율"],
-  "WEAKEST MOVER": ["ENG PAST NATIJA", "АУТСАЙДЕР СЕССИИ", "최저 수익 종목"],
 };
 
 const LOCALE_INDEX: Record<Exclude<AppLocale, "en">, number> = {
@@ -231,27 +305,121 @@ for (const [enText, [uzText, ruText, koText]] of Object.entries(PHRASES)) {
   REVERSE_LOOKUP.set(koText, enText);
 }
 
+function translateTemplate(text: string, locale: AppLocale): string | null {
+  // 1) "Dedicated <Page> workspace inside <Section>, structured for financial analysis, tracking, and decision support."
+  const wsMatch = text.match(
+    /^Dedicated\s+(.+?)\s+workspace\s+inside\s+(.+?),\s*structured for financial analysis, tracking, and decision support\.?$/i
+  );
+  if (wsMatch) {
+    const pageName = translateString(wsMatch[1], locale);
+    const sectionName = translateString(wsMatch[2], locale);
+    if (locale === "uz") {
+      return `${sectionName} ichidagi maxsus "${pageName}" ish maydoni — moliyaviy tahlil, kuzatuv va qaror qabul qilish uchun moʻljallangan.`;
+    }
+    if (locale === "ru") {
+      return `Рабочая область «${pageName}» внутри раздела ${sectionName} для финансового анализа, мониторинга и принятия решений.`;
+    }
+    if (locale === "ko") {
+      return `${sectionName} 내 전용 "${pageName}" 워크스페이스 — 재무 분석, 추적 및 의사결정을 위해 구성되었습니다.`;
+    }
+    return `Dedicated ${pageName} workspace inside ${sectionName}, structured for financial analysis, tracking, and decision support.`;
+  }
+
+  // 2) "Run <Page> Analysis"
+  const runMatch = text.match(/^Run\s+(.+?)\s+Analysis$/i);
+  if (runMatch) {
+    const pageName = translateString(runMatch[1], locale);
+    if (locale === "uz") return `"${pageName}" tahlilini ishga tushirish`;
+    if (locale === "ru") return `Запустить анализ: ${pageName}`;
+    if (locale === "ko") return `${pageName} 분석 실행`;
+    return `Run ${pageName} Analysis`;
+  }
+
+  // 3) "<Page> Data Breakdown"
+  const bdMatch = text.match(/^(.+?)\s+Data Breakdown$/i);
+  if (bdMatch) {
+    const pageName = translateString(bdMatch[1], locale);
+    if (locale === "uz") return `${pageName} — maʼlumotlar tafsiloti`;
+    if (locale === "ru") return `Детализация данных: ${pageName}`;
+    if (locale === "ko") return `${pageName} 데이터 세부 내역`;
+    return `${pageName} Data Breakdown`;
+  }
+
+  // 4) "Notes for <Page>"
+  const notesMatch = text.match(/^Notes for\s+(.+)$/i);
+  if (notesMatch) {
+    const pageName = translateString(notesMatch[1], locale);
+    if (locale === "uz") return `"${pageName}" uchun eslatmalar`;
+    if (locale === "ru") return `Заметки для раздела «${pageName}»`;
+    if (locale === "ko") return `${pageName} 메모`;
+    return `Notes for ${pageName}`;
+  }
+
+  // 5) "Add a note specific to <Page>..."
+  const addNoteMatch = text.match(/^Add a note specific to\s+(.+?)(\.\.\.)?$/i);
+  if (addNoteMatch) {
+    const pageName = translateString(addNoteMatch[1], locale);
+    if (locale === "uz") return `"${pageName}" boʻyicha eslatma kiriting...`;
+    if (locale === "ru") return `Добавьте заметку для «${pageName}»...`;
+    if (locale === "ko") return `${pageName} 관련 메모를 입력하세요...`;
+    return `Add a note specific to ${pageName}...`;
+  }
+
+  return null;
+}
+
 function translateString(raw: string, locale: AppLocale): string {
   const trimmed = raw.trim();
   if (!trimmed) return raw;
 
-  // Handle "03 · Research" style section badges
+  // Aksiya tickerlari va faqat raqam/belgidan iborat qatorlarni o'zgartirmaymiz
+  if (TICKER_ALLOWLIST.has(trimmed.toUpperCase())) return raw;
+  if (/^[+\-]?\d[\d.,%xX$€₩¥₽\s:AMPM/]*$/.test(trimmed)) return raw;
+
+  // "01 · Dashboard" yoki "01 · Boshqaruv paneli" formatidagi prefiksli sarlavhalar
   const numPrefixMatch = trimmed.match(/^(\d{2}\s*·\s*)(.+)$/);
   if (numPrefixMatch) {
     const [, prefix, rest] = numPrefixMatch;
     const baseEn = REVERSE_LOOKUP.get(rest) ?? rest;
-    if (locale === "en") return `${prefix}${baseEn}`;
+    if (locale === "en") return raw.replace(trimmed, `${prefix}${baseEn}`);
     const entry = PHRASES[baseEn];
-    if (entry) return `${prefix}${entry[LOCALE_INDEX[locale]]}`;
+    if (entry) return raw.replace(trimmed, `${prefix}${entry[LOCALE_INDEX[locale]]}`);
   }
 
+  // Dinamik qolip jumlalar
+  const tpl = translateTemplate(trimmed, locale);
+  if (tpl) return raw.replace(trimmed, tpl);
+
+  // Lug'at bo'yicha to'g'ridan-to'g'ri tarjima
   const baseEn = REVERSE_LOOKUP.get(trimmed);
-  if (!baseEn) return raw;
+  if (baseEn) {
+    const translated =
+      locale === "en" ? baseEn : PHRASES[baseEn]?.[LOCALE_INDEX[locale]] ?? baseEn;
+    return raw.replace(trimmed, translated);
+  }
 
-  const translated =
-    locale === "en" ? baseEn : PHRASES[baseEn]?.[LOCALE_INDEX[locale]] ?? baseEn;
+  // Matn ichidagi ma'lum iboralarni qisman almashtirish (ticker va raqamlarga tegmasdan)
+  let updated = trimmed;
+  for (const [enKey, [uzVal, ruVal, koVal]] of Object.entries(PHRASES)) {
+    if (enKey.length < 3 || TICKER_ALLOWLIST.has(enKey.toUpperCase())) continue;
+    const allVariants = [enKey, uzVal, ruVal, koVal];
+    const targetVal =
+      locale === "en"
+        ? enKey
+        : locale === "uz"
+        ? uzVal
+        : locale === "ru"
+        ? ruVal
+        : koVal;
 
-  return raw.replace(trimmed, translated);
+    for (const variant of allVariants) {
+      if (variant && variant !== targetVal && updated.includes(variant)) {
+        updated = updated.split(variant).join(targetVal);
+      }
+    }
+  }
+
+  return updated !== trimmed ? raw.replace(trimmed, updated) : raw;
 }
 
 interface LanguageContextValue {
@@ -284,7 +452,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, []);
 
-  // Automatically translate matching visible text nodes & input placeholders across the whole app
   useEffect(() => {
     if (typeof document === "undefined") return;
     document.documentElement.lang = locale;
@@ -295,8 +462,12 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       while (node) {
         const parentTag = node.parentElement?.tagName;
         if (parentTag !== "SCRIPT" && parentTag !== "STYLE" && node.nodeValue) {
-          const nextVal = translateString(node.nodeValue, locale);
-          if (nextVal !== node.nodeValue) {
+          const orig = (node as Text & { __orbOrig?: string }).__orbOrig ?? node.nodeValue;
+          if (!(node as Text & { __orbOrig?: string }).__orbOrig) {
+            (node as Text & { __orbOrig?: string }).__orbOrig = orig;
+          }
+          const nextVal = translateString(orig, locale);
+          if (node.nodeValue !== nextVal) {
             node.nodeValue = nextVal;
           }
         }
