@@ -5,14 +5,17 @@ import Link from "next/link";
 import {
   Activity,
   ArrowUpRight,
+  BarChart3,
+  Calculator,
   Calendar,
   CandlestickChart,
-  Coins,
   Filter,
   Globe2,
   Layers,
+  Newspaper,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Star,
   TrendingDown,
   TrendingUp,
@@ -20,27 +23,140 @@ import {
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { DataSourceTag } from "@/components/ui/DataSourceTag";
-type MarketDataOrigin = React.ComponentProps<typeof DataSourceTag>["origin"];
 import { useLanguage } from "@/context/LanguageContext";
 
-export type MarketSubpageTab =
-  | "overview"
-  | "indices"
-  | "currencies"
-  | "commodities"
-  | "crypto"
-  | "stocks"
-  | "futures"
-  | "calendar"
-  | "screener"
-  | "watchlist";
+type MarketDataOrigin = React.ComponentProps<typeof DataSourceTag>["origin"];
 
-export type TimeframeKey = "1D" | "1W" | "1M" | "3M" | "6M" | "1Y" | "ALL";
+export type MarketPrimaryTab =
+  | "markets"
+  | "watchlist"
+  | "news"
+  | "analysis"
+  | "charts"
+  | "technical"
+  | "tools"
+  | "calendar"
+  | "screener";
+
+export interface MarketSubLevelItem {
+  key: string;
+  label: string;
+  filterCategory?: "all" | "indices" | "stocks" | "commodities" | "crypto" | "currencies" | "futures" | "etfs" | "bonds";
+  viewMode?: "quotes" | "charts" | "technical" | "news" | "calendar" | "converter";
+}
+
+export interface MarketPrimarySection {
+  key: MarketPrimaryTab;
+  label: string;
+  subPages: MarketSubLevelItem[];
+}
+
+export const INVESTING_HIERARCHY: MarketPrimarySection[] = [
+  {
+    key: "markets",
+    label: "Markets",
+    subPages: [
+      { key: "all-markets", label: "All Markets", filterCategory: "all", viewMode: "quotes" },
+      { key: "indices", label: "Indices", filterCategory: "indices", viewMode: "quotes" },
+      { key: "stocks", label: "Stocks", filterCategory: "stocks", viewMode: "quotes" },
+      { key: "commodities", label: "Commodities", filterCategory: "commodities", viewMode: "quotes" },
+      { key: "crypto", label: "Cryptocurrency", filterCategory: "crypto", viewMode: "quotes" },
+      { key: "currencies", label: "Currencies", filterCategory: "currencies", viewMode: "quotes" },
+      { key: "futures", label: "Futures", filterCategory: "futures", viewMode: "quotes" },
+      { key: "etfs", label: "ETFs", filterCategory: "etfs", viewMode: "quotes" },
+      { key: "bonds", label: "Bonds", filterCategory: "bonds", viewMode: "quotes" },
+    ],
+  },
+  {
+    key: "watchlist",
+    label: "Watchlist",
+    subPages: [
+      { key: "my-watchlist", label: "My Watchlist", filterCategory: "all", viewMode: "quotes" },
+      { key: "popular-instruments", label: "Popular Instruments", filterCategory: "all", viewMode: "quotes" },
+      { key: "top-gainers", label: "Top Gainers", filterCategory: "all", viewMode: "quotes" },
+      { key: "top-losers", label: "Top Losers", filterCategory: "all", viewMode: "quotes" },
+    ],
+  },
+  {
+    key: "charts",
+    label: "Charts",
+    subPages: [
+      { key: "live-charts", label: "Live Charts", filterCategory: "all", viewMode: "charts" },
+      { key: "currency-chart", label: "Currency Chart", filterCategory: "currencies", viewMode: "charts" },
+      { key: "futures-chart", label: "Futures Chart", filterCategory: "futures", viewMode: "charts" },
+      { key: "stocks-chart", label: "Stocks Chart", filterCategory: "stocks", viewMode: "charts" },
+      { key: "indices-chart", label: "Indices Chart", filterCategory: "indices", viewMode: "charts" },
+      { key: "crypto-chart", label: "Cryptocurrency Chart", filterCategory: "crypto", viewMode: "charts" },
+    ],
+  },
+  {
+    key: "technical",
+    label: "Technical",
+    subPages: [
+      { key: "tech-summary", label: "Technical Summary", filterCategory: "all", viewMode: "technical" },
+      { key: "pivot-points", label: "Pivot Points", filterCategory: "all", viewMode: "technical" },
+      { key: "moving-averages", label: "Moving Averages", filterCategory: "all", viewMode: "technical" },
+      { key: "indicators", label: "Technical Indicators", filterCategory: "all", viewMode: "technical" },
+      { key: "candlesticks", label: "Candlestick Patterns", filterCategory: "all", viewMode: "technical" },
+    ],
+  },
+  {
+    key: "news",
+    label: "News",
+    subPages: [
+      { key: "breaking-news", label: "Breaking News", filterCategory: "all", viewMode: "news" },
+      { key: "stock-news", label: "Stock Market News", filterCategory: "stocks", viewMode: "news" },
+      { key: "forex-news", label: "Forex News", filterCategory: "currencies", viewMode: "news" },
+      { key: "commodities-news", label: "Commodities News", filterCategory: "commodities", viewMode: "news" },
+      { key: "crypto-news", label: "Cryptocurrency News", filterCategory: "crypto", viewMode: "news" },
+    ],
+  },
+  {
+    key: "analysis",
+    label: "Analysis",
+    subPages: [
+      { key: "market-overview", label: "Market Overview", filterCategory: "all", viewMode: "news" },
+      { key: "macro-strategy", label: "Macro Strategy", filterCategory: "indices", viewMode: "news" },
+      { key: "stock-picks", label: "Stock Picks", filterCategory: "stocks", viewMode: "news" },
+      { key: "central-banks", label: "Central Banks", filterCategory: "currencies", viewMode: "news" },
+    ],
+  },
+  {
+    key: "calendar",
+    label: "Economic Calendar",
+    subPages: [
+      { key: "eco-calendar", label: "Economic Calendar", filterCategory: "all", viewMode: "calendar" },
+      { key: "earnings-calendar", label: "Earnings Calendar", filterCategory: "stocks", viewMode: "calendar" },
+      { key: "holidays-calendar", label: "Market Holidays", filterCategory: "all", viewMode: "calendar" },
+    ],
+  },
+  {
+    key: "screener",
+    label: "Stock Screener",
+    subPages: [
+      { key: "all-screener", label: "All Screened Assets", filterCategory: "all", viewMode: "quotes" },
+      { key: "us-equities", label: "US Equities", filterCategory: "stocks", viewMode: "quotes" },
+      { key: "global-indices", label: "Global Indices", filterCategory: "indices", viewMode: "quotes" },
+      { key: "digital-assets", label: "Digital Assets", filterCategory: "crypto", viewMode: "quotes" },
+    ],
+  },
+  {
+    key: "tools",
+    label: "Tools",
+    subPages: [
+      { key: "currency-converter", label: "Currency Converter", filterCategory: "currencies", viewMode: "converter" },
+      { key: "fibonacci-calc", label: "Fibonacci Calculator", filterCategory: "all", viewMode: "technical" },
+      { key: "pivot-calc", label: "Pivot Point Calculator", filterCategory: "all", viewMode: "technical" },
+    ],
+  },
+];
+
+export type TimeframeKey = "5m" | "15m" | "1H" | "1D" | "1W" | "1M" | "1Y";
 
 export interface MarketInstrument {
   symbol: string;
   name: string;
-  category: Exclude<MarketSubpageTab, "overview" | "calendar" | "screener" | "watchlist">;
+  category: "indices" | "stocks" | "commodities" | "crypto" | "currencies" | "futures" | "etfs" | "bonds";
   region: "US" | "Europe" | "Asia" | "Global";
   price: number;
   change: number;
@@ -51,60 +167,41 @@ export interface MarketInstrument {
   volumeLabel: string;
   currency: string;
   series: number[];
+  rsi14: number;
+  ma50: number;
+  ma200: number;
+  signal: "Strong Buy" | "Buy" | "Neutral" | "Sell";
   dataOrigin?: MarketDataOrigin;
 }
 
-interface EconomicEventRow {
-  id: string;
-  time: string;
-  country: string;
-  event: string;
-  impact: "High" | "Medium";
-  actual: string;
-  forecast: string;
-  previous: string;
-}
-
-const CACHE_KEY = "orbistone_markets_fast_cache_v1";
+const CACHE_KEY = "orbistone_markets_investing_v2";
 const WATCHLIST_KEY = "orbistone_watchlist_v1";
 
 const INITIAL_INSTRUMENTS: MarketInstrument[] = [
   // Indices
   {
     symbol: "^GSPC",
-    name: "S&P 500 (USA 500)",
+    name: "USA 500 (S&P 500)",
     category: "indices",
     region: "US",
-    price: 7392.8,
-    change: 47.74,
-    changePct: 0.65,
-    high: 7410.2,
-    low: 7348.5,
-    prevClose: 7345.06,
+    price: 7397.4,
+    change: 52.9,
+    changePct: 0.72,
+    high: 7415.0,
+    low: 7342.0,
+    prevClose: 7344.5,
     volumeLabel: "2.84B",
     currency: "USD",
-    series: [7345, 7352, 7349, 7364, 7371, 7368, 7380, 7386, 7392.8],
-    dataOrigin: "DEMO",
-  },
-  {
-    symbol: "^IXIC",
-    name: "Nasdaq Composite (US Tech 100)",
-    category: "indices",
-    region: "US",
-    price: 24714.86,
-    change: 235.12,
-    changePct: 0.96,
-    high: 24780.0,
-    low: 24510.4,
-    prevClose: 24479.74,
-    volumeLabel: "4.12B",
-    currency: "USD",
-    series: [24480, 24515, 24540, 24590, 24610, 24655, 24680, 24702, 24714.86],
+    series: [7344.5, 7352, 7359, 7368, 7374, 7381, 7388, 7393, 7397.4],
+    rsi14: 61.4,
+    ma50: 7210.5,
+    ma200: 6890.2,
+    signal: "Strong Buy",
     dataOrigin: "DEMO",
   },
   {
     symbol: "^DJI",
-    name: "Dow Jones Industrial (USA 30)",
+    name: "USA 30 (Dow Jones)",
     category: "indices",
     region: "US",
     price: 50993.9,
@@ -115,7 +212,31 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     prevClose: 50821.1,
     volumeLabel: "418M",
     currency: "USD",
-    series: [50821, 50840, 50815, 50880, 50910, 50945, 50960, 50980, 50993.9],
+    series: [50821, 50840, 50855, 50880, 50910, 50945, 50960, 50980, 50993.9],
+    rsi14: 56.8,
+    ma50: 50120.0,
+    ma200: 48450.0,
+    signal: "Buy",
+    dataOrigin: "DEMO",
+  },
+  {
+    symbol: "^IXIC",
+    name: "US Tech 100 (Nasdaq)",
+    category: "indices",
+    region: "US",
+    price: 27404.1,
+    change: 338.6,
+    changePct: 1.25,
+    high: 27490.0,
+    low: 27050.0,
+    prevClose: 27065.5,
+    volumeLabel: "4.12B",
+    currency: "USD",
+    series: [27065, 27110, 27165, 27210, 27260, 27310, 27350, 27380, 27404.1],
+    rsi14: 65.2,
+    ma50: 26420.0,
+    ma200: 24910.0,
+    signal: "Strong Buy",
     dataOrigin: "DEMO",
   },
   {
@@ -132,11 +253,15 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     volumeLabel: "512M",
     currency: "KRW",
     series: [2662, 2666, 2664, 2671, 2675, 2679, 2681, 2683, 2684.4],
+    rsi14: 58.1,
+    ma50: 2615.0,
+    ma200: 2540.0,
+    signal: "Buy",
     dataOrigin: "DEMO",
   },
   {
     symbol: "^FTSE",
-    name: "FTSE 100",
+    name: "UK 100 (FTSE 100)",
     category: "indices",
     region: "Europe",
     price: 8425.3,
@@ -148,6 +273,92 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     volumeLabel: "790M",
     currency: "GBP",
     series: [8386, 8390, 8398, 8402, 8410, 8415, 8420, 8422, 8425.3],
+    rsi14: 54.9,
+    ma50: 8310.0,
+    ma200: 8140.0,
+    signal: "Buy",
+    dataOrigin: "DEMO",
+  },
+
+  // Commodities
+  {
+    symbol: "CL",
+    name: "Crude Oil WTI Futures",
+    category: "commodities",
+    region: "Global",
+    price: 86.2,
+    change: 3.8,
+    changePct: 4.61,
+    high: 86.75,
+    low: 82.4,
+    prevClose: 82.4,
+    volumeLabel: "412K",
+    currency: "USD",
+    series: [82.4, 82.9, 83.4, 83.9, 84.5, 85.1, 85.6, 85.95, 86.2],
+    rsi14: 68.4,
+    ma50: 79.8,
+    ma200: 76.4,
+    signal: "Strong Buy",
+    dataOrigin: "DEMO",
+  },
+  {
+    symbol: "LCO",
+    name: "Brent Oil Futures",
+    category: "commodities",
+    region: "Global",
+    price: 94.43,
+    change: 3.99,
+    changePct: 4.41,
+    high: 94.9,
+    low: 90.3,
+    prevClose: 90.44,
+    volumeLabel: "365K",
+    currency: "USD",
+    series: [90.4, 91.1, 91.7, 92.3, 92.9, 93.4, 93.9, 94.2, 94.43],
+    rsi14: 67.1,
+    ma50: 87.2,
+    ma200: 83.5,
+    signal: "Strong Buy",
+    dataOrigin: "DEMO",
+  },
+  {
+    symbol: "XAU",
+    name: "Gold Spot (XAU/USD)",
+    category: "commodities",
+    region: "Global",
+    price: 3635.5,
+    change: -30.4,
+    changePct: -0.83,
+    high: 3668.0,
+    low: 3628.0,
+    prevClose: 3665.9,
+    volumeLabel: "218K",
+    currency: "USD",
+    series: [3665.9, 3661, 3655, 3658, 3649, 3644, 3639, 3637, 3635.5],
+    rsi14: 48.2,
+    ma50: 3580.0,
+    ma200: 3390.0,
+    signal: "Neutral",
+    dataOrigin: "DEMO",
+  },
+  {
+    symbol: "NG",
+    name: "Natural Gas Futures",
+    category: "commodities",
+    region: "Global",
+    price: 3.54,
+    change: 0.08,
+    changePct: 2.31,
+    high: 3.59,
+    low: 3.44,
+    prevClose: 3.46,
+    volumeLabel: "194K",
+    currency: "USD",
+    series: [3.46, 3.47, 3.48, 3.49, 3.5, 3.51, 3.52, 3.53, 3.54],
+    rsi14: 59.0,
+    ma50: 3.32,
+    ma200: 3.05,
+    signal: "Buy",
     dataOrigin: "DEMO",
   },
 
@@ -166,6 +377,10 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     volumeLabel: "142K",
     currency: "USD",
     series: [1.0887, 1.0882, 1.0879, 1.0874, 1.0871, 1.0868, 1.0865, 1.0863, 1.0861],
+    rsi14: 44.5,
+    ma50: 1.091,
+    ma200: 1.088,
+    signal: "Sell",
     dataOrigin: "DEMO",
   },
   {
@@ -182,6 +397,10 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     volumeLabel: "98K",
     currency: "KRW",
     series: [1380.3, 1381.0, 1382.2, 1381.8, 1383.1, 1383.7, 1384.0, 1384.2, 1384.5],
+    rsi14: 55.4,
+    ma50: 1372.0,
+    ma200: 1358.0,
+    signal: "Buy",
     dataOrigin: "DEMO",
   },
   {
@@ -198,6 +417,10 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     volumeLabel: "64K",
     currency: "UZS",
     series: [12825, 12828, 12830, 12832, 12835, 12837, 12838, 12839, 12840],
+    rsi14: 53.2,
+    ma50: 12790.0,
+    ma200: 12680.0,
+    signal: "Buy",
     dataOrigin: "DEMO",
   },
   {
@@ -214,56 +437,10 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     volumeLabel: "85K",
     currency: "RUB",
     series: [97.0, 96.9, 96.85, 96.75, 96.68, 96.6, 96.52, 96.48, 96.45],
-    dataOrigin: "DEMO",
-  },
-
-  // Commodities
-  {
-    symbol: "XAU",
-    name: "Gold Spot (XAU/USD)",
-    category: "commodities",
-    region: "Global",
-    price: 3635.5,
-    change: -30.4,
-    changePct: -0.83,
-    high: 3668.0,
-    low: 3628.0,
-    prevClose: 3665.9,
-    volumeLabel: "218K",
-    currency: "USD",
-    series: [3665.9, 3661, 3655, 3658, 3649, 3644, 3639, 3637, 3635.5],
-    dataOrigin: "DEMO",
-  },
-  {
-    symbol: "WTI",
-    name: "Crude Oil WTI",
-    category: "commodities",
-    region: "Global",
-    price: 86.2,
-    change: 3.79,
-    changePct: 4.61,
-    high: 86.75,
-    low: 82.4,
-    prevClose: 82.41,
-    volumeLabel: "412K",
-    currency: "USD",
-    series: [82.4, 83.1, 83.8, 84.2, 84.9, 85.4, 85.8, 86.05, 86.2],
-    dataOrigin: "DEMO",
-  },
-  {
-    symbol: "BRENT",
-    name: "Brent Oil",
-    category: "commodities",
-    region: "Global",
-    price: 94.43,
-    change: 3.99,
-    changePct: 4.41,
-    high: 94.9,
-    low: 90.3,
-    prevClose: 90.44,
-    volumeLabel: "365K",
-    currency: "USD",
-    series: [90.4, 91.1, 91.7, 92.3, 92.9, 93.4, 93.9, 94.2, 94.43],
+    rsi14: 46.8,
+    ma50: 96.9,
+    ma200: 94.5,
+    signal: "Neutral",
     dataOrigin: "DEMO",
   },
 
@@ -282,6 +459,10 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     volumeLabel: "38.4B",
     currency: "USD",
     series: [96280, 96700, 96550, 97200, 97650, 97900, 98150, 98300, 98420],
+    rsi14: 64.8,
+    ma50: 91200.0,
+    ma200: 78500.0,
+    signal: "Strong Buy",
     dataOrigin: "DEMO",
   },
   {
@@ -298,6 +479,10 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     volumeLabel: "17.9B",
     currency: "USD",
     series: [3617, 3630, 3642, 3638, 3655, 3668, 3674, 3680, 3685.4],
+    rsi14: 60.1,
+    ma50: 3420.0,
+    ma200: 3110.0,
+    signal: "Buy",
     dataOrigin: "DEMO",
   },
   {
@@ -314,6 +499,10 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     volumeLabel: "6.8B",
     currency: "USD",
     series: [231.4, 233.0, 235.2, 234.8, 237.5, 239.1, 240.8, 241.9, 242.8],
+    rsi14: 69.2,
+    ma50: 210.0,
+    ma200: 175.0,
+    signal: "Strong Buy",
     dataOrigin: "DEMO",
   },
 
@@ -332,6 +521,10 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     volumeLabel: "54.2M",
     currency: "USD",
     series: [346.7, 347.4, 348.1, 347.9, 349.0, 349.6, 350.1, 350.6, 350.97],
+    rsi14: 59.5,
+    ma50: 338.4,
+    ma200: 314.2,
+    signal: "Strong Buy",
     dataOrigin: "DEMO",
   },
   {
@@ -348,6 +541,10 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     volumeLabel: "312.5M",
     currency: "USD",
     series: [143.5, 144.4, 145.1, 146.0, 145.8, 147.2, 147.9, 148.3, 148.65],
+    rsi14: 66.0,
+    ma50: 136.8,
+    ma200: 118.5,
+    signal: "Strong Buy",
     dataOrigin: "DEMO",
   },
   {
@@ -364,132 +561,131 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     volumeLabel: "18.6M",
     currency: "KRW",
     series: [77500, 77700, 77850, 77900, 78100, 78200, 78300, 78350, 78400],
-    dataOrigin: "DEMO",
-  },
-  {
-    symbol: "MSFT",
-    name: "Microsoft Corp.",
-    category: "stocks",
-    region: "US",
-    price: 468.2,
-    change: -1.85,
-    changePct: -0.39,
-    high: 471.5,
-    low: 466.0,
-    prevClose: 470.05,
-    volumeLabel: "21.8M",
-    currency: "USD",
-    series: [470.05, 469.8, 469.1, 469.4, 468.9, 468.5, 468.1, 468.3, 468.2],
+    rsi14: 57.3,
+    ma50: 76100,
+    ma200: 73800,
+    signal: "Buy",
     dataOrigin: "DEMO",
   },
 
-  // Futures
+  // Futures, ETFs & Bonds
   {
     symbol: "US500",
     name: "E-mini S&P 500 Futures",
     category: "futures",
     region: "US",
-    price: 7397.4,
-    change: 52.9,
-    changePct: 0.72,
-    high: 7415.0,
-    low: 7342.0,
-    prevClose: 7344.5,
+    price: 7408.25,
+    change: 54.5,
+    changePct: 0.74,
+    high: 7424.0,
+    low: 7350.0,
+    prevClose: 7353.75,
     volumeLabel: "1.48M",
     currency: "USD",
-    series: [7344.5, 7354, 7360, 7368, 7375, 7382, 7389, 7394, 7397.4],
+    series: [7353.75, 7360, 7368, 7375, 7384, 7391, 7398, 7404, 7408.25],
+    rsi14: 61.9,
+    ma50: 7225.0,
+    ma200: 6905.0,
+    signal: "Strong Buy",
     dataOrigin: "DEMO",
   },
   {
-    symbol: "USTECH",
-    name: "E-mini Nasdaq-100 Futures",
-    category: "futures",
+    symbol: "SPY",
+    name: "SPDR S&P 500 ETF Trust",
+    category: "etfs",
     region: "US",
-    price: 27404.1,
-    change: 338.6,
-    changePct: 1.25,
-    high: 27490.0,
-    low: 27050.0,
-    prevClose: 27065.5,
-    volumeLabel: "890K",
+    price: 738.9,
+    change: 5.15,
+    changePct: 0.7,
+    high: 740.5,
+    low: 733.4,
+    prevClose: 733.75,
+    volumeLabel: "62.4M",
     currency: "USD",
-    series: [27065, 27110, 27165, 27210, 27260, 27310, 27350, 27380, 27404.1],
+    series: [733.75, 734.4, 735.1, 735.9, 736.5, 737.2, 737.8, 738.4, 738.9],
+    rsi14: 60.8,
+    ma50: 720.0,
+    ma200: 688.0,
+    signal: "Strong Buy",
     dataOrigin: "DEMO",
   },
   {
-    symbol: "US30",
-    name: "E-mini Dow Futures",
-    category: "futures",
+    symbol: "US10Y",
+    name: "US 10-Year Treasury Yield",
+    category: "bonds",
     region: "US",
-    price: 51040.0,
-    change: 195.0,
-    changePct: 0.38,
-    high: 51160.0,
-    low: 50820.0,
-    prevClose: 50845.0,
-    volumeLabel: "410K",
-    currency: "USD",
-    series: [50845, 50870, 50895, 50920, 50960, 50990, 51015, 51030, 51040],
+    price: 4.18,
+    change: -0.04,
+    changePct: -0.95,
+    high: 4.24,
+    low: 4.16,
+    prevClose: 4.22,
+    volumeLabel: "820K",
+    currency: "%",
+    series: [4.22, 4.21, 4.21, 4.2, 4.19, 4.19, 4.18, 4.18, 4.18],
+    rsi14: 43.2,
+    ma50: 4.26,
+    ma200: 4.31,
+    signal: "Sell",
     dataOrigin: "DEMO",
   },
 ];
 
-const ECONOMIC_CALENDAR_EVENTS: EconomicEventRow[] = [
+const ECONOMIC_CALENDAR_ROWS = [
+  { id: "ec-1", time: "08:30 EST", country: "US", event: "Non-Farm Payrolls (NFP)", impact: "High", actual: "214K", forecast: "185K", previous: "172K" },
+  { id: "ec-2", time: "10:00 EST", country: "US", event: "ISM Services PMI", impact: "High", actual: "53.8", forecast: "52.9", previous: "52.4" },
+  { id: "ec-3", time: "02:00 EST", country: "KR", event: "Bank of Korea Base Rate Decision", impact: "High", actual: "3.00%", forecast: "3.00%", previous: "3.25%" },
+  { id: "ec-4", time: "05:00 EST", country: "EU", event: "Eurozone Core CPI YoY", impact: "Medium", actual: "2.4%", forecast: "2.5%", previous: "2.6%" },
+  { id: "ec-5", time: "14:00 EST", country: "US", event: "FOMC Rate Statement & Projections", impact: "High", actual: "4.50%", forecast: "4.50%", previous: "4.75%" },
+];
+
+const NEWS_ANALYSIS_ITEMS = [
   {
-    id: "ec-1",
-    time: "08:30 EST",
-    country: "US",
-    event: "Non-Farm Payrolls (NFP)",
-    impact: "High",
-    actual: "214K",
-    forecast: "185K",
-    previous: "172K",
+    id: "n-1",
+    category: "commodities",
+    time: "12m ago",
+    ticker: "CL",
+    title: "Crude Oil WTI rallies +4.61% toward $86.20 as refinery demand accelerates",
+    summary: "Stronger industrial throughput and tightening inventory draws lift front-month WTI and Brent futures.",
   },
   {
-    id: "ec-2",
-    time: "10:00 EST",
-    country: "US",
-    event: "ISM Services PMI",
-    impact: "High",
-    actual: "53.8",
-    forecast: "52.9",
-    previous: "52.4",
+    id: "n-2",
+    category: "indices",
+    time: "28m ago",
+    ticker: "^IXIC",
+    title: "US Tech 100 and S&P 500 extend gains led by semiconductor and cloud leaders",
+    summary: "Institutional inflows continue favoring AI infrastructure and high-margin software names.",
   },
   {
-    id: "ec-3",
-    time: "02:00 EST",
-    country: "KR",
-    event: "Bank of Korea Base Rate Decision",
-    impact: "High",
-    actual: "3.00%",
-    forecast: "3.00%",
-    previous: "3.25%",
+    id: "n-3",
+    category: "crypto",
+    time: "45m ago",
+    ticker: "BTC",
+    title: "Bitcoin holds above $98,400 as spot ETF net inflows remain positive",
+    summary: "Momentum indicators point to sustained accumulation across BTC, ETH, and SOL.",
   },
   {
-    id: "ec-4",
-    time: "05:00 EST",
-    country: "EU",
-    event: "Eurozone Core CPI YoY",
-    impact: "Medium",
-    actual: "2.4%",
-    forecast: "2.5%",
-    previous: "2.6%",
+    id: "n-4",
+    category: "currencies",
+    time: "1h ago",
+    ticker: "EUR/USD",
+    title: "US Dollar firms against Euro and Asian pairs ahead of Treasury auction",
+    summary: "Yield differentials keep EUR/USD near 1.0861 while USD/KRW trades around 1,384.50.",
   },
 ];
 
-const TIMEFRAME_MULTIPLIERS: Record<TimeframeKey, number> = {
-  "1D": 1,
-  "1W": 1.018,
-  "1M": 1.045,
-  "3M": 1.092,
-  "6M": 1.148,
-  "1Y": 1.235,
-  ALL: 1.41,
+const TIMEFRAME_FACTORS: Record<TimeframeKey, number> = {
+  "5m": 0.999,
+  "15m": 1.0,
+  "1H": 1.004,
+  "1D": 1.012,
+  "1W": 1.028,
+  "1M": 1.064,
+  "1Y": 1.24,
 };
 
 function formatPrice(val: number): string {
   if (!Number.isFinite(val)) return "—";
-  if (val >= 10000) return val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (val >= 100) return val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (val >= 10) return val.toFixed(2);
   return val.toFixed(4);
@@ -498,7 +694,6 @@ function formatPrice(val: number): string {
 export function MarketsExplorer() {
   const { locale, tText } = useLanguage();
 
-  // Instant cache read for sub-millisecond initial render
   const [instruments, setInstruments] = useState<MarketInstrument[]>(() => {
     if (typeof window === "undefined") return INITIAL_INSTRUMENTS;
     try {
@@ -511,29 +706,52 @@ export function MarketsExplorer() {
     return INITIAL_INSTRUMENTS;
   });
 
-  const [activeSubpage, setActiveSubpage] = useState<MarketSubpageTab>("overview");
-  const [selectedSymbol, setSelectedSymbol] = useState<string>("WTI");
-  const [timeframe, setTimeframe] = useState<TimeframeKey>("1D");
+  // Level 1 (Investing.com main subpage) & Level 2 (sub-subpage inside it)
+  const [primaryTab, setPrimaryTab] = useState<MarketPrimaryTab>("markets");
+  const [subTabKey, setSubTabKey] = useState<string>("all-markets");
+  const [selectedSymbol, setSelectedSymbol] = useState<string>("CL");
+  const [timeframe, setTimeframe] = useState<TimeframeKey>("15m");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [regionFilter, setRegionFilter] = useState<"ALL" | "US" | "Europe" | "Asia" | "Global">("ALL");
-  const [lastUpdatedLabel, setLastUpdatedLabel] = useState<string>("LIVE");
+  const [lastSyncTime, setLastSyncTime] = useState<string>("LIVE");
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
+  // Currency Converter state for Tools -> Currency Converter
+  const [fxAmount, setFxAmount] = useState<string>("1000");
+  const [fxTarget, setFxTarget] = useState<"EUR/USD" | "USD/KRW" | "USD/UZS" | "USD/RUB">("USD/KRW");
+
   const [watchlistSymbols, setWatchlistSymbols] = useState<string[]>(() => {
-    if (typeof window === "undefined") return ["AAPL", "NVDA", "BTC", "WTI"];
+    if (typeof window === "undefined") return ["CL", "AAPL", "NVDA", "BTC"];
     try {
       const raw = window.localStorage.getItem(WATCHLIST_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          return parsed.map((item: { symbol?: string } | string) =>
-            typeof item === "string" ? item.toUpperCase() : String(item?.symbol || "").toUpperCase()
-          ).filter(Boolean);
+          return parsed
+            .map((item: { symbol?: string } | string) =>
+              typeof item === "string" ? item.toUpperCase() : String(item?.symbol || "").toUpperCase()
+            )
+            .filter(Boolean);
         }
       }
     } catch {}
-    return ["AAPL", "NVDA", "BTC", "WTI"];
+    return ["CL", "AAPL", "NVDA", "BTC"];
   });
+
+  const activePrimarySection =
+    INVESTING_HIERARCHY.find((sec) => sec.key === primaryTab) ?? INVESTING_HIERARCHY[0];
+
+  const activeSubPageItem =
+    activePrimarySection.subPages.find((sp) => sp.key === subTabKey) ??
+    activePrimarySection.subPages[0];
+
+  const handleSelectPrimaryTab = (tab: MarketPrimaryTab) => {
+    setPrimaryTab(tab);
+    const section = INVESTING_HIERARCHY.find((s) => s.key === tab);
+    if (section && section.subPages.length > 0) {
+      setSubTabKey(section.subPages[0].key);
+    }
+  };
 
   const persistCache = useCallback((items: MarketInstrument[]) => {
     try {
@@ -543,11 +761,11 @@ export function MarketsExplorer() {
     } catch {}
   }, []);
 
-  const fetchFastMarketQuotes = useCallback(async () => {
+  const fetchFastQuotes = useCallback(async () => {
     setRefreshing(true);
     try {
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 3500);
+      const timeoutId = window.setTimeout(() => controller.abort(), 3000);
       const res = await fetch("/api/markets", {
         cache: "no-store",
         signal: controller.signal,
@@ -577,14 +795,12 @@ export function MarketsExplorer() {
               const nextChgPct = Number(live.changePct ?? live.regularMarketChangePercent ?? inst.changePct);
               const nextChg = Number(live.change ?? live.regularMarketChange ?? inst.change);
               if (!Number.isFinite(nextPrice) || nextPrice <= 0) return inst;
-              const nextSeries = [...inst.series.slice(1), nextPrice];
               return {
                 ...inst,
                 price: nextPrice,
                 change: Number.isFinite(nextChg) ? nextChg : inst.change,
                 changePct: Number.isFinite(nextChgPct) ? nextChgPct : inst.changePct,
-                series: nextSeries,
-                dataOrigin: "DEMO" as MarketDataOrigin,
+                series: [...inst.series.slice(1), nextPrice],
               };
             });
             persistCache(merged);
@@ -592,21 +808,21 @@ export function MarketsExplorer() {
           });
         }
       }
-      setLastUpdatedLabel(
+      setLastSyncTime(
         new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
       );
     } catch {
-      // Keep cached/initial quotes immediately without blocking UI
+      // Non-blocking fallback to instant cached quotes
     } finally {
       setRefreshing(false);
     }
   }, [persistCache]);
 
   useEffect(() => {
-    fetchFastMarketQuotes();
-    const timer = window.setInterval(fetchFastMarketQuotes, 15000);
+    fetchFastQuotes();
+    const timer = window.setInterval(fetchFastQuotes, 15000);
     return () => window.clearInterval(timer);
-  }, [fetchFastMarketQuotes]);
+  }, [fetchFastQuotes]);
 
   const toggleWatchlist = (sym: string) => {
     const upper = sym.toUpperCase();
@@ -619,30 +835,15 @@ export function MarketsExplorer() {
     });
   };
 
-  const subpageTabs: Array<{ key: MarketSubpageTab; label: string }> = [
-    { key: "overview", label: tText("Overview & Live Charts") },
-    { key: "indices", label: tText("Indices") },
-    { key: "currencies", label: tText("Currencies") },
-    { key: "commodities", label: tText("Commodities") },
-    { key: "crypto", label: tText("Cryptocurrency") },
-    { key: "stocks", label: tText("Stocks") },
-    { key: "futures", label: tText("Futures") },
-    { key: "calendar", label: tText("Economic Calendar") },
-    { key: "screener", label: tText("Screener") },
-    { key: "watchlist", label: tText("Watchlist") },
-  ];
-
   const filteredInstruments = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return instruments.filter((item) => {
-      if (activeSubpage === "indices" && item.category !== "indices") return false;
-      if (activeSubpage === "currencies" && item.category !== "currencies") return false;
-      if (activeSubpage === "commodities" && item.category !== "commodities") return false;
-      if (activeSubpage === "crypto" && item.category !== "crypto") return false;
-      if (activeSubpage === "stocks" && item.category !== "stocks") return false;
-      if (activeSubpage === "futures" && item.category !== "futures") return false;
-      if (activeSubpage === "watchlist" && !watchlistSymbols.includes(item.symbol.toUpperCase())) return false;
+    const cat = activeSubPageItem.filterCategory ?? "all";
 
+    let list = instruments.filter((item) => {
+      if (subTabKey === "my-watchlist" && !watchlistSymbols.includes(item.symbol.toUpperCase())) {
+        return false;
+      }
+      if (cat !== "all" && item.category !== cat) return false;
       if (regionFilter !== "ALL" && item.region !== regionFilter) return false;
       if (!q) return true;
       return (
@@ -651,7 +852,14 @@ export function MarketsExplorer() {
         item.category.toLowerCase().includes(q)
       );
     });
-  }, [instruments, activeSubpage, regionFilter, searchQuery, watchlistSymbols]);
+
+    if (subTabKey === "top-gainers") {
+      list = [...list].sort((a, b) => b.changePct - a.changePct);
+    } else if (subTabKey === "top-losers") {
+      list = [...list].sort((a, b) => a.changePct - b.changePct);
+    }
+    return list;
+  }, [instruments, activeSubPageItem, subTabKey, watchlistSymbols, regionFilter, searchQuery]);
 
   const activeInstrument =
     instruments.find((i) => i.symbol.toUpperCase() === selectedSymbol.toUpperCase()) ??
@@ -659,7 +867,7 @@ export function MarketsExplorer() {
     instruments[0];
 
   const scaledSeries = useMemo(() => {
-    const mult = TIMEFRAME_MULTIPLIERS[timeframe] ?? 1;
+    const mult = TIMEFRAME_FACTORS[timeframe] ?? 1;
     return activeInstrument.series.map((pt, idx, arr) => {
       const ratio = arr.length > 1 ? idx / (arr.length - 1) : 1;
       return pt * (1 + (mult - 1) * ratio);
@@ -671,9 +879,9 @@ export function MarketsExplorer() {
     const maxVal = Math.max(...scaledSeries);
     const span = maxVal - minVal || 1;
     const width = 760;
-    const height = 240;
+    const height = 230;
     const padX = 16;
-    const padY = 20;
+    const padY = 18;
 
     const coords = scaledSeries.map((val, i) => {
       const x =
@@ -711,35 +919,42 @@ export function MarketsExplorer() {
     };
   }, [instruments]);
 
+  const viewMode = activeSubPageItem.viewMode ?? "quotes";
   const isPositiveActive = activeInstrument.changePct >= 0;
+
+  const selectedFxPair =
+    instruments.find((i) => i.symbol === fxTarget) ??
+    instruments.find((i) => i.symbol === "USD/KRW")!;
+  const convertedFxResult = (Number(fxAmount) || 0) * selectedFxPair.price;
 
   return (
     <div key={locale} className="space-y-5">
-      {/* Investing.com-style Subpage Switcher & Fast Controls */}
+      {/* TWO-LEVEL INVESTING.COM NAVIGATION BAR */}
       <Card className="border-slate-800/90 bg-[#091227]/95">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        {/* LEVEL 1: Investing.com Main Market Pages */}
+        <div className="flex flex-col gap-3 border-b border-slate-800/80 pb-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-1.5">
-            {subpageTabs.map((tab) => {
-              const active = activeSubpage === tab.key;
+            {INVESTING_HIERARCHY.map((sec) => {
+              const active = sec.key === primaryTab;
               return (
                 <button
-                  key={tab.key}
+                  key={sec.key}
                   type="button"
-                  onClick={() => setActiveSubpage(tab.key)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  onClick={() => handleSelectPrimaryTab(sec.key)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                     active
                       ? "bg-sky-500 text-slate-950 shadow-xs"
-                      : "border border-slate-800 bg-[#060e21] text-slate-300 hover:border-sky-500/40 hover:text-white"
+                      : "border border-slate-800 bg-[#060e21] text-slate-200 hover:border-sky-500/40 hover:text-white"
                   }`}
                 >
-                  {tab.label}
+                  {tText(sec.label)}
                 </button>
               );
             })}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[190px] flex-1 sm:flex-initial">
+            <div className="relative min-w-[185px] flex-1 sm:flex-initial">
               <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-slate-400" />
               <input
                 type="text"
@@ -767,7 +982,7 @@ export function MarketsExplorer() {
 
             <button
               type="button"
-              onClick={fetchFastMarketQuotes}
+              onClick={fetchFastQuotes}
               className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/25"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
@@ -776,18 +991,36 @@ export function MarketsExplorer() {
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5 text-[11px] text-slate-400">
-          <div className="flex items-center gap-2">
+        {/* LEVEL 2: Sub-subpages inside the selected Investing.com page */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[11px] font-bold text-sky-300">
+              {tText(activePrimarySection.label)} ›
+            </span>
+            {activePrimarySection.subPages.map((sub) => {
+              const active = sub.key === activeSubPageItem.key;
+              return (
+                <button
+                  key={sub.key}
+                  type="button"
+                  onClick={() => setSubTabKey(sub.key)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    active
+                      ? "bg-sky-600/30 text-sky-200 border border-sky-400/50"
+                      : "border border-slate-800/80 bg-[#060e21]/90 text-slate-300 hover:border-slate-700 hover:text-white"
+                  }`}
+                >
+                  {tText(sub.label)}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2 text-[11px] text-slate-400">
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-300">
-              <Activity className="h-3 w-3" /> {tText("Auto-Sync Active")} · {lastUpdatedLabel}
+              <Activity className="h-3 w-3" /> {tText("Auto-Sync Active")} · {lastSyncTime}
             </span>
             <DataSourceTag origin={activeInstrument.dataOrigin ?? "DEMO"} label="Demo" />
-          </div>
-          <div className="flex items-center gap-2">
-            <Filter className="h-3.5 w-3.5 text-sky-400" />
-            <span>
-              {subpageTabs.find((t) => t.key === activeSubpage)?.label} ({filteredInstruments.length})
-            </span>
           </div>
         </div>
       </Card>
@@ -833,10 +1066,10 @@ export function MarketsExplorer() {
         </div>
       </div>
 
-      {/* Economic Calendar Subpage View */}
-      {activeSubpage === "calendar" ? (
+      {/* CONDITIONAL SUB-SUBPAGE CONTENT */}
+      {viewMode === "calendar" ? (
         <Card
-          title={tText("Economic Calendar")}
+          title={tText(activeSubPageItem.label)}
           subtitle={tText("Global macroeconomic releases, central bank decisions & forecasts")}
           action={<Badge>{tText("Economic Calendar")}</Badge>}
           noPadding
@@ -855,7 +1088,7 @@ export function MarketsExplorer() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80">
-                {ECONOMIC_CALENDAR_EVENTS.map((ev) => (
+                {ECONOMIC_CALENDAR_ROWS.map((ev) => (
                   <tr key={ev.id} className="hover:bg-slate-900/50">
                     <td className="tabular-nums px-4 py-3 font-medium text-slate-200">{ev.time}</td>
                     <td className="px-4 py-3 font-bold text-sky-300">{ev.country}</td>
@@ -882,19 +1115,145 @@ export function MarketsExplorer() {
             </table>
           </div>
         </Card>
+      ) : viewMode === "news" ? (
+        <Card
+          title={`${tText(activePrimarySection.label)} · ${tText(activeSubPageItem.label)}`}
+          subtitle={tText("Real-time market headlines, macro commentary & sector dispatches")}
+        >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {NEWS_ANALYSIS_ITEMS.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => {
+                  setSelectedSymbol(item.ticker);
+                  handleSelectPrimaryTab("charts");
+                }}
+                className="cursor-pointer rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-4 transition hover:border-sky-500/50"
+              >
+                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <span className="rounded bg-sky-500/15 px-2 py-0.5 font-bold text-sky-300">
+                    {item.ticker}
+                  </span>
+                  <span>{item.time}</span>
+                </div>
+                <h4 className="mt-2 text-sm font-semibold text-white">{item.title}</h4>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{item.summary}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : viewMode === "converter" ? (
+        <Card
+          title={tText("Currency Converter")}
+          subtitle="USD · EUR · KRW · UZS · RUB"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-400">USD Amount</label>
+              <input
+                type="number"
+                value={fxAmount}
+                onChange={(e) => setFxAmount(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-slate-700 bg-[#060e21] px-3 py-2 text-sm font-semibold text-white focus:border-sky-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-400">Currency Pair</label>
+              <select
+                value={fxTarget}
+                onChange={(e) =>
+                  setFxTarget(e.target.value as "EUR/USD" | "USD/KRW" | "USD/UZS" | "USD/RUB")
+                }
+                className="mt-1.5 w-full rounded-xl border border-slate-700 bg-[#060e21] px-3 py-2 text-sm font-semibold text-white focus:border-sky-500 focus:outline-none"
+              >
+                <option value="USD/KRW">USD/KRW</option>
+                <option value="USD/UZS">USD/UZS</option>
+                <option value="USD/RUB">USD/RUB</option>
+                <option value="EUR/USD">EUR/USD</option>
+              </select>
+            </div>
+            <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3">
+              <p className="text-[11px] font-semibold text-sky-300 uppercase">{fxTarget}</p>
+              <p className="tabular-nums mt-1 text-xl font-bold text-white">
+                {formatPrice(convertedFxResult)}
+              </p>
+              <p className="tabular-nums text-[11px] text-slate-400">
+                1 = {formatPrice(selectedFxPair.price)}
+              </p>
+            </div>
+          </div>
+        </Card>
+      ) : viewMode === "technical" ? (
+        <Card
+          title={`${tText(activeSubPageItem.label)} — ${activeInstrument.name} (${activeInstrument.symbol})`}
+          subtitle="RSI (14) · MA (50) · MA (200) · Pivot Signals"
+          noPadding
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-800 bg-[#060e21] text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                <tr>
+                  <th className="px-4 py-3">{tText("Instrument")}</th>
+                  <th className="px-4 py-3 text-right">{tText("Last")}</th>
+                  <th className="px-4 py-3 text-right">RSI (14)</th>
+                  <th className="px-4 py-3 text-right">MA (50)</th>
+                  <th className="px-4 py-3 text-right">MA (200)</th>
+                  <th className="px-4 py-3 text-right">Signal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80">
+                {filteredInstruments.map((row) => (
+                  <tr
+                    key={row.symbol}
+                    onClick={() => setSelectedSymbol(row.symbol)}
+                    className="cursor-pointer hover:bg-slate-900/60"
+                  >
+                    <td className="px-4 py-3 font-bold text-white">
+                      {row.symbol} <span className="font-normal text-slate-400">{row.name}</span>
+                    </td>
+                    <td className="tabular-nums px-4 py-3 text-right font-semibold text-white">
+                      {formatPrice(row.price)}
+                    </td>
+                    <td className="tabular-nums px-4 py-3 text-right text-slate-200">
+                      {row.rsi14.toFixed(1)}
+                    </td>
+                    <td className="tabular-nums px-4 py-3 text-right text-slate-200">
+                      {formatPrice(row.ma50)}
+                    </td>
+                    <td className="tabular-nums px-4 py-3 text-right text-slate-200">
+                      {formatPrice(row.ma200)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          row.signal.includes("Buy")
+                            ? "bg-emerald-500/15 text-emerald-300"
+                            : row.signal === "Sell"
+                            ? "bg-rose-500/15 text-rose-300"
+                            : "bg-slate-700/60 text-slate-200"
+                        }`}
+                      >
+                        {row.signal}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       ) : (
-        /* Main Investing.com-style Chart + Popular Instruments Panel */
+        /* Investing.com Interactive Live Chart + Popular Instruments Panel */
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <Card
             title={`${activeInstrument.name} (${activeInstrument.symbol})`}
-            subtitle={`${activeInstrument.region} · ${activeInstrument.currency}`}
+            subtitle={`${tText(activeSubPageItem.label)} · ${activeInstrument.region} · ${activeInstrument.currency}`}
             className="lg:col-span-2"
             action={
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => toggleWatchlist(activeInstrument.symbol)}
-                  aria-label="Toggle Watchlist"
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#060e21] px-2.5 py-1.5 text-xs font-semibold text-amber-300 hover:border-amber-400/60"
                 >
                   <Star
@@ -916,7 +1275,6 @@ export function MarketsExplorer() {
               </div>
             }
           >
-            {/* Price & Timeframe Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
               <div className="flex items-baseline gap-3">
                 <span className="tabular-nums text-2xl font-bold text-white">
@@ -939,7 +1297,7 @@ export function MarketsExplorer() {
               </div>
 
               <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#060e21] p-1">
-                {(["1D", "1W", "1M", "3M", "6M", "1Y", "ALL"] as TimeframeKey[]).map((tf) => (
+                {(["5m", "15m", "1H", "1D", "1W", "1M", "1Y"] as TimeframeKey[]).map((tf) => (
                   <button
                     key={tf}
                     type="button"
@@ -956,7 +1314,6 @@ export function MarketsExplorer() {
               </div>
             </div>
 
-            {/* Interactive SVG Price Chart */}
             <div className="mt-4 rounded-xl border border-slate-800/80 bg-[#060e21]/90 p-3">
               <svg
                 viewBox={`0 0 ${chartSvg.width} ${chartSvg.height}`}
@@ -988,7 +1345,8 @@ export function MarketsExplorer() {
               </svg>
               <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
                 <span>
-                  {tText("Low")}: <strong className="tabular-nums text-slate-200">{formatPrice(chartSvg.minVal)}</strong>
+                  {tText("Low")}:{" "}
+                  <strong className="tabular-nums text-slate-200">{formatPrice(chartSvg.minVal)}</strong>
                 </span>
                 <span>
                   {tText("Prev. Close")}:{" "}
@@ -997,13 +1355,13 @@ export function MarketsExplorer() {
                   </strong>
                 </span>
                 <span>
-                  {tText("High")}: <strong className="tabular-nums text-slate-200">{formatPrice(chartSvg.maxVal)}</strong>
+                  {tText("High")}:{" "}
+                  <strong className="tabular-nums text-slate-200">{formatPrice(chartSvg.maxVal)}</strong>
                 </span>
               </div>
             </div>
           </Card>
 
-          {/* Investing.com-style Popular / Filtered Instruments Side List */}
           <Card
             title={tText("Popular Instruments")}
             subtitle={`${filteredInstruments.length} ${tText("Instrument")}`}
@@ -1064,9 +1422,9 @@ export function MarketsExplorer() {
         </div>
       )}
 
-      {/* Full Market Quotes & Screener Table */}
+      {/* Full Market Quotes Table (Always Visible Below Sub-Subpages) */}
       <Card
-        title={tText("All Screened Assets")}
+        title={`${tText(activeSubPageItem.label)} — ${tText("All Screened Assets")}`}
         subtitle={tText("Live Yahoo Finance feed")}
         noPadding
       >
@@ -1089,10 +1447,7 @@ export function MarketsExplorer() {
                 return (
                   <tr
                     key={row.symbol}
-                    onClick={() => {
-                      setSelectedSymbol(row.symbol);
-                      if (activeSubpage === "calendar") setActiveSubpage("overview");
-                    }}
+                    onClick={() => setSelectedSymbol(row.symbol)}
                     className="cursor-pointer transition hover:bg-slate-900/60"
                   >
                     <td className="px-4 py-3">
@@ -1136,49 +1491,6 @@ export function MarketsExplorer() {
           </table>
         </div>
       </Card>
-
-      {/* Gainers & Decliners Row */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <Card title={tText("Session Gainers")}>
-          <div className="space-y-2">
-            {stats.gainers.slice(0, 4).map((g) => (
-              <div
-                key={g.symbol}
-                onClick={() => setSelectedSymbol(g.symbol)}
-                className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-800/80 bg-[#060e21]/80 px-3 py-2 text-xs hover:border-emerald-500/40"
-              >
-                <div>
-                  <span className="font-bold text-white">{g.symbol}</span>
-                  <span className="ml-2 text-slate-400">{g.name}</span>
-                </div>
-                <span className="tabular-nums font-semibold text-emerald-400">
-                  +{g.changePct.toFixed(2)}%
-                </span>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <Card title={tText("Session Decliners")}>
-          <div className="space-y-2">
-            {stats.decliners.slice(0, 4).map((d) => (
-              <div
-                key={d.symbol}
-                onClick={() => setSelectedSymbol(d.symbol)}
-                className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-800/80 bg-[#060e21]/80 px-3 py-2 text-xs hover:border-rose-500/40"
-              >
-                <div>
-                  <span className="font-bold text-white">{d.symbol}</span>
-                  <span className="ml-2 text-slate-400">{d.name}</span>
-                </div>
-                <span className="tabular-nums font-semibold text-rose-400">
-                  {d.changePct.toFixed(2)}%
-                </span>
-              </div>
-            ))}
-          </div>
-        </Card>
-      </div>
     </div>
   );
 }
