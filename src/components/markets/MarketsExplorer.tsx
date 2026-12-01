@@ -16,22 +16,22 @@ type MainTab =
   | "screener"
   | "tools";
 
-type AssetClass = "stocks" | "bonds" | "indices" | "commodities" | "crypto" | "forex" | "etfs";
-type CountryRegion =
-  | "All"
-  | "US"
-  | "China"
-  | "Japan"
-  | "South Korea"
-  | "Taiwan"
-  | "India"
-  | "UK"
-  | "Germany"
-  | "France"
-  | "Canada"
-  | "Others";
+type IndexId =
+  | "US500"
+  | "NDX100"
+  | "US30"
+  | "FTSE100"
+  | "DAX40"
+  | "CAC40"
+  | "KOSPI200"
+  | "NI225"
+  | "HSI"
+  | "TAIEX"
+  | "NIFTY50"
+  | "TSX60";
 
-type Top10Country =
+type CountryCode =
+  | "All"
   | "US"
   | "China"
   | "Japan"
@@ -53,20 +53,22 @@ type ToolSubTab =
   | "compound"
   | "position";
 
-interface MarketTile {
+interface StockItem {
   symbol: string;
   tvSymbol: string;
   name: string;
   sector: string;
-  assetClass: AssetClass;
-  region: CountryRegion;
+  country: Exclude<CountryCode, "All">;
+  indexes: IndexId[];
   price: number;
-  changePct: number;
+  change1d: number;
+  change1w: number;
+  change1m: number;
   rsi: number;
   weight: number;
 }
 
-interface CalendarEventItem {
+interface CalendarRow {
   date: string;
   time: string;
   event: string;
@@ -75,234 +77,221 @@ interface CalendarEventItem {
   previous: string;
 }
 
-const TOP_10_COUNTRIES: { id: Top10Country; label: string; bank: string }[] = [
-  { id: "US", label: "1. United States", bank: "Federal Reserve (FOMC)" },
-  { id: "China", label: "2. China", bank: "People's Bank of China (PBoC)" },
-  { id: "Japan", label: "3. Japan", bank: "Bank of Japan (BoJ)" },
-  { id: "South Korea", label: "4. South Korea", bank: "Bank of Korea (BOK)" },
-  { id: "Taiwan", label: "5. Taiwan", bank: "Central Bank (CBC)" },
-  { id: "India", label: "6. India", bank: "Reserve Bank of India (RBI)" },
-  { id: "UK", label: "7. United Kingdom", bank: "Bank of England (BoE)" },
-  { id: "Germany", label: "8. Germany", bank: "ECB / Bundesbank" },
-  { id: "France", label: "9. France", bank: "ECB / Banque de France" },
-  { id: "Canada", label: "10. Canada", bank: "Bank of Canada (BoC)" },
+interface NewsRow {
+  id: string;
+  title: string;
+  source: string;
+  time: string;
+  summary: string;
+}
+
+const INDEX_OPTIONS: { id: IndexId; label: string; region: string }[] = [
+  { id: "US500", label: "US 500", region: "United States" },
+  { id: "NDX100", label: "Nasdaq 100", region: "United States" },
+  { id: "US30", label: "US 30", region: "United States" },
+  { id: "FTSE100", label: "FTSE 100", region: "United Kingdom" },
+  { id: "DAX40", label: "DAX", region: "Germany" },
+  { id: "CAC40", label: "CAC 40", region: "France" },
+  { id: "KOSPI200", label: "KOSPI 200", region: "South Korea" },
+  { id: "NI225", label: "Nikkei 225", region: "Japan" },
+  { id: "HSI", label: "Hang Seng", region: "China / HK" },
+  { id: "TAIEX", label: "TAIEX", region: "Taiwan" },
+  { id: "NIFTY50", label: "Nifty 50", region: "India" },
+  { id: "TSX60", label: "S&P/TSX 60", region: "Canada" },
 ];
 
-const COUNTRY_CALENDAR: Record<Top10Country, CalendarEventItem[]> = {
+const COUNTRY_LIST: Exclude<CountryCode, "All">[] = [
+  "US",
+  "China",
+  "Japan",
+  "South Korea",
+  "Taiwan",
+  "India",
+  "UK",
+  "Germany",
+  "France",
+  "Canada",
+];
+
+const STOCK_UNIVERSE: StockItem[] = [
+  // Technology
+  { symbol: "NVDA", tvSymbol: "NASDAQ:NVDA", name: "NVIDIA", sector: "Technology", country: "US", indexes: ["US500", "NDX100"], price: 148.2, change1d: 3.85, change1w: 7.4, change1m: 14.2, rsi: 68.4, weight: 22 },
+  { symbol: "AAPL", tvSymbol: "NASDAQ:AAPL", name: "Apple", sector: "Technology", country: "US", indexes: ["US500", "NDX100", "US30"], price: 236.4, change1d: 1.42, change1w: 2.8, change1m: 5.1, rsi: 55.2, weight: 22 },
+  { symbol: "MSFT", tvSymbol: "NASDAQ:MSFT", name: "Microsoft", sector: "Technology", country: "US", indexes: ["US500", "NDX100", "US30"], price: 442.1, change1d: -2.29, change1w: -1.1, change1m: 3.4, rsi: 52.1, weight: 21 },
+  { symbol: "AVGO", tvSymbol: "NASDAQ:AVGO", name: "Broadcom", sector: "Technology", country: "US", indexes: ["US500", "NDX100"], price: 184.6, change1d: 4.02, change1w: 8.1, change1m: 15.6, rsi: 66.2, weight: 17 },
+  { symbol: "ORCL", tvSymbol: "NYSE:ORCL", name: "Oracle", sector: "Technology", country: "US", indexes: ["US500"], price: 188.4, change1d: 2.12, change1w: 4.5, change1m: 9.8, rsi: 61.3, weight: 15 },
+  { symbol: "CRM", tvSymbol: "NYSE:CRM", name: "Salesforce", sector: "Technology", country: "US", indexes: ["US500", "US30"], price: 328.5, change1d: 1.76, change1w: 3.2, change1m: 7.4, rsi: 59.4, weight: 14 },
+  { symbol: "ADBE", tvSymbol: "NASDAQ:ADBE", name: "Adobe", sector: "Technology", country: "US", indexes: ["US500", "NDX100"], price: 518.2, change1d: -0.84, change1w: -2.0, change1m: 1.2, rsi: 47.6, weight: 13 },
+  { symbol: "AMD", tvSymbol: "NASDAQ:AMD", name: "AMD", sector: "Technology", country: "US", indexes: ["US500", "NDX100"], price: 142.8, change1d: 8.53, change1w: 11.2, change1m: 6.5, rsi: 64.1, weight: 15 },
+  { symbol: "INTC", tvSymbol: "NASDAQ:INTC", name: "Intel", sector: "Technology", country: "US", indexes: ["US500", "NDX100"], price: 24.6, change1d: -1.3, change1w: -4.2, change1m: -9.1, rsi: 41.8, weight: 12 },
+  { symbol: "PLTR", tvSymbol: "NASDAQ:PLTR", name: "Palantir", sector: "Technology", country: "US", indexes: ["US500", "NDX100"], price: 66.8, change1d: 8.13, change1w: 14.6, change1m: 28.0, rsi: 72.1, weight: 14 },
+  { symbol: "MU", tvSymbol: "NASDAQ:MU", name: "Micron", sector: "Technology", country: "US", indexes: ["US500", "NDX100"], price: 108.4, change1d: 6.37, change1w: 9.4, change1m: 12.1, rsi: 63.8, weight: 13 },
+  { symbol: "QCOM", tvSymbol: "NASDAQ:QCOM", name: "Qualcomm", sector: "Technology", country: "US", indexes: ["US500", "NDX100"], price: 168.5, change1d: 1.25, change1w: 2.4, change1m: 4.8, rsi: 55.9, weight: 12 },
+  { symbol: "CSCO", tvSymbol: "NASDAQ:CSCO", name: "Cisco", sector: "Technology", country: "US", indexes: ["US500", "NDX100", "US30"], price: 58.9, change1d: 0.64, change1w: 1.9, change1m: 6.2, rsi: 54.3, weight: 12 },
+  { symbol: "IBM", tvSymbol: "NYSE:IBM", name: "IBM", sector: "Technology", country: "US", indexes: ["US500", "US30"], price: 224.1, change1d: 0.92, change1w: 2.1, change1m: 5.5, rsi: 56.1, weight: 12 },
+  { symbol: "005930", tvSymbol: "KRX:005930", name: "Samsung Elec", sector: "Technology", country: "South Korea", indexes: ["KOSPI200"], price: 58400, change1d: 2.45, change1w: 4.1, change1m: 3.8, rsi: 62.1, weight: 20 },
+  { symbol: "000660", tvSymbol: "KRX:000660", name: "SK Hynix", sector: "Technology", country: "South Korea", indexes: ["KOSPI200"], price: 194500, change1d: 4.1, change1w: 7.8, change1m: 11.4, rsi: 68.9, weight: 18 },
+  { symbol: "2330", tvSymbol: "TWSE:2330", name: "TSMC", sector: "Technology", country: "Taiwan", indexes: ["TAIEX"], price: 1065, change1d: 3.2, change1w: 5.6, change1m: 10.2, rsi: 65.4, weight: 21 },
+  { symbol: "2454", tvSymbol: "TWSE:2454", name: "MediaTek", sector: "Technology", country: "Taiwan", indexes: ["TAIEX"], price: 1310, change1d: 2.12, change1w: 3.9, change1m: 7.5, rsi: 60.6, weight: 14 },
+  { symbol: "8035", tvSymbol: "TSE:8035", name: "Tokyo Electron", sector: "Technology", country: "Japan", indexes: ["NI225"], price: 24650, change1d: 3.45, change1w: 6.2, change1m: 9.1, rsi: 66.8, weight: 16 },
+  { symbol: "6758", tvSymbol: "TSE:6758", name: "Sony Group", sector: "Technology", country: "Japan", indexes: ["NI225"], price: 3120, change1d: 2.38, change1w: 4.0, change1m: 8.2, rsi: 61.9, weight: 15 },
+  { symbol: "SAP", tvSymbol: "XETR:SAP", name: "SAP SE", sector: "Technology", country: "Germany", indexes: ["DAX40"], price: 228.9, change1d: 1.74, change1w: 3.1, change1m: 6.7, rsi: 59.3, weight: 18 },
+  { symbol: "TCS", tvSymbol: "NSE:TCS", name: "TCS", sector: "Technology", country: "India", indexes: ["NIFTY50"], price: 4268, change1d: 1.82, change1w: 2.9, change1m: 5.4, rsi: 59.6, weight: 16 },
+  { symbol: "INFY", tvSymbol: "NSE:INFY", name: "Infosys", sector: "Technology", country: "India", indexes: ["NIFTY50"], price: 1884, change1d: 2.15, change1w: 3.6, change1m: 6.9, rsi: 61.2, weight: 14 },
+  { symbol: "SHOP", tvSymbol: "NASDAQ:SHOP", name: "Shopify", sector: "Technology", country: "Canada", indexes: ["TSX60"], price: 140.89, change1d: 2.94, change1w: 5.4, change1m: 12.8, rsi: 64.2, weight: 16 },
+
+  // Consumer Cyclical
+  { symbol: "AMZN", tvSymbol: "NASDAQ:AMZN", name: "Amazon", sector: "Consumer Cyclical", country: "US", indexes: ["US500", "NDX100", "US30"], price: 214.8, change1d: 0.63, change1w: 2.4, change1m: 7.8, rsi: 61.8, weight: 21 },
+  { symbol: "TSLA", tvSymbol: "NASDAQ:TSLA", name: "Tesla", sector: "Consumer Cyclical", country: "US", indexes: ["US500", "NDX100"], price: 342.9, change1d: 2.14, change1w: 6.1, change1m: 18.4, rsi: 58.5, weight: 20 },
+  { symbol: "HD", tvSymbol: "NYSE:HD", name: "Home Depot", sector: "Consumer Cyclical", country: "US", indexes: ["US500", "US30"], price: 416.5, change1d: -0.94, change1w: -1.5, change1m: 2.1, rsi: 48.2, weight: 14 },
+  { symbol: "MCD", tvSymbol: "NYSE:MCD", name: "McDonald's", sector: "Consumer Cyclical", country: "US", indexes: ["US500", "US30"], price: 294.2, change1d: 0.62, change1w: 1.1, change1m: 2.8, rsi: 54.4, weight: 13 },
+  { symbol: "NKE", tvSymbol: "NYSE:NKE", name: "NIKE", sector: "Consumer Cyclical", country: "US", indexes: ["US500", "US30"], price: 78.4, change1d: -1.34, change1w: -2.9, change1m: -5.4, rsi: 45.9, weight: 12 },
+  { symbol: "BKNG", tvSymbol: "NASDAQ:BKNG", name: "Booking", sector: "Consumer Cyclical", country: "US", indexes: ["US500", "NDX100"], price: 5120, change1d: 1.08, change1w: 2.2, change1m: 6.1, rsi: 57.1, weight: 12 },
+  { symbol: "9988", tvSymbol: "HKEX:9988", name: "Alibaba", sector: "Consumer Cyclical", country: "China", indexes: ["HSI"], price: 89.4, change1d: -2.18, change1w: -3.5, change1m: -4.2, rsi: 42.6, weight: 16 },
+  { symbol: "1211", tvSymbol: "HKEX:1211", name: "BYD", sector: "Consumer Cyclical", country: "China", indexes: ["HSI"], price: 276.8, change1d: 1.92, change1w: 3.4, change1m: 5.8, rsi: 59.8, weight: 14 },
+  { symbol: "7203", tvSymbol: "TSE:7203", name: "Toyota", sector: "Consumer Cyclical", country: "Japan", indexes: ["NI225"], price: 2745, change1d: 1.65, change1w: 2.9, change1m: 4.6, rsi: 58.6, weight: 18 },
+  { symbol: "005380", tvSymbol: "KRX:005380", name: "Hyundai Motor", sector: "Consumer Cyclical", country: "South Korea", indexes: ["KOSPI200"], price: 218500, change1d: 1.35, change1w: 2.1, change1m: 1.9, rsi: 57.6, weight: 14 },
+  { symbol: "MC", tvSymbol: "EURONEXT:MC", name: "LVMH", sector: "Consumer Cyclical", country: "France", indexes: ["CAC40"], price: 618.4, change1d: -0.88, change1w: -1.9, change1m: -3.1, rsi: 47.0, weight: 18 },
+
+  // Communication Services
+  { symbol: "GOOGL", tvSymbol: "NASDAQ:GOOGL", name: "Alphabet", sector: "Communication", country: "US", indexes: ["US500", "NDX100"], price: 182.5, change1d: 1.53, change1w: 3.0, change1m: 5.9, rsi: 56.4, weight: 20 },
+  { symbol: "META", tvSymbol: "NASDAQ:META", name: "Meta Platforms", sector: "Communication", country: "US", indexes: ["US500", "NDX100"], price: 598.3, change1d: 2.75, change1w: 4.8, change1m: 8.2, rsi: 63.4, weight: 19 },
+  { symbol: "NFLX", tvSymbol: "NASDAQ:NFLX", name: "Netflix", sector: "Communication", country: "US", indexes: ["US500", "NDX100"], price: 892.0, change1d: 2.34, change1w: 5.2, change1m: 11.5, rsi: 62.0, weight: 14 },
+  { symbol: "DIS", tvSymbol: "NYSE:DIS", name: "Disney", sector: "Communication", country: "US", indexes: ["US500", "US30"], price: 114.6, change1d: 1.18, change1w: 2.5, change1m: 6.4, rsi: 56.8, weight: 13 },
+  { symbol: "TMUS", tvSymbol: "NASDAQ:TMUS", name: "T-Mobile", sector: "Communication", country: "US", indexes: ["US500", "NDX100"], price: 242.8, change1d: 0.74, change1w: 1.6, change1m: 4.1, rsi: 55.2, weight: 12 },
+  { symbol: "0700", tvSymbol: "HKEX:700", name: "Tencent", sector: "Communication", country: "China", indexes: ["HSI"], price: 418.2, change1d: -1.45, change1w: -2.2, change1m: 1.4, rsi: 45.2, weight: 18 },
+  { symbol: "035420", tvSymbol: "KRX:035420", name: "NAVER", sector: "Communication", country: "South Korea", indexes: ["KOSPI200"], price: 192400, change1d: 1.24, change1w: 2.8, change1m: 4.5, rsi: 57.2, weight: 13 },
+
+  // Financials
+  { symbol: "JPM", tvSymbol: "NYSE:JPM", name: "JPMorgan", sector: "Financials", country: "US", indexes: ["US500", "US30"], price: 246.7, change1d: 0.67, change1w: 2.1, change1m: 6.8, rsi: 57.5, weight: 18 },
+  { symbol: "BAC", tvSymbol: "NYSE:BAC", name: "Bank of America", sector: "Financials", country: "US", indexes: ["US500"], price: 46.8, change1d: 0.2, change1w: 1.5, change1m: 5.2, rsi: 58.9, weight: 15 },
+  { symbol: "MS", tvSymbol: "NYSE:MS", name: "Morgan Stanley", sector: "Financials", country: "US", indexes: ["US500"], price: 132.4, change1d: 1.94, change1w: 3.8, change1m: 8.6, rsi: 60.4, weight: 13 },
+  { symbol: "V", tvSymbol: "NYSE:V", name: "Visa", sector: "Financials", country: "US", indexes: ["US500", "US30"], price: 312.4, change1d: -0.66, change1w: 0.8, change1m: 3.4, rsi: 53.9, weight: 15 },
+  { symbol: "MA", tvSymbol: "NYSE:MA", name: "Mastercard", sector: "Financials", country: "US", indexes: ["US500"], price: 528.0, change1d: 0.01, change1w: 1.2, change1m: 4.0, rsi: 55.4, weight: 14 },
+  { symbol: "GS", tvSymbol: "NYSE:GS", name: "Goldman Sachs", sector: "Financials", country: "US", indexes: ["US500", "US30"], price: 598.0, change1d: 2.28, change1w: 4.4, change1m: 9.1, rsi: 61.7, weight: 13 },
+  { symbol: "BRK.B", tvSymbol: "NYSE:BRK.B", name: "Berkshire B", sector: "Financials", country: "US", indexes: ["US500"], price: 478.2, change1d: 0.24, change1w: 1.0, change1m: 3.1, rsi: 54.8, weight: 17 },
+  { symbol: "BX", tvSymbol: "NYSE:BX", name: "Blackstone", sector: "Financials", country: "US", indexes: ["US500"], price: 186.4, change1d: -0.12, change1w: 1.8, change1m: 7.2, rsi: 56.2, weight: 12 },
+  { symbol: "HSBA", tvSymbol: "LSE:HSBA", name: "HSBC", sector: "Financials", country: "UK", indexes: ["FTSE100"], price: 742, change1d: 0.65, change1w: 1.4, change1m: 3.8, rsi: 54.1, weight: 15 },
+  { symbol: "RY", tvSymbol: "TSX:RY", name: "Royal Bank CA", sector: "Financials", country: "Canada", indexes: ["TSX60"], price: 174.2, change1d: 0.85, change1w: 1.9, change1m: 4.6, rsi: 55.4, weight: 17 },
+  { symbol: "HDFCBANK", tvSymbol: "NSE:HDFCBANK", name: "HDFC Bank", sector: "Financials", country: "India", indexes: ["NIFTY50"], price: 1794.5, change1d: 0.94, change1w: 2.0, change1m: 4.1, rsi: 55.8, weight: 15 },
+
+  // Healthcare
+  { symbol: "LLY", tvSymbol: "NYSE:LLY", name: "Eli Lilly", sector: "Healthcare", country: "US", indexes: ["US500"], price: 812.0, change1d: -0.86, change1w: -2.4, change1m: -5.8, rsi: 46.5, weight: 18 },
+  { symbol: "UNH", tvSymbol: "NYSE:UNH", name: "UnitedHealth", sector: "Healthcare", country: "US", indexes: ["US500", "US30"], price: 589.1, change1d: -1.65, change1w: -3.1, change1m: 1.2, rsi: 44.1, weight: 16 },
+  { symbol: "JNJ", tvSymbol: "NYSE:JNJ", name: "Johnson & Johnson", sector: "Healthcare", country: "US", indexes: ["US500", "US30"], price: 156.4, change1d: -1.68, change1w: -2.0, change1m: -1.4, rsi: 48.7, weight: 15 },
+  { symbol: "ABBV", tvSymbol: "NYSE:ABBV", name: "AbbVie", sector: "Healthcare", country: "US", indexes: ["US500"], price: 194.2, change1d: 0.42, change1w: 1.3, change1m: 3.6, rsi: 54.1, weight: 14 },
+  { symbol: "MRK", tvSymbol: "NYSE:MRK", name: "Merck", sector: "Healthcare", country: "US", indexes: ["US500", "US30"], price: 104.8, change1d: -0.36, change1w: -0.9, change1m: -2.1, rsi: 49.0, weight: 13 },
+  { symbol: "AZN", tvSymbol: "LSE:AZN", name: "AstraZeneca", sector: "Healthcare", country: "UK", indexes: ["FTSE100"], price: 10640, change1d: 0.72, change1w: 1.6, change1m: 2.9, rsi: 54.5, weight: 17 },
+  { symbol: "SAN", tvSymbol: "EURONEXT:SAN", name: "Sanofi", sector: "Healthcare", country: "France", indexes: ["CAC40"], price: 94.2, change1d: 0.56, change1w: 1.1, change1m: 2.4, rsi: 53.7, weight: 13 },
+
+  // Consumer Non-Cyclicals & Energy & Industrials
+  { symbol: "WMT", tvSymbol: "NYSE:WMT", name: "Walmart", sector: "Consumer Non-Cyclicals", country: "US", indexes: ["US500", "US30"], price: 91.4, change1d: -2.2, change1w: 1.4, change1m: 7.5, rsi: 56.5, weight: 16 },
+  { symbol: "COST", tvSymbol: "NASDAQ:COST", name: "Costco", sector: "Consumer Non-Cyclicals", country: "US", indexes: ["US500", "NDX100"], price: 948.2, change1d: -0.49, change1w: 1.2, change1m: 5.1, rsi: 57.9, weight: 15 },
+  { symbol: "KO", tvSymbol: "NYSE:KO", name: "Coca-Cola", sector: "Consumer Non-Cyclicals", country: "US", indexes: ["US500", "US30"], price: 64.2, change1d: -1.45, change1w: -1.8, change1m: -2.6, rsi: 46.8, weight: 14 },
+  { symbol: "PG", tvSymbol: "NYSE:PG", name: "Procter & Gamble", sector: "Consumer Non-Cyclicals", country: "US", indexes: ["US500", "US30"], price: 168.9, change1d: -0.72, change1w: -0.5, change1m: 0.9, rsi: 50.2, weight: 14 },
+  { symbol: "XOM", tvSymbol: "NYSE:XOM", name: "Exxon Mobil", sector: "Energy", country: "US", indexes: ["US500"], price: 121.6, change1d: 3.12, change1w: 4.6, change1m: 5.8, rsi: 64.9, weight: 16 },
+  { symbol: "CVX", tvSymbol: "NYSE:CVX", name: "Chevron", sector: "Energy", country: "US", indexes: ["US500", "US30"], price: 162.4, change1d: 0.76, change1w: 2.1, change1m: 3.9, rsi: 58.2, weight: 14 },
+  { symbol: "SHEL", tvSymbol: "LSE:SHEL", name: "Shell", sector: "Energy", country: "UK", indexes: ["FTSE100"], price: 2610, change1d: 2.15, change1w: 3.8, change1m: 5.2, rsi: 60.9, weight: 15 },
+  { symbol: "TTE", tvSymbol: "EURONEXT:TTE", name: "TotalEnergies", sector: "Energy", country: "France", indexes: ["CAC40"], price: 56.8, change1d: 1.95, change1w: 3.2, change1m: 4.7, rsi: 59.9, weight: 14 },
+  { symbol: "ENB", tvSymbol: "TSX:ENB", name: "Enbridge", sector: "Energy", country: "Canada", indexes: ["TSX60"], price: 59.8, change1d: 1.45, change1w: 2.4, change1m: 4.1, rsi: 58.0, weight: 13 },
+  { symbol: "RELIANCE", tvSymbol: "NSE:RELIANCE", name: "Reliance", sector: "Energy", country: "India", indexes: ["NIFTY50"], price: 1292.4, change1d: 1.45, change1w: 2.6, change1m: 4.9, rsi: 58.1, weight: 16 },
+  { symbol: "GE", tvSymbol: "NYSE:GE", name: "GE Aerospace", sector: "Industrials", country: "US", indexes: ["US500"], price: 184.2, change1d: 1.5, change1w: 3.4, change1m: 7.8, rsi: 60.8, weight: 15 },
+  { symbol: "CAT", tvSymbol: "NYSE:CAT", name: "Caterpillar", sector: "Industrials", country: "US", indexes: ["US500", "US30"], price: 398.7, change1d: 1.29, change1w: 2.5, change1m: 5.4, rsi: 57.6, weight: 14 },
+  { symbol: "HON", tvSymbol: "NASDAQ:HON", name: "Honeywell", sector: "Industrials", country: "US", indexes: ["US500", "NDX100"], price: 228.4, change1d: 0.47, change1w: 1.1, change1m: 3.2, rsi: 53.8, weight: 13 },
+  { symbol: "SIE", tvSymbol: "XETR:SIE", name: "Siemens", sector: "Industrials", country: "Germany", indexes: ["DAX40"], price: 189.2, change1d: 0.92, change1w: 2.0, change1m: 4.4, rsi: 55.6, weight: 14 },
+  { symbol: "GEV", tvSymbol: "NYSE:GEV", name: "GE Vernova", sector: "Utilities", country: "US", indexes: ["US500"], price: 334.0, change1d: 3.32, change1w: 6.8, change1m: 14.5, rsi: 67.2, weight: 14 },
+  { symbol: "PLD", tvSymbol: "NYSE:PLD", name: "Prologis", sector: "Real Estate", country: "US", indexes: ["US500"], price: 112.4, change1d: 0.54, change1w: 1.3, change1m: 2.7, rsi: 53.1, weight: 13 },
+  { symbol: "LIN", tvSymbol: "NYSE:LIN", name: "Linde", sector: "Basic Materials", country: "US", indexes: ["US500"], price: 468.2, change1d: 0.68, change1w: 1.5, change1m: 3.8, rsi: 54.6, weight: 14 },
+];
+
+const COUNTRY_CALENDAR_DATA: Record<Exclude<CountryCode, "All">, CalendarRow[]> = {
   US: [
     { date: "Dec 04", time: "22:30 KST", event: "Non-Farm Payrolls (NFP)", impact: "High", forecast: "+185K", previous: "+162K" },
     { date: "Dec 10", time: "22:30 KST", event: "US CPI Inflation (YoY)", impact: "High", forecast: "2.7%", previous: "2.6%" },
     { date: "Dec 11", time: "04:00 KST", event: "FOMC Interest Rate Decision", impact: "High", forecast: "4.50%", previous: "4.75%" },
-    { date: "Dec 18", time: "22:30 KST", event: "US Q3 GDP (Final QoQ)", impact: "Medium", forecast: "2.8%", previous: "2.8%" },
+    { date: "Dec 18", time: "22:30 KST", event: "US Q3 GDP (QoQ)", impact: "Medium", forecast: "2.8%", previous: "2.8%" },
   ],
   China: [
     { date: "Dec 03", time: "10:45 KST", event: "Caixin Services PMI", impact: "High", forecast: "52.4", previous: "52.0" },
     { date: "Dec 09", time: "10:30 KST", event: "China CPI Inflation (YoY)", impact: "High", forecast: "0.5%", previous: "0.3%" },
-    { date: "Dec 15", time: "11:00 KST", event: "Industrial Production & Retail Sales", impact: "High", forecast: "5.4%", previous: "5.3%" },
-    { date: "Dec 20", time: "10:15 KST", event: "1-Year / 5-Year LPR Rate", impact: "Medium", forecast: "3.10%", previous: "3.10%" },
+    { date: "Dec 15", time: "11:00 KST", event: "Industrial Production (YoY)", impact: "High", forecast: "5.4%", previous: "5.3%" },
+    { date: "Dec 20", time: "10:15 KST", event: "Loan Prime Rate (LPR 1Y)", impact: "Medium", forecast: "3.10%", previous: "3.10%" },
   ],
   Japan: [
-    { date: "Dec 06", time: "08:30 KST", event: "Household Spending (YoY)", impact: "Medium", forecast: "-0.6%", previous: "-1.3%" },
-    { date: "Dec 08", time: "08:50 KST", event: "Q3 GDP Growth (Final QoQ)", impact: "High", forecast: "0.3%", previous: "0.2%" },
-    { date: "Dec 19", time: "12:00 KST", event: "Bank of Japan Policy Rate", impact: "High", forecast: "0.25%", previous: "0.25%" },
+    { date: "Dec 08", time: "08:50 KST", event: "Japan Q3 GDP (QoQ)", impact: "High", forecast: "0.3%", previous: "0.2%" },
+    { date: "Dec 19", time: "12:00 KST", event: "Bank of Japan Rate Decision", impact: "High", forecast: "0.25%", previous: "0.25%" },
     { date: "Dec 20", time: "08:30 KST", event: "National Core CPI (YoY)", impact: "High", forecast: "2.4%", previous: "2.3%" },
   ],
   "South Korea": [
     { date: "Dec 03", time: "08:00 KST", event: "South Korea GDP (QoQ)", impact: "High", forecast: "0.2%", previous: "0.1%" },
     { date: "Dec 05", time: "08:00 KST", event: "CPI Inflation (YoY)", impact: "High", forecast: "1.6%", previous: "1.3%" },
-    { date: "Dec 11", time: "08:00 KST", event: "Unemployment Rate", impact: "Medium", forecast: "2.5%", previous: "2.5%" },
     { date: "Jan 16", time: "09:00 KST", event: "Bank of Korea Base Rate", impact: "High", forecast: "3.00%", previous: "3.25%" },
   ],
   Taiwan: [
-    { date: "Dec 05", time: "17:00 KST", event: "Export Orders & Trade Balance", impact: "High", forecast: "+8.5%", previous: "+4.9%" },
+    { date: "Dec 05", time: "17:00 KST", event: "Export Orders (YoY)", impact: "High", forecast: "+8.5%", previous: "+4.9%" },
     { date: "Dec 07", time: "17:00 KST", event: "CPI Inflation (YoY)", impact: "Medium", forecast: "1.9%", previous: "1.7%" },
-    { date: "Dec 19", time: "16:00 KST", event: "CBC Discount Rate Decision", impact: "High", forecast: "2.00%", previous: "2.00%" },
-    { date: "Dec 23", time: "17:00 KST", event: "Industrial Production (YoY)", impact: "Medium", forecast: "+9.1%", previous: "+8.6%" },
+    { date: "Dec 19", time: "16:00 KST", event: "CBC Rate Decision", impact: "High", forecast: "2.00%", previous: "2.00%" },
   ],
   India: [
     { date: "Dec 06", time: "13:30 KST", event: "RBI Repo Rate Decision", impact: "High", forecast: "6.50%", previous: "6.50%" },
     { date: "Dec 12", time: "21:00 KST", event: "India CPI Inflation (YoY)", impact: "High", forecast: "5.5%", previous: "6.2%" },
     { date: "Dec 12", time: "21:00 KST", event: "Industrial Production (YoY)", impact: "Medium", forecast: "3.4%", previous: "3.1%" },
-    { date: "Dec 16", time: "18:00 KST", event: "WPI Inflation (YoY)", impact: "Medium", forecast: "2.2%", previous: "2.4%" },
   ],
   UK: [
-    { date: "Dec 10", time: "16:00 KST", event: "Claimant Count & Unemployment", impact: "Medium", forecast: "4.3%", previous: "4.3%" },
     { date: "Dec 13", time: "16:00 KST", event: "Monthly GDP (MoM)", impact: "High", forecast: "0.2%", previous: "-0.1%" },
     { date: "Dec 18", time: "16:00 KST", event: "UK CPI Inflation (YoY)", impact: "High", forecast: "2.4%", previous: "2.3%" },
     { date: "Dec 19", time: "21:00 KST", event: "Bank of England Bank Rate", impact: "High", forecast: "4.75%", previous: "4.75%" },
   ],
   Germany: [
     { date: "Dec 06", time: "16:00 KST", event: "Industrial Production (MoM)", impact: "High", forecast: "-0.8%", previous: "-2.5%" },
-    { date: "Dec 10", time: "16:00 KST", event: "ZEW Economic Sentiment", impact: "Medium", forecast: "8.2", previous: "7.4" },
-    { date: "Dec 11", time: "16:00 KST", event: "Germany CPI Final (YoY)", impact: "High", forecast: "2.2%", previous: "2.0%" },
-    { date: "Dec 12", time: "22:15 KST", event: "ECB Deposit Facility Rate", impact: "High", forecast: "3.00%", previous: "3.25%" },
+    { date: "Dec 11", time: "16:00 KST", event: "Germany CPI (YoY)", impact: "High", forecast: "2.2%", previous: "2.0%" },
+    { date: "Dec 12", time: "22:15 KST", event: "ECB Deposit Rate", impact: "High", forecast: "3.00%", previous: "3.25%" },
   ],
   France: [
-    { date: "Dec 06", time: "16:45 KST", event: "Trade Balance & Industrial Output", impact: "Medium", forecast: "-6.4B", previous: "-6.8B" },
-    { date: "Dec 11", time: "16:45 KST", event: "France CPI Final (YoY)", impact: "High", forecast: "1.4%", previous: "1.2%" },
+    { date: "Dec 06", time: "16:45 KST", event: "Trade Balance", impact: "Medium", forecast: "-6.4B", previous: "-6.8B" },
+    { date: "Dec 11", time: "16:45 KST", event: "France CPI (YoY)", impact: "High", forecast: "1.4%", previous: "1.2%" },
     { date: "Dec 12", time: "22:15 KST", event: "ECB Rate Decision", impact: "High", forecast: "3.00%", previous: "3.25%" },
-    { date: "Dec 18", time: "16:45 KST", event: "INSEE Business Confidence", impact: "Medium", forecast: "97", previous: "97" },
   ],
   Canada: [
-    { date: "Dec 06", time: "22:30 KST", event: "Employment Change & Jobless Rate", impact: "High", forecast: "6.5%", previous: "6.5%" },
+    { date: "Dec 06", time: "22:30 KST", event: "Employment & Jobless Rate", impact: "High", forecast: "6.5%", previous: "6.5%" },
     { date: "Dec 11", time: "23:45 KST", event: "Bank of Canada Policy Rate", impact: "High", forecast: "3.25%", previous: "3.75%" },
-    { date: "Dec 17", time: "22:30 KST", event: "Canada CPI Inflation (YoY)", impact: "High", forecast: "1.9%", previous: "2.0%" },
-    { date: "Dec 20", time: "22:30 KST", event: "Retail Sales (MoM)", impact: "Medium", forecast: "0.4%", previous: "0.4%" },
+    { date: "Dec 17", time: "22:30 KST", event: "Canada CPI (YoY)", impact: "High", forecast: "1.9%", previous: "2.0%" },
   ],
 };
 
-const MARKET_DATA: MarketTile[] = [
-  // Expanded US Stocks
-  { symbol: "NVDA", tvSymbol: "NASDAQ:NVDA", name: "NVIDIA Corp.", sector: "Technology", assetClass: "stocks", region: "US", price: 148.2, changePct: 3.85, rsi: 68.4, weight: 20 },
-  { symbol: "AAPL", tvSymbol: "NASDAQ:AAPL", name: "Apple Inc.", sector: "Technology", assetClass: "stocks", region: "US", price: 236.4, changePct: 1.42, rsi: 55.2, weight: 20 },
-  { symbol: "MSFT", tvSymbol: "NASDAQ:MSFT", name: "Microsoft Corp.", sector: "Technology", assetClass: "stocks", region: "US", price: 442.1, changePct: 0.95, rsi: 56.8, weight: 19 },
-  { symbol: "AVGO", tvSymbol: "NASDAQ:AVGO", name: "Broadcom Inc.", sector: "Technology", assetClass: "stocks", region: "US", price: 184.6, changePct: 3.18, rsi: 65.1, weight: 16 },
-  { symbol: "ORCL", tvSymbol: "NYSE:ORCL", name: "Oracle Corp.", sector: "Technology", assetClass: "stocks", region: "US", price: 188.4, changePct: 2.12, rsi: 61.3, weight: 14 },
-  { symbol: "CRM", tvSymbol: "NYSE:CRM", name: "Salesforce Inc.", sector: "Technology", assetClass: "stocks", region: "US", price: 328.5, changePct: 1.76, rsi: 59.4, weight: 13 },
-  { symbol: "ADBE", tvSymbol: "NASDAQ:ADBE", name: "Adobe Inc.", sector: "Technology", assetClass: "stocks", region: "US", price: 518.2, changePct: -0.84, rsi: 47.6, weight: 12 },
-  { symbol: "AMD", tvSymbol: "NASDAQ:AMD", name: "Advanced Micro Devices", sector: "Technology", assetClass: "stocks", region: "US", price: 142.8, changePct: -1.88, rsi: 44.2, weight: 12 },
-  { symbol: "INTC", tvSymbol: "NASDAQ:INTC", name: "Intel Corp.", sector: "Technology", assetClass: "stocks", region: "US", price: 24.6, changePct: -2.45, rsi: 41.8, weight: 11 },
-  { symbol: "PLTR", tvSymbol: "NASDAQ:PLTR", name: "Palantir Technologies", sector: "Technology", assetClass: "stocks", region: "US", price: 66.8, changePct: 4.92, rsi: 72.1, weight: 11 },
-  { symbol: "AMZN", tvSymbol: "NASDAQ:AMZN", name: "Amazon.com Inc.", sector: "Consumer Cyclical", assetClass: "stocks", region: "US", price: 214.8, changePct: 2.15, rsi: 61.8, weight: 18 },
-  { symbol: "TSLA", tvSymbol: "NASDAQ:TSLA", name: "Tesla Inc.", sector: "Consumer Cyclical", assetClass: "stocks", region: "US", price: 342.9, changePct: -2.45, rsi: 43.5, weight: 16 },
-  { symbol: "HD", tvSymbol: "NYSE:HD", name: "Home Depot Inc.", sector: "Consumer Cyclical", assetClass: "stocks", region: "US", price: 416.5, changePct: -0.94, rsi: 48.2, weight: 13 },
-  { symbol: "MCD", tvSymbol: "NYSE:MCD", name: "McDonald's Corp.", sector: "Consumer Cyclical", assetClass: "stocks", region: "US", price: 294.2, changePct: 0.62, rsi: 54.4, weight: 12 },
-  { symbol: "NKE", tvSymbol: "NYSE:NKE", name: "NIKE Inc.", sector: "Consumer Cyclical", assetClass: "stocks", region: "US", price: 78.4, changePct: -1.34, rsi: 45.9, weight: 11 },
-  { symbol: "GOOGL", tvSymbol: "NASDAQ:GOOGL", name: "Alphabet Inc.", sector: "Communication", assetClass: "stocks", region: "US", price: 182.5, changePct: -0.68, rsi: 48.1, weight: 18 },
-  { symbol: "META", tvSymbol: "NASDAQ:META", name: "Meta Platforms", sector: "Communication", assetClass: "stocks", region: "US", price: 598.3, changePct: 2.64, rsi: 63.4, weight: 17 },
-  { symbol: "NFLX", tvSymbol: "NASDAQ:NFLX", name: "Netflix Inc.", sector: "Communication", assetClass: "stocks", region: "US", price: 892.0, changePct: 2.34, rsi: 62.0, weight: 13 },
-  { symbol: "DIS", tvSymbol: "NYSE:DIS", name: "Walt Disney Co.", sector: "Communication", assetClass: "stocks", region: "US", price: 114.6, changePct: 1.18, rsi: 56.8, weight: 12 },
-  { symbol: "JPM", tvSymbol: "NYSE:JPM", name: "JPMorgan Chase", sector: "Financials", assetClass: "stocks", region: "US", price: 246.7, changePct: 1.18, rsi: 57.5, weight: 16 },
-  { symbol: "BAC", tvSymbol: "NYSE:BAC", name: "Bank of America", sector: "Financials", assetClass: "stocks", region: "US", price: 46.8, changePct: 1.45, rsi: 58.9, weight: 14 },
-  { symbol: "V", tvSymbol: "NYSE:V", name: "Visa Inc.", sector: "Financials", assetClass: "stocks", region: "US", price: 312.4, changePct: 0.44, rsi: 53.9, weight: 14 },
-  { symbol: "MA", tvSymbol: "NYSE:MA", name: "Mastercard Inc.", sector: "Financials", assetClass: "stocks", region: "US", price: 528.0, changePct: 0.78, rsi: 55.4, weight: 13 },
-  { symbol: "GS", tvSymbol: "NYSE:GS", name: "Goldman Sachs", sector: "Financials", assetClass: "stocks", region: "US", price: 598.0, changePct: 2.28, rsi: 61.7, weight: 12 },
-  { symbol: "LLY", tvSymbol: "NYSE:LLY", name: "Eli Lilly & Co.", sector: "Healthcare", assetClass: "stocks", region: "US", price: 812.0, changePct: -1.12, rsi: 46.5, weight: 16 },
-  { symbol: "UNH", tvSymbol: "NYSE:UNH", name: "UnitedHealth Group", sector: "Healthcare", assetClass: "stocks", region: "US", price: 589.1, changePct: -1.65, rsi: 44.1, weight: 14 },
-  { symbol: "JNJ", tvSymbol: "NYSE:JNJ", name: "Johnson & Johnson", sector: "Healthcare", assetClass: "stocks", region: "US", price: 156.4, changePct: 0.38, rsi: 52.7, weight: 13 },
-  { symbol: "PFE", tvSymbol: "NYSE:PFE", name: "Pfizer Inc.", sector: "Healthcare", assetClass: "stocks", region: "US", price: 26.2, changePct: -0.92, rsi: 47.1, weight: 11 },
-  { symbol: "XOM", tvSymbol: "NYSE:XOM", name: "Exxon Mobil Corp.", sector: "Energy", assetClass: "stocks", region: "US", price: 121.6, changePct: 3.12, rsi: 64.9, weight: 15 },
-  { symbol: "CVX", tvSymbol: "NYSE:CVX", name: "Chevron Corp.", sector: "Energy", assetClass: "stocks", region: "US", price: 162.4, changePct: 1.38, rsi: 58.2, weight: 13 },
-  { symbol: "WMT", tvSymbol: "NYSE:WMT", name: "Walmart Inc.", sector: "Consumer Defensive", assetClass: "stocks", region: "US", price: 91.4, changePct: 1.05, rsi: 56.5, weight: 14 },
-  { symbol: "COST", tvSymbol: "NASDAQ:COST", name: "Costco Wholesale", sector: "Consumer Defensive", assetClass: "stocks", region: "US", price: 948.2, changePct: 1.22, rsi: 57.9, weight: 13 },
-  { symbol: "PG", tvSymbol: "NYSE:PG", name: "Procter & Gamble", sector: "Consumer Defensive", assetClass: "stocks", region: "US", price: 168.9, changePct: 0.42, rsi: 53.2, weight: 12 },
-  { symbol: "CAT", tvSymbol: "NYSE:CAT", name: "Caterpillar Inc.", sector: "Industrials", assetClass: "stocks", region: "US", price: 398.7, changePct: 1.29, rsi: 57.6, weight: 13 },
-  { symbol: "GE", tvSymbol: "NYSE:GE", name: "GE Aerospace", sector: "Industrials", assetClass: "stocks", region: "US", price: 184.2, changePct: 2.04, rsi: 60.8, weight: 12 },
-
-  // Expanded International Stocks (China, Japan, South Korea, Taiwan, India, UK, Germany, France, Canada, Others)
-  { symbol: "0700", tvSymbol: "HKEX:700", name: "Tencent Holdings", sector: "Communication", assetClass: "stocks", region: "China", price: 418.2, changePct: -1.45, rsi: 45.2, weight: 18 },
-  { symbol: "9988", tvSymbol: "HKEX:9988", name: "Alibaba Group", sector: "Consumer Cyclical", assetClass: "stocks", region: "China", price: 89.4, changePct: -2.18, rsi: 42.6, weight: 16 },
-  { symbol: "1211", tvSymbol: "HKEX:1211", name: "BYD Co. Ltd", sector: "Consumer Cyclical", assetClass: "stocks", region: "China", price: 276.8, changePct: 1.92, rsi: 59.8, weight: 14 },
-  { symbol: "1810", tvSymbol: "HKEX:1810", name: "Xiaomi Corp.", sector: "Technology", assetClass: "stocks", region: "China", price: 28.4, changePct: 3.45, rsi: 66.4, weight: 13 },
-  { symbol: "9618", tvSymbol: "HKEX:9618", name: "JD.com Inc.", sector: "Consumer Cyclical", assetClass: "stocks", region: "China", price: 146.2, changePct: -1.24, rsi: 46.1, weight: 12 },
-  { symbol: "PDD", tvSymbol: "NASDAQ:PDD", name: "PDD Holdings", sector: "Consumer Cyclical", assetClass: "stocks", region: "China", price: 114.2, changePct: 1.28, rsi: 56.7, weight: 12 },
-  { symbol: "300750", tvSymbol: "SZSE:300750", name: "CATL", sector: "Industrials", assetClass: "stocks", region: "China", price: 264.5, changePct: 2.35, rsi: 61.5, weight: 13 },
-  { symbol: "600519", tvSymbol: "SSE:600519", name: "Kweichow Moutai", sector: "Consumer Defensive", assetClass: "stocks", region: "China", price: 1584.0, changePct: -0.76, rsi: 47.9, weight: 13 },
-
-  { symbol: "7203", tvSymbol: "TSE:7203", name: "Toyota Motor", sector: "Consumer Cyclical", assetClass: "stocks", region: "Japan", price: 2745, changePct: 1.65, rsi: 58.6, weight: 18 },
-  { symbol: "6758", tvSymbol: "TSE:6758", name: "Sony Group", sector: "Technology", assetClass: "stocks", region: "Japan", price: 3120, changePct: 2.38, rsi: 61.9, weight: 15 },
-  { symbol: "8035", tvSymbol: "TSE:8035", name: "Tokyo Electron", sector: "Technology", assetClass: "stocks", region: "Japan", price: 24650, changePct: 3.45, rsi: 66.8, weight: 15 },
-  { symbol: "9984", tvSymbol: "TSE:9984", name: "SoftBank Group", sector: "Communication", assetClass: "stocks", region: "Japan", price: 9120, changePct: 2.84, rsi: 63.9, weight: 14 },
-  { symbol: "8306", tvSymbol: "TSE:8306", name: "Mitsubishi UFJ", sector: "Financials", assetClass: "stocks", region: "Japan", price: 1842, changePct: 1.12, rsi: 56.9, weight: 13 },
-  { symbol: "6501", tvSymbol: "TSE:6501", name: "Hitachi Ltd.", sector: "Industrials", assetClass: "stocks", region: "Japan", price: 3890, changePct: 2.84, rsi: 63.7, weight: 13 },
-
-  { symbol: "005930", tvSymbol: "KRX:005930", name: "Samsung Electronics", sector: "Technology", assetClass: "stocks", region: "South Korea", price: 58400, changePct: 2.45, rsi: 62.1, weight: 20 },
-  { symbol: "000660", tvSymbol: "KRX:000660", name: "SK Hynix", sector: "Technology", assetClass: "stocks", region: "South Korea", price: 194500, changePct: 4.1, rsi: 68.9, weight: 17 },
-  { symbol: "035420", tvSymbol: "KRX:035420", name: "NAVER Corp.", sector: "Communication", assetClass: "stocks", region: "South Korea", price: 192400, changePct: 1.24, rsi: 57.2, weight: 13 },
-  { symbol: "035720", tvSymbol: "KRX:035720", name: "Kakao Corp.", sector: "Communication", assetClass: "stocks", region: "South Korea", price: 41850, changePct: -1.42, rsi: 45.1, weight: 11 },
-  { symbol: "005380", tvSymbol: "KRX:005380", name: "Hyundai Motor", sector: "Consumer Cyclical", assetClass: "stocks", region: "South Korea", price: 218500, changePct: 1.35, rsi: 57.6, weight: 13 },
-  { symbol: "000270", tvSymbol: "KRX:000270", name: "Kia Corp.", sector: "Consumer Cyclical", assetClass: "stocks", region: "South Korea", price: 98400, changePct: 1.68, rsi: 58.9, weight: 12 },
-  { symbol: "373220", tvSymbol: "KRX:373220", name: "LG Energy Solution", sector: "Industrials", assetClass: "stocks", region: "South Korea", price: 412000, changePct: -0.92, rsi: 47.4, weight: 12 },
-  { symbol: "105560", tvSymbol: "KRX:105560", name: "KB Financial Group", sector: "Financials", assetClass: "stocks", region: "South Korea", price: 89400, changePct: 2.12, rsi: 60.8, weight: 11 },
-  { symbol: "055550", tvSymbol: "KRX:055550", name: "Shinhan Financial", sector: "Financials", assetClass: "stocks", region: "South Korea", price: 54200, changePct: 1.54, rsi: 58.1, weight: 11 },
-
-  { symbol: "2330", tvSymbol: "TWSE:2330", name: "TSMC", sector: "Technology", assetClass: "stocks", region: "Taiwan", price: 1065, changePct: 3.2, rsi: 65.4, weight: 20 },
-  { symbol: "2317", tvSymbol: "TWSE:2317", name: "Hon Hai (Foxconn)", sector: "Technology", assetClass: "stocks", region: "Taiwan", price: 212.5, changePct: 1.68, rsi: 58.9, weight: 14 },
-  { symbol: "2454", tvSymbol: "TWSE:2454", name: "MediaTek Inc.", sector: "Technology", assetClass: "stocks", region: "Taiwan", price: 1310, changePct: 2.12, rsi: 60.6, weight: 13 },
-  { symbol: "2881", tvSymbol: "TWSE:2881", name: "Fubon Financial", sector: "Financials", assetClass: "stocks", region: "Taiwan", price: 89.4, changePct: 0.78, rsi: 54.6, weight: 12 },
-
-  { symbol: "RELIANCE", tvSymbol: "NSE:RELIANCE", name: "Reliance Industries", sector: "Energy", assetClass: "stocks", region: "India", price: 1292.4, changePct: 1.45, rsi: 58.1, weight: 18 },
-  { symbol: "TCS", tvSymbol: "NSE:TCS", name: "Tata Consultancy", sector: "Technology", assetClass: "stocks", region: "India", price: 4268.0, changePct: 1.82, rsi: 59.6, weight: 16 },
-  { symbol: "INFY", tvSymbol: "NSE:INFY", name: "Infosys Ltd.", sector: "Technology", assetClass: "stocks", region: "India", price: 1884.0, changePct: 2.15, rsi: 61.2, weight: 14 },
-  { symbol: "HDFCBANK", tvSymbol: "NSE:HDFCBANK", name: "HDFC Bank Ltd.", sector: "Financials", assetClass: "stocks", region: "India", price: 1794.5, changePct: 0.94, rsi: 55.8, weight: 14 },
-  { symbol: "ICICIBANK", tvSymbol: "NSE:ICICIBANK", name: "ICICI Bank Ltd.", sector: "Financials", assetClass: "stocks", region: "India", price: 1312.5, changePct: 1.28, rsi: 57.4, weight: 13 },
-
-  { symbol: "AZN", tvSymbol: "LSE:AZN", name: "AstraZeneca plc", sector: "Healthcare", assetClass: "stocks", region: "UK", price: 10640, changePct: 0.72, rsi: 54.5, weight: 18 },
-  { symbol: "SHEL", tvSymbol: "LSE:SHEL", name: "Shell plc", sector: "Energy", assetClass: "stocks", region: "UK", price: 2610, changePct: 2.15, rsi: 60.9, weight: 16 },
-  { symbol: "HSBA", tvSymbol: "LSE:HSBA", name: "HSBC Holdings", sector: "Financials", assetClass: "stocks", region: "UK", price: 742, changePct: 0.65, rsi: 54.1, weight: 14 },
-  { symbol: "ULVR", tvSymbol: "LSE:ULVR", name: "Unilever plc", sector: "Consumer Defensive", assetClass: "stocks", region: "UK", price: 4720, changePct: 0.48, rsi: 53.2, weight: 13 },
-
-  { symbol: "SAP", tvSymbol: "XETR:SAP", name: "SAP SE", sector: "Technology", assetClass: "stocks", region: "Germany", price: 228.9, changePct: 1.74, rsi: 59.3, weight: 18 },
-  { symbol: "SIE", tvSymbol: "XETR:SIE", name: "Siemens AG", sector: "Industrials", assetClass: "stocks", region: "Germany", price: 189.2, changePct: 0.92, rsi: 55.6, weight: 15 },
-  { symbol: "ALV", tvSymbol: "XETR:ALV", name: "Allianz SE", sector: "Financials", assetClass: "stocks", region: "Germany", price: 296.5, changePct: 0.84, rsi: 55.1, weight: 13 },
-  { symbol: "MBG", tvSymbol: "XETR:MBG", name: "Mercedes-Benz Group", sector: "Consumer Cyclical", assetClass: "stocks", region: "Germany", price: 54.8, changePct: -1.12, rsi: 46.2, weight: 12 },
-
-  { symbol: "MC", tvSymbol: "EURONEXT:MC", name: "LVMH Moët Hennessy", sector: "Consumer Cyclical", assetClass: "stocks", region: "France", price: 618.4, changePct: -0.88, rsi: 47.0, weight: 18 },
-  { symbol: "OR", tvSymbol: "EURONEXT:OR", name: "L'Oréal S.A.", sector: "Consumer Defensive", assetClass: "stocks", region: "France", price: 342.6, changePct: -1.18, rsi: 45.8, weight: 14 },
-  { symbol: "TTE", tvSymbol: "EURONEXT:TTE", name: "TotalEnergies SE", sector: "Energy", assetClass: "stocks", region: "France", price: 56.8, changePct: 1.95, rsi: 59.9, weight: 13 },
-  { symbol: "SAN", tvSymbol: "EURONEXT:SAN", name: "Sanofi S.A.", sector: "Healthcare", assetClass: "stocks", region: "France", price: 94.2, changePct: 0.56, rsi: 53.7, weight: 12 },
-
-  { symbol: "RY", tvSymbol: "TSX:RY", name: "Royal Bank of Canada", sector: "Financials", assetClass: "stocks", region: "Canada", price: 174.2, changePct: 0.85, rsi: 55.4, weight: 18 },
-  { symbol: "TD", tvSymbol: "TSX:TD", name: "Toronto-Dominion Bank", sector: "Financials", assetClass: "stocks", region: "Canada", price: 78.6, changePct: 0.42, rsi: 53.1, weight: 14 },
-  { symbol: "SHOP", tvSymbol: "NASDAQ:SHOP", name: "Shopify Inc.", sector: "Technology", assetClass: "stocks", region: "Canada", price: 140.89, changePct: 2.94, rsi: 64.2, weight: 15 },
-  { symbol: "ENB", tvSymbol: "TSX:ENB", name: "Enbridge Inc.", sector: "Energy", assetClass: "stocks", region: "Canada", price: 59.8, changePct: 1.45, rsi: 58.0, weight: 13 },
-
-  { symbol: "ASML", tvSymbol: "NASDAQ:ASML", name: "ASML Holding (NL)", sector: "Technology", assetClass: "stocks", region: "Others", price: 684.5, changePct: 2.95, rsi: 64.3, weight: 18 },
-  { symbol: "NOVO-B", tvSymbol: "OMXCOP:NOVO_B", name: "Novo Nordisk (DK)", sector: "Healthcare", assetClass: "stocks", region: "Others", price: 762.0, changePct: -1.64, rsi: 44.5, weight: 17 },
-  { symbol: "NESN", tvSymbol: "SIX:NESN", name: "Nestlé S.A. (CH)", sector: "Consumer Defensive", assetClass: "stocks", region: "Others", price: 78.4, changePct: -0.52, rsi: 48.3, weight: 14 },
-  { symbol: "BHP", tvSymbol: "ASX:BHP", name: "BHP Group (AU)", sector: "Materials", assetClass: "stocks", region: "Others", price: 41.2, changePct: 1.18, rsi: 56.5, weight: 14 },
-
-  // Comprehensive Bonds (Sovereign Curves, Maturities, Credit & Bond ETFs)
-  { symbol: "US01M", tvSymbol: "TVC:US01MY", name: "US 1M Treasury Bill", sector: "Short Maturities", assetClass: "bonds", region: "US", price: 4.58, changePct: -0.18, rsi: 49.4, weight: 12 },
-  { symbol: "US03M", tvSymbol: "TVC:US03MY", name: "US 3M Treasury Bill", sector: "Short Maturities", assetClass: "bonds", region: "US", price: 4.46, changePct: -0.24, rsi: 49.1, weight: 13 },
-  { symbol: "US02Y", tvSymbol: "TVC:US02Y", name: "US 2Y Treasury Yield", sector: "Short Maturities", assetClass: "bonds", region: "US", price: 4.18, changePct: -0.71, rsi: 48.1, weight: 18 },
-  { symbol: "US05Y", tvSymbol: "TVC:US05Y", name: "US 5Y Treasury Yield", sector: "Mid Maturities", assetClass: "bonds", region: "US", price: 4.12, changePct: -0.95, rsi: 47.2, weight: 16 },
-  { symbol: "US07Y", tvSymbol: "TVC:US07Y", name: "US 7Y Treasury Yield", sector: "Mid Maturities", assetClass: "bonds", region: "US", price: 4.19, changePct: -1.04, rsi: 46.8, weight: 14 },
-  { symbol: "US10Y", tvSymbol: "TVC:US10Y", name: "US 10Y Treasury Yield", sector: "Benchmark Sovereign", assetClass: "bonds", region: "US", price: 4.24, changePct: -1.16, rsi: 46.2, weight: 20 },
-  { symbol: "US20Y", tvSymbol: "TVC:US20Y", name: "US 20Y Treasury Yield", sector: "Long Maturities", assetClass: "bonds", region: "US", price: 4.49, changePct: -0.82, rsi: 47.6, weight: 15 },
-  { symbol: "US30Y", tvSymbol: "TVC:US30Y", name: "US 30Y Treasury Yield", sector: "Long Maturities", assetClass: "bonds", region: "US", price: 4.46, changePct: -0.89, rsi: 47.4, weight: 18 },
-  { symbol: "CN02Y", tvSymbol: "TVC:CN02Y", name: "China 2Y Govt Yield", sector: "Benchmark Sovereign", assetClass: "bonds", region: "China", price: 1.42, changePct: -1.39, rsi: 45.2, weight: 13 },
-  { symbol: "CN10Y", tvSymbol: "TVC:CN10Y", name: "China 10Y Govt Yield", sector: "Benchmark Sovereign", assetClass: "bonds", region: "China", price: 2.04, changePct: -0.97, rsi: 46.8, weight: 17 },
-  { symbol: "CN30Y", tvSymbol: "TVC:CN30Y", name: "China 30Y Govt Yield", sector: "Long Maturities", assetClass: "bonds", region: "China", price: 2.26, changePct: -0.88, rsi: 47.1, weight: 14 },
-  { symbol: "JP02Y", tvSymbol: "TVC:JP02Y", name: "Japan 2Y JGB Yield", sector: "Short Maturities", assetClass: "bonds", region: "Japan", price: 0.56, changePct: 1.82, rsi: 59.1, weight: 13 },
-  { symbol: "JP10Y", tvSymbol: "TVC:JP10Y", name: "Japan 10Y JGB Yield", sector: "Benchmark Sovereign", assetClass: "bonds", region: "Japan", price: 1.06, changePct: 1.92, rsi: 59.8, weight: 17 },
-  { symbol: "KR03Y", tvSymbol: "TVC:KR03Y", name: "Korea 3Y KTB Yield", sector: "Short Maturities", assetClass: "bonds", region: "South Korea", price: 2.74, changePct: -0.72, rsi: 47.9, weight: 14 },
-  { symbol: "KR10Y", tvSymbol: "TVC:KR10Y", name: "South Korea 10Y KTB", sector: "Benchmark Sovereign", assetClass: "bonds", region: "South Korea", price: 2.98, changePct: -0.67, rsi: 48.2, weight: 17 },
-  { symbol: "IN10Y", tvSymbol: "TVC:IN10Y", name: "India 10Y Govt Yield", sector: "Benchmark Sovereign", assetClass: "bonds", region: "India", price: 6.78, changePct: -0.29, rsi: 49.5, weight: 16 },
-  { symbol: "GB02Y", tvSymbol: "TVC:GB02Y", name: "UK 2Y Gilt Yield", sector: "Short Maturities", assetClass: "bonds", region: "UK", price: 4.38, changePct: -0.45, rsi: 48.8, weight: 14 },
-  { symbol: "GB10Y", tvSymbol: "TVC:GB10Y", name: "UK 10Y Gilt Yield", sector: "Benchmark Sovereign", assetClass: "bonds", region: "UK", price: 4.36, changePct: -0.46, rsi: 49.0, weight: 17 },
-  { symbol: "DE02Y", tvSymbol: "TVC:DE02Y", name: "Germany 2Y Schatz Yield", sector: "Short Maturities", assetClass: "bonds", region: "Germany", price: 2.04, changePct: -0.97, rsi: 46.9, weight: 14 },
-  { symbol: "DE10Y", tvSymbol: "TVC:DE10Y", name: "Germany 10Y Bund Yield", sector: "Benchmark Sovereign", assetClass: "bonds", region: "Germany", price: 2.28, changePct: -0.87, rsi: 47.6, weight: 17 },
-  { symbol: "FR10Y", tvSymbol: "TVC:FR10Y", name: "France 10Y OAT Yield", sector: "Benchmark Sovereign", assetClass: "bonds", region: "France", price: 3.04, changePct: -0.33, rsi: 49.4, weight: 16 },
-  { symbol: "CA02Y", tvSymbol: "TVC:CA02Y", name: "Canada 2Y Bond Yield", sector: "Short Maturities", assetClass: "bonds", region: "Canada", price: 3.12, changePct: -0.64, rsi: 48.3, weight: 13 },
-  { symbol: "CA10Y", tvSymbol: "TVC:CA10Y", name: "Canada 10Y Bond Yield", sector: "Benchmark Sovereign", assetClass: "bonds", region: "Canada", price: 3.28, changePct: -0.61, rsi: 48.5, weight: 16 },
-  { symbol: "TLT", tvSymbol: "NASDAQ:TLT", name: "iShares 20+ Yr Treasury ETF", sector: "Bond ETFs & Credit", assetClass: "bonds", region: "US", price: 91.4, changePct: 0.78, rsi: 54.6, weight: 16 },
-  { symbol: "IEF", tvSymbol: "NASDAQ:IEF", name: "iShares 7-10 Yr Treasury ETF", sector: "Bond ETFs & Credit", assetClass: "bonds", region: "US", price: 95.8, changePct: 0.46, rsi: 52.8, weight: 15 },
-  { symbol: "SHY", tvSymbol: "NASDAQ:SHY", name: "iShares 1-3 Yr Treasury ETF", sector: "Bond ETFs & Credit", assetClass: "bonds", region: "US", price: 82.4, changePct: 0.14, rsi: 51.2, weight: 14 },
-  { symbol: "AGG", tvSymbol: "AMEX:AGG", name: "iShares Core US Aggregate Bond", sector: "Bond ETFs & Credit", assetClass: "bonds", region: "US", price: 99.1, changePct: 0.35, rsi: 52.3, weight: 15 },
-  { symbol: "LQD", tvSymbol: "AMEX:LQD", name: "iShares IG Corporate Bond ETF", sector: "Bond ETFs & Credit", assetClass: "bonds", region: "US", price: 109.6, changePct: 0.52, rsi: 53.5, weight: 14 },
-  { symbol: "HYG", tvSymbol: "AMEX:HYG", name: "iShares High Yield Bond ETF", sector: "Bond ETFs & Credit", assetClass: "bonds", region: "US", price: 79.8, changePct: 0.64, rsi: 54.2, weight: 13 },
-
-  // Indices, Commodities, Crypto, Forex, ETFs
-  { symbol: "SPX", tvSymbol: "SP:SPX", name: "S&P 500 Index", sector: "North America", assetClass: "indices", region: "US", price: 7397.4, changePct: 0.72, rsi: 55.1, weight: 20 },
-  { symbol: "NDX", tvSymbol: "NASDAQ:NDX", name: "Nasdaq 100", sector: "North America", assetClass: "indices", region: "US", price: 27404.1, changePct: 1.25, rsi: 58.2, weight: 18 },
-  { symbol: "NI225", tvSymbol: "TVC:NI225", name: "Nikkei 225", sector: "Asia Pacific", assetClass: "indices", region: "Japan", price: 39420.0, changePct: 1.54, rsi: 59.1, weight: 16 },
-  { symbol: "KOSPI", tvSymbol: "KRX:KOSPI", name: "KOSPI Composite", sector: "Asia Pacific", assetClass: "indices", region: "South Korea", price: 2684.4, changePct: 0.81, rsi: 55.3, weight: 15 },
-  { symbol: "USOIL", tvSymbol: "TVC:USOIL", name: "Crude Oil WTI", sector: "Energy", assetClass: "commodities", region: "All", price: 86.09, changePct: 4.35, rsi: 69.8, weight: 20 },
-  { symbol: "XAUUSD", tvSymbol: "TVC:GOLD", name: "Gold Spot", sector: "Precious Metals", assetClass: "commodities", region: "All", price: 3635.5, changePct: -0.83, rsi: 47.6, weight: 20 },
-  { symbol: "BTC", tvSymbol: "BINANCE:BTCUSDT", name: "Bitcoin", sector: "Layer 1", assetClass: "crypto", region: "All", price: 96420, changePct: 3.42, rsi: 66.2, weight: 22 },
-  { symbol: "ETH", tvSymbol: "BINANCE:ETHUSDT", name: "Ethereum", sector: "Smart Contracts", assetClass: "crypto", region: "All", price: 3485, changePct: 2.18, rsi: 61.1, weight: 18 },
-  { symbol: "EURUSD", tvSymbol: "FX:EURUSD", name: "EUR / USD", sector: "Majors", assetClass: "forex", region: "Germany", price: 1.0842, changePct: 0.28, rsi: 52.4, weight: 20 },
-  { symbol: "USDKRW", tvSymbol: "FX_IDC:USDKRW", name: "USD / KRW", sector: "Asia FX", assetClass: "forex", region: "South Korea", price: 1384.5, changePct: -0.45, rsi: 48.9, weight: 18 },
-  { symbol: "SPY", tvSymbol: "AMEX:SPY", name: "SPDR S&P 500 ETF", sector: "Broad Market", assetClass: "etfs", region: "US", price: 738.9, changePct: 0.71, rsi: 55.0, weight: 20 },
-];
-
-const NEWS_FEED = [
-  { id: 1, title: "Crude Oil WTI climbs +4.35% while energy equities and tankers gain across global sessions", source: "Orbistone Wire", time: "10m ago", category: "Commodities" },
-  { id: 2, title: "Semiconductor leaders NVDA, SK Hynix (000660), Samsung Electronics (005930), and TSMC (2330) advance", source: "Global Equities", time: "28m ago", category: "Stocks" },
-  { id: 3, title: "US 10Y yield eases to 4.24% as global sovereign bond curves price rate paths", source: "Rates Desk", time: "49m ago", category: "Bonds" },
-  { id: 4, title: "Bitcoin holds above $96,400 while Solana extends weekly gains", source: "Digital Assets", time: "1h ago", category: "Crypto" },
-];
+const COUNTRY_NEWS_DATA: Record<Exclude<CountryCode, "All">, NewsRow[]> = {
+  US: [
+    { id: "us-1", title: "US 500 & Nasdaq 100 see rotation across AI chips, cloud software, and financials", source: "US Markets", time: "12m ago", summary: "NVDA, AVGO, AMD, and PLTR draw volume ahead of key payrolls and inflation prints." },
+    { id: "us-2", title: "Treasury yields steady as markets price upcoming FOMC policy path", source: "Rates Desk", time: "38m ago", summary: "Short and long duration curves adjust alongside incoming labor data." },
+  ],
+  China: [
+    { id: "cn-1", title: "Hang Seng tech and consumer names weigh stimulus and PMI readings", source: "Asia Desk", time: "21m ago", summary: "Tencent (0700), Alibaba (9988), BYD (1211), and Xiaomi (1810) remain active." },
+  ],
+  Japan: [
+    { id: "jp-1", title: "Nikkei 225 exporters and chip equipment makers stay in focus", source: "Tokyo Desk", time: "34m ago", summary: "Tokyo Electron (8035), Sony (6758), and Toyota (7203) track Yen and GDP expectations." },
+  ],
+  "South Korea": [
+    { id: "kr-1", title: "KOSPI 200 memory leaders SK Hynix and Samsung Electronics hold momentum", source: "Seoul Desk", time: "18m ago", summary: "HBM demand and export figures guide large-cap semiconductor positioning." },
+  ],
+  Taiwan: [
+    { id: "tw-1", title: "TAIEX foundry and semiconductor supply chain track global AI capex", source: "Taipei Desk", time: "27m ago", summary: "TSMC (2330) and MediaTek (2454) anchor index breadth." },
+  ],
+  India: [
+    { id: "in-1", title: "Nifty 50 banks, IT services, and energy majors watch RBI guidance", source: "Mumbai Desk", time: "44m ago", summary: "Reliance, TCS, Infosys, and HDFC Bank lead large-cap flows." },
+  ],
+  UK: [
+    { id: "uk-1", title: "FTSE 100 energy, banking, and pharma giants balance sterling moves", source: "London Desk", time: "52m ago", summary: "Shell, HSBC, and AstraZeneca anchor benchmark activity." },
+  ],
+  Germany: [
+    { id: "de-1", title: "DAX enterprise software and industrials monitor Eurozone growth", source: "Frankfurt Desk", time: "1h ago", summary: "SAP and Siemens lead large-cap sentiment." },
+  ],
+  France: [
+    { id: "fr-1", title: "CAC 40 luxury and energy names react to domestic demand and oil prices", source: "Paris Desk", time: "1h ago", summary: "LVMH, TotalEnergies, and Sanofi drive index direction." },
+  ],
+  Canada: [
+    { id: "ca-1", title: "S&P/TSX 60 financials, energy pipelines, and tech track BoC rate path", source: "Toronto Desk", time: "1h ago", summary: "Royal Bank, Enbridge, and Shopify remain in focus." },
+  ],
+};
 
 const FX_RATES_USD: Record<string, number> = {
   USD: 1,
@@ -314,32 +303,38 @@ const FX_RATES_USD: Record<string, number> = {
   CNY: 7.241,
 };
 
-function getFinvizTileColor(changePct: number): string {
-  if (changePct >= 3.0) return "bg-[#15803d] hover:bg-[#166534] border-[#050b1a]";
-  if (changePct >= 1.5) return "bg-[#16a34a] hover:bg-[#15803d] border-[#050b1a]";
-  if (changePct > 0) return "bg-[#1e6f43] hover:bg-[#166534] border-[#050b1a]";
-  if (changePct === 0) return "bg-slate-700 hover:bg-slate-600 border-[#050b1a]";
-  if (changePct > -1.5) return "bg-[#88292f] hover:bg-[#7f1d1d] border-[#050b1a]";
-  if (changePct > -3.0) return "bg-[#b91c1c] hover:bg-[#991b1b] border-[#050b1a]";
+function getTileColor(pct: number): string {
+  if (pct >= 3.0) return "bg-[#15803d] hover:bg-[#166534] border-[#050b1a]";
+  if (pct >= 1.5) return "bg-[#16a34a] hover:bg-[#15803d] border-[#050b1a]";
+  if (pct > 0) return "bg-[#1e6f43] hover:bg-[#166534] border-[#050b1a]";
+  if (pct === 0) return "bg-slate-700 hover:bg-slate-600 border-[#050b1a]";
+  if (pct > -1.5) return "bg-[#88292f] hover:bg-[#7f1d1d] border-[#050b1a]";
+  if (pct > -3.0) return "bg-[#b91c1c] hover:bg-[#991b1b] border-[#050b1a]";
   return "bg-[#991b1b] hover:bg-[#7f1d1d] border-[#050b1a]";
 }
 
 export function MarketsExplorer() {
   const { tText } = useLanguage();
 
+  // Defaults to "markets" with "US500" selected automatically
   const [activeTab, setActiveTab] = useState<MainTab>("markets");
-  const [assetClass, setAssetClass] = useState<AssetClass>("stocks");
-  const [region, setRegion] = useState<CountryRegion>("All");
-  const [regionDropdownOpen, setRegionDropdownOpen] = useState<boolean>(false);
-  const [selectedCalendarCountry, setSelectedCalendarCountry] = useState<Top10Country>("US");
-  const [groupBySector, setGroupBySector] = useState<boolean>(false);
+  const [selectedIndex, setSelectedIndex] = useState<IndexId>("US500");
+  const [indexDropdownOpen, setIndexDropdownOpen] = useState<boolean>(false);
+  const [selectedCountry, setSelectedCountry] = useState<CountryCode>("All");
+  const [perfHorizon, setPerfHorizon] = useState<"1d" | "1w" | "1m">("1d");
+  const [groupBySector, setGroupBySector] = useState<boolean>(true);
+  const [showLogoBadge, setShowLogoBadge] = useState<boolean>(true);
+
+  // Calendar & News: null until user chooses a country
+  const [calendarCountry, setCalendarCountry] = useState<Exclude<CountryCode, "All"> | null>(null);
+  const [newsCountry, setNewsCountry] = useState<Exclude<CountryCode, "All"> | null>(null);
 
   const [selectedTvSymbol, setSelectedTvSymbol] = useState<string>("NASDAQ:NVDA");
   const [watchlist, setWatchlist] = useState<string[]>([
     "NASDAQ:NVDA",
     "KRX:005930",
-    "BINANCE:BTCUSDT",
-    "TVC:USOIL",
+    "TWSE:2330",
+    "NASDAQ:AAPL",
   ]);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTool, setActiveTool] = useState<ToolSubTab>("currency");
@@ -371,66 +366,49 @@ export function MarketsExplorer() {
   const [entryPrice, setEntryPrice] = useState("100");
   const [stopLoss, setStopLoss] = useState("95");
 
-  const assetOptions: { id: AssetClass; label: string }[] = [
-    { id: "stocks", label: "Stocks" },
-    { id: "bonds", label: "Bonds" },
-    { id: "indices", label: "Indices" },
-    { id: "commodities", label: "Commodities" },
-    { id: "crypto", label: "Cryptocurrency" },
-    { id: "forex", label: "Currencies" },
-    { id: "etfs", label: "ETFs" },
-  ];
+  const getPct = (s: StockItem) =>
+    perfHorizon === "1d" ? s.change1d : perfHorizon === "1w" ? s.change1w : s.change1m;
 
-  const regionOptions: { id: CountryRegion; label: string }[] = [
-    { id: "All", label: "All Regions" },
-    { id: "US", label: "1. US" },
-    { id: "China", label: "2. China" },
-    { id: "Japan", label: "3. Japan" },
-    { id: "South Korea", label: "4. South Korea" },
-    { id: "Taiwan", label: "5. Taiwan" },
-    { id: "India", label: "6. India" },
-    { id: "UK", label: "7. UK" },
-    { id: "Germany", label: "8. Germany" },
-    { id: "France", label: "9. France" },
-    { id: "Canada", label: "10. Canada" },
-    { id: "Others", label: "Others" },
-  ];
+  const filteredStocks = useMemo(() => {
+    const inIndex = STOCK_UNIVERSE.filter((s) => s.indexes.includes(selectedIndex));
+    const basePool = inIndex.length > 0 ? inIndex : STOCK_UNIVERSE;
 
-  const filteredHeatmapTiles = useMemo(() => {
-    const matches = MARKET_DATA.filter((tile) => {
-      if (tile.assetClass !== assetClass) return false;
-      if (region !== "All" && tile.region !== region) return false;
+    const filtered = basePool.filter((s) => {
+      if (selectedCountry !== "All" && s.country !== selectedCountry) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
-          tile.symbol.toLowerCase().includes(q) ||
-          tile.name.toLowerCase().includes(q) ||
-          tile.sector.toLowerCase().includes(q)
+          s.symbol.toLowerCase().includes(q) ||
+          s.name.toLowerCase().includes(q) ||
+          s.sector.toLowerCase().includes(q)
         );
       }
       return true;
     });
-    if (matches.length > 0) return matches;
-    return MARKET_DATA.filter((tile) => tile.assetClass === assetClass);
-  }, [assetClass, region, searchQuery]);
 
-  const sectorGroups = useMemo(() => {
-    const groups: Record<string, MarketTile[]> = {};
-    for (const tile of filteredHeatmapTiles) {
-      if (!groups[tile.sector]) groups[tile.sector] = [];
-      groups[tile.sector].push(tile);
+    if (filtered.length > 0) return filtered;
+    return STOCK_UNIVERSE.filter(
+      (s) => selectedCountry === "All" || s.country === selectedCountry
+    );
+  }, [selectedIndex, selectedCountry, searchQuery]);
+
+  const sectorBuckets = useMemo(() => {
+    const map: Record<string, StockItem[]> = {};
+    for (const s of filteredStocks) {
+      if (!map[s.sector]) map[s.sector] = [];
+      map[s.sector].push(s);
     }
-    return Object.entries(groups);
-  }, [filteredHeatmapTiles]);
+    return Object.entries(map);
+  }, [filteredStocks]);
 
-  const openBigChart = (tvSymbol: string) => {
+  const openChart = (tvSymbol: string) => {
     setSelectedTvSymbol(tvSymbol);
-    setRegionDropdownOpen(false);
+    setIndexDropdownOpen(false);
     setActiveTab("charts");
   };
 
   const navTabs: { id: MainTab; label: string }[] = [
-    { id: "markets", label: "Markets" },
+    { id: "markets", label: "Heat Map" },
     { id: "watchlist", label: "My Watchlist" },
     { id: "news", label: "News" },
     { id: "analysis", label: "Analysis" },
@@ -496,12 +474,11 @@ export function MarketsExplorer() {
   const perShareRisk = Math.abs((Number(entryPrice) || 0) - (Number(stopLoss) || 0));
   const positionShares = perShareRisk > 0 ? Math.floor(riskDollars / perShareRisk) : 0;
 
-  const activeCountryMeta = TOP_10_COUNTRIES.find((c) => c.id === selectedCalendarCountry)!;
-  const activeCountryEvents = COUNTRY_CALENDAR[selectedCalendarCountry];
+  const activeIndexMeta = INDEX_OPTIONS.find((x) => x.id === selectedIndex)!;
 
   return (
     <div className="relative space-y-2">
-      {/* Main Horizontal Navigation Bar */}
+      {/* Top Tab Bar */}
       <div className="rounded-xl border border-slate-800/90 bg-[#091227] p-2 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1">
@@ -510,7 +487,7 @@ export function MarketsExplorer() {
                 key={tab.id}
                 type="button"
                 onClick={() => {
-                  setRegionDropdownOpen(false);
+                  setIndexDropdownOpen(false);
                   setActiveTab(tab.id);
                 }}
                 className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
@@ -534,77 +511,97 @@ export function MarketsExplorer() {
         </div>
       </div>
 
-      {/* Markets Tab: Asset Row + Single "Region" Button + Finviz Map */}
+      {/* Heat Map Tab: Defaults to US 500 with Index Selector Dropdown + Controls */}
       {activeTab === "markets" && (
-        <div className="relative space-y-1.5">
+        <div className="relative space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/85 bg-[#091227] px-3 py-2">
-            <div className="flex flex-wrap items-center gap-1">
-              {assetOptions.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setAssetClass(opt.id)}
-                  className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                    assetClass === opt.id
-                      ? "bg-emerald-600 text-white"
-                      : "border border-slate-800 bg-[#060e21] text-slate-300 hover:text-white"
-                  }`}
-                >
-                  {tText(opt.label)}
-                </button>
-              ))}
+            {/* Index Selector Dropdown (Defaults to US 500) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIndexDropdownOpen((prev) => !prev)}
+                className="flex items-center gap-2 rounded-lg border border-slate-700 bg-[#060e21] px-3.5 py-1.5 text-xs font-extrabold text-white hover:border-sky-500"
+              >
+                <span>{activeIndexMeta.label}</span>
+                <span className="text-[10px] text-slate-400">
+                  {indexDropdownOpen ? "▲" : "▼"}
+                </span>
+              </button>
 
-              {/* Single Region Button — click to choose country inside */}
-              <div className="relative ml-1">
-                <button
-                  type="button"
-                  onClick={() => setRegionDropdownOpen((prev) => !prev)}
-                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-1 text-xs font-bold transition ${
-                    region !== "All" || regionDropdownOpen
-                      ? "border-sky-500 bg-sky-600 text-white"
-                      : "border-slate-700 bg-[#060e21] text-slate-200 hover:border-sky-500"
-                  }`}
-                >
-                  <span>
-                    {region === "All" ? tText("Region") : `${tText("Region")}: ${region}`}
-                  </span>
-                  <span className="text-[10px]">{regionDropdownOpen ? "▲" : "▼"}</span>
-                </button>
-
-                {regionDropdownOpen && (
-                  <div className="absolute left-0 top-9 z-40 w-52 rounded-xl border border-slate-700 bg-[#0b152e] py-1.5 shadow-2xl">
-                    {regionOptions.map((reg) => (
-                      <button
-                        key={reg.id}
-                        type="button"
-                        onClick={() => {
-                          setRegion(reg.id);
-                          setRegionDropdownOpen(false);
-                        }}
-                        className={`flex w-full items-center justify-between px-3.5 py-1.5 text-left text-xs transition ${
-                          region === reg.id
-                            ? "bg-sky-600/25 font-bold text-sky-300"
-                            : "text-slate-200 hover:bg-slate-800"
-                        }`}
-                      >
-                        <span>{tText(reg.label)}</span>
-                        {region === reg.id && <span className="text-sky-400">✓</span>}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {indexDropdownOpen && (
+                <div className="absolute left-0 top-10 z-50 max-h-80 w-60 overflow-y-auto rounded-xl border border-slate-700 bg-[#0b152e] py-1 shadow-2xl">
+                  {INDEX_OPTIONS.map((idx) => (
+                    <button
+                      key={idx.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedIndex(idx.id);
+                        setIndexDropdownOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between px-3.5 py-2 text-left text-xs transition ${
+                        selectedIndex === idx.id
+                          ? "bg-sky-600/25 font-bold text-sky-300"
+                          : "text-slate-200 hover:bg-slate-800"
+                      }`}
+                    >
+                      <span>{idx.label}</span>
+                      <span className="text-[10px] text-slate-400">{idx.region}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* Filter & View Controls */}
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <select
+                value={perfHorizon}
+                onChange={(e) => setPerfHorizon(e.target.value as "1d" | "1w" | "1m")}
+                className="rounded-lg border border-slate-700 bg-[#060e21] px-2.5 py-1.5 text-xs font-semibold text-slate-200"
+              >
+                <option value="1d">Performance 1D</option>
+                <option value="1w">Performance 1W</option>
+                <option value="1m">Performance 1M</option>
+              </select>
+
+              <select
+                value={selectedCountry}
+                onChange={(e) => setSelectedCountry(e.target.value as CountryCode)}
+                className="rounded-lg border border-slate-700 bg-[#060e21] px-2.5 py-1.5 text-xs font-semibold text-slate-200"
+              >
+                <option value="All">All Countries</option>
+                {COUNTRY_LIST.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+
               <button
                 type="button"
                 onClick={() => setGroupBySector(!groupBySector)}
-                className="rounded border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-[10px] font-semibold text-slate-200 hover:border-sky-500"
+                className="rounded-lg border border-slate-700 bg-[#060e21] px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-sky-500"
               >
-                {groupBySector ? "Grouped Sectors" : "Finviz Map Grid"}
+                {groupBySector ? "Group by sector ✓" : "Flat matrix"}
               </button>
-              <div className="hidden items-center gap-1 text-[10px] font-bold text-white sm:flex">
+
+              <button
+                type="button"
+                onClick={() => setShowLogoBadge(!showLogoBadge)}
+                className="rounded-lg border border-slate-700 bg-[#060e21] px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-sky-500"
+              >
+                {showLogoBadge ? "Badge on" : "Ticker only"}
+              </button>
+            </div>
+          </div>
+
+          {/* Stock Heat Map Grid */}
+          <div className="rounded-xl border border-slate-800 bg-[#050b1a] p-2">
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+              <span className="font-bold text-white">
+                {activeIndexMeta.label} · {selectedCountry === "All" ? activeIndexMeta.region : selectedCountry} ({filteredStocks.length} stocks)
+              </span>
+              <div className="flex items-center gap-1 text-[10px] font-bold text-white">
                 <span className="rounded bg-[#991b1b] px-1.5 py-0.5">-3%</span>
                 <span className="rounded bg-[#b91c1c] px-1.5 py-0.5">-2%</span>
                 <span className="rounded bg-[#88292f] px-1.5 py-0.5">-1%</span>
@@ -614,93 +611,98 @@ export function MarketsExplorer() {
                 <span className="rounded bg-[#15803d] px-1.5 py-0.5">+3%</span>
               </div>
             </div>
-          </div>
-
-          {/* Finviz Heatmap */}
-          <div className="rounded-xl border border-slate-800 bg-[#050b1a] p-2">
-            <div className="mb-1.5 flex items-center justify-between px-1">
-              <span className="text-xs font-bold text-white">
-                {assetOptions.find((a) => a.id === assetClass)?.label} ·{" "}
-                {regionOptions.find((r) => r.id === region)?.label} ({filteredHeatmapTiles.length})
-              </span>
-              <span className="text-[11px] text-slate-400">
-                {tText("Click any tile for live chart")}
-              </span>
-            </div>
 
             {groupBySector ? (
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
-                {sectorGroups.map(([sectorName, tiles]) => (
-                  <div key={sectorName} className="border border-slate-800 bg-[#081024] p-1">
-                    <div className="mb-1 flex items-center justify-between px-1">
-                      <span className="text-[10px] font-extrabold uppercase text-slate-300">
-                        {sectorName}
-                      </span>
-                      <span className="text-[10px] text-slate-500">{tiles.length}</span>
-                    </div>
-                    <div className="grid auto-rows-[44px] grid-cols-4 gap-0">
-                      {tiles.map((tile, i) => {
-                        const isMega = i < 2 && tile.weight >= 16;
-                        return (
-                          <button
-                            key={`${tile.tvSymbol}-${i}`}
-                            type="button"
-                            onClick={() => openBigChart(tile.tvSymbol)}
-                            title={`${tile.symbol} · ${tile.name}`}
-                            className={`flex flex-col items-center justify-center border px-0.5 text-center leading-none text-white ${
-                              isMega ? "col-span-2 row-span-2" : "col-span-1 row-span-1"
-                            } ${getFinvizTileColor(tile.changePct)}`}
-                          >
-                            <span
-                              className={`max-w-full truncate font-extrabold ${
-                                isMega ? "text-xs" : "text-[10px]"
-                              }`}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {sectorBuckets.map(([sectorName, items]) => {
+                  const avgPct =
+                    items.reduce((acc, cur) => acc + getPct(cur), 0) / Math.max(items.length, 1);
+                  return (
+                    <div key={sectorName} className="border border-slate-800 bg-[#081024] p-1">
+                      <div className="mb-1 flex items-center justify-between px-1">
+                        <span className="text-[10px] font-extrabold text-slate-200">
+                          {sectorName} &gt;
+                        </span>
+                        <span
+                          className={`font-mono text-[10px] font-bold ${
+                            avgPct >= 0 ? "text-emerald-400" : "text-rose-400"
+                          }`}
+                        >
+                          {avgPct >= 0 ? "+" : ""}
+                          {avgPct.toFixed(2)}%
+                        </span>
+                      </div>
+                      <div className="grid auto-rows-[52px] grid-cols-3 gap-0">
+                        {items.map((item, idx) => {
+                          const pct = getPct(item);
+                          const isHero = idx < 2 && item.weight >= 18;
+                          return (
+                            <button
+                              key={`${item.tvSymbol}-${idx}`}
+                              type="button"
+                              onClick={() => openChart(item.tvSymbol)}
+                              title={`${item.symbol} (${item.name})`}
+                              className={`flex flex-col items-center justify-center border px-1 text-center leading-tight text-white transition hover:brightness-110 ${
+                                isHero ? "col-span-2 row-span-2" : "col-span-1 row-span-1"
+                              } ${getTileColor(pct)}`}
                             >
-                              {tile.symbol}
-                            </span>
-                            <span
-                              className={`mt-0.5 font-bold tabular-nums ${
-                                isMega ? "text-[11px]" : "text-[9px]"
-                              }`}
-                            >
-                              {tile.changePct >= 0 ? "+" : ""}
-                              {tile.changePct.toFixed(1)}%
-                            </span>
-                          </button>
-                        );
-                      })}
+                              {showLogoBadge && (
+                                <span className="mb-0.5 rounded bg-black/30 px-1 py-0.2 text-[9px] font-bold tracking-tight text-white/90">
+                                  {item.country}
+                                </span>
+                              )}
+                              <span
+                                className={`max-w-full truncate font-extrabold ${
+                                  isHero ? "text-sm" : "text-[11px]"
+                                }`}
+                              >
+                                {item.symbol}
+                              </span>
+                              <span
+                                className={`font-mono font-bold tabular-nums ${
+                                  isHero ? "text-xs" : "text-[10px]"
+                                }`}
+                              >
+                                {pct >= 0 ? "+" : ""}
+                                {pct.toFixed(2)}%
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
-              <div className="grid auto-rows-[46px] grid-cols-4 gap-0 sm:grid-cols-8 lg:grid-cols-12">
-                {filteredHeatmapTiles.map((tile, i) => {
-                  const isMega = i < 4 && tile.weight >= 18;
+              <div className="grid auto-rows-[54px] grid-cols-3 gap-0 sm:grid-cols-6 lg:grid-cols-10">
+                {filteredStocks.map((item, idx) => {
+                  const pct = getPct(item);
+                  const isHero = idx < 4 && item.weight >= 19;
                   return (
                     <button
-                      key={`${tile.tvSymbol}-${i}`}
+                      key={`${item.tvSymbol}-${idx}`}
                       type="button"
-                      onClick={() => openBigChart(tile.tvSymbol)}
-                      title={`${tile.symbol} · ${tile.name}`}
-                      className={`flex flex-col items-center justify-center border px-0.5 text-center leading-none text-white ${
-                        isMega ? "col-span-2 row-span-2" : "col-span-1 row-span-1"
-                      } ${getFinvizTileColor(tile.changePct)}`}
+                      onClick={() => openChart(item.tvSymbol)}
+                      title={`${item.symbol} (${item.name})`}
+                      className={`flex flex-col items-center justify-center border px-1 text-center leading-tight text-white ${
+                        isHero ? "col-span-2 row-span-2" : "col-span-1 row-span-1"
+                      } ${getTileColor(pct)}`}
                     >
                       <span
                         className={`max-w-full truncate font-extrabold ${
-                          isMega ? "text-sm" : "text-[10px]"
+                          isHero ? "text-sm" : "text-[11px]"
                         }`}
                       >
-                        {tile.symbol}
+                        {item.symbol}
                       </span>
                       <span
-                        className={`mt-0.5 font-bold tabular-nums ${
-                          isMega ? "text-xs" : "text-[9px]"
+                        className={`font-mono font-bold tabular-nums ${
+                          isHero ? "text-xs" : "text-[10px]"
                         }`}
                       >
-                        {tile.changePct >= 0 ? "+" : ""}
-                        {tile.changePct.toFixed(1)}%
+                        {pct >= 0 ? "+" : ""}
+                        {pct.toFixed(2)}%
                       </span>
                     </button>
                   );
@@ -711,176 +713,127 @@ export function MarketsExplorer() {
         </div>
       )}
 
-      {activeTab === "charts" && (
-        <div className="w-full overflow-hidden rounded-xl border border-slate-800 bg-[#060d1f]">
-          <TradingViewAdvancedWidget symbol={selectedTvSymbol} height={760} />
-        </div>
-      )}
-
-      {activeTab === "watchlist" && (
-        <Card className="border-slate-800 bg-[#091227] p-4">
-          <h2 className="mb-3 text-sm font-bold text-white">
-            {tText("My Watchlist")} ({watchlist.length})
-          </h2>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {watchlist.map((sym) => (
-              <div
-                key={sym}
-                className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#060e21] px-3 py-2 text-xs"
-              >
-                <button
-                  type="button"
-                  onClick={() => openBigChart(sym)}
-                  className="font-bold text-sky-400 hover:underline"
-                >
-                  {sym}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWatchlist((prev) => prev.filter((x) => x !== sym))}
-                  className="text-[11px] text-slate-400 hover:text-rose-400"
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {(activeTab === "technical" || activeTab === "screener") && (
-        <Card className="border-slate-800 bg-[#091227] p-4">
-          <h2 className="mb-3 text-sm font-bold text-white">
-            {activeTab === "technical" ? tText("Technical Summary") : tText("Stock Screener")} (
-            {filteredHeatmapTiles.length})
-          </h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-800 text-slate-400">
-                <tr>
-                  <th className="py-2">Ticker</th>
-                  <th className="py-2">Name</th>
-                  <th className="py-2">Region</th>
-                  <th className="py-2 text-right">Last</th>
-                  <th className="py-2 text-right">Change %</th>
-                  <th className="py-2 text-right">RSI</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/80 text-slate-200">
-                {filteredHeatmapTiles.map((row, i) => (
-                  <tr
-                    key={`${row.tvSymbol}-${i}`}
-                    onClick={() => openBigChart(row.tvSymbol)}
-                    className="cursor-pointer hover:bg-slate-800/50"
-                  >
-                    <td className="py-2 font-bold text-sky-400">{row.symbol}</td>
-                    <td className="py-2">{row.name}</td>
-                    <td className="py-2 text-slate-400">{row.region}</td>
-                    <td className="py-2 text-right font-mono">{row.price.toLocaleString()}</td>
-                    <td
-                      className={`py-2 text-right font-semibold ${
-                        row.changePct >= 0 ? "text-emerald-400" : "text-rose-400"
-                      }`}
-                    >
-                      {row.changePct >= 0 ? "+" : ""}
-                      {row.changePct.toFixed(2)}%
-                    </td>
-                    <td className="py-2 text-right font-mono">{row.rsi}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
-      {(activeTab === "news" || activeTab === "analysis") && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {NEWS_FEED.map((item) => (
-            <Card key={item.id} className="border-slate-800 bg-[#091227] p-4 text-xs text-slate-200">
-              <div className="mb-1 flex items-center gap-2 text-[11px] text-slate-400">
-                <span className="rounded bg-sky-500/15 px-2 py-0.5 font-semibold text-sky-300">
-                  {item.category}
-                </span>
-                <span>{item.source}</span>
-                <span>•</span>
-                <span>{item.time}</span>
-              </div>
-              <h3 className="text-sm font-semibold text-white">{item.title}</h3>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {/* Economic Calendar: Top 10 Countries -> Simple Core Calendar on Click */}
+      {/* Economic Calendar: Shows Country Selection First -> Data on Country Press */}
       {activeTab === "calendar" && (
         <Card className="border-slate-800 bg-[#091227] p-4 text-xs text-slate-200">
-          <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            {tText("Top 10 Countries — Select a country for its core financial calendar")}
+          <div className="mb-3 text-xs font-bold text-white">
+            {tText("Select a country to view economic calendar")}
           </div>
 
           <div className="mb-4 flex flex-wrap gap-1.5">
-            {TOP_10_COUNTRIES.map((c) => (
+            {COUNTRY_LIST.map((c) => (
               <button
-                key={c.id}
+                key={c}
                 type="button"
-                onClick={() => setSelectedCalendarCountry(c.id)}
+                onClick={() => setCalendarCountry(c)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  selectedCalendarCountry === c.id
+                  calendarCountry === c
                     ? "bg-sky-600 text-white"
                     : "border border-slate-800 bg-[#060e21] text-slate-300 hover:text-white"
                 }`}
               >
-                {tText(c.label)}
+                {c}
               </button>
             ))}
           </div>
 
-          <div className="mb-3 flex items-center justify-between rounded-lg border border-slate-800 bg-[#060e21] px-3 py-2">
-            <span className="font-bold text-white">{activeCountryMeta.label}</span>
-            <span className="text-[11px] text-sky-400">{activeCountryMeta.bank}</span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-800 text-slate-400">
-                <tr>
-                  <th className="py-2">Date</th>
-                  <th className="py-2">Time</th>
-                  <th className="py-2">Key Indicator</th>
-                  <th className="py-2">Impact</th>
-                  <th className="py-2 text-right">Forecast</th>
-                  <th className="py-2 text-right">Previous</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/80">
-                {activeCountryEvents.map((ev, idx) => (
-                  <tr key={idx} className="hover:bg-slate-800/40">
-                    <td className="py-2.5 font-mono text-slate-300">{ev.date}</td>
-                    <td className="py-2.5 font-mono text-slate-400">{ev.time}</td>
-                    <td className="py-2.5 font-semibold text-white">{ev.event}</td>
-                    <td className="py-2.5">
-                      <span
-                        className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                          ev.impact === "High"
-                            ? "bg-rose-500/20 text-rose-300"
-                            : "bg-amber-500/20 text-amber-300"
-                        }`}
-                      >
-                        {ev.impact}
-                      </span>
-                    </td>
-                    <td className="py-2.5 text-right font-mono text-sky-300">{ev.forecast}</td>
-                    <td className="py-2.5 text-right font-mono text-slate-400">{ev.previous}</td>
+          {!calendarCountry ? (
+            <div className="rounded-lg border border-dashed border-slate-800 bg-[#060e21] p-6 text-center text-slate-400">
+              Choose a country above to see its upcoming economic calendar data.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-800 text-slate-400">
+                  <tr>
+                    <th className="py-2">Date</th>
+                    <th className="py-2">Time</th>
+                    <th className="py-2">Event</th>
+                    <th className="py-2">Impact</th>
+                    <th className="py-2 text-right">Forecast</th>
+                    <th className="py-2 text-right">Previous</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-800/80">
+                  {COUNTRY_CALENDAR_DATA[calendarCountry].map((row, i) => (
+                    <tr key={i}>
+                      <td className="py-2.5 font-mono text-slate-300">{row.date}</td>
+                      <td className="py-2.5 font-mono text-slate-400">{row.time}</td>
+                      <td className="py-2.5 font-semibold text-white">{row.event}</td>
+                      <td className="py-2.5">
+                        <span
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                            row.impact === "High"
+                              ? "bg-rose-500/20 text-rose-300"
+                              : "bg-amber-500/20 text-amber-300"
+                          }`}
+                        >
+                          {row.impact}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right font-mono text-sky-300">{row.forecast}</td>
+                      <td className="py-2.5 text-right font-mono text-slate-400">{row.previous}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
       )}
 
-      {/* Tools Tab: Automatically Shows Active Calculator Tool */}
+      {/* News Tab: Shows Country Selection First -> News on Country Press */}
+      {activeTab === "news" && (
+        <Card className="border-slate-800 bg-[#091227] p-4 text-xs text-slate-200">
+          <div className="mb-3 text-xs font-bold text-white">
+            {tText("Select a country to view market news")}
+          </div>
+
+          <div className="mb-4 flex flex-wrap gap-1.5">
+            {COUNTRY_LIST.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setNewsCountry(c)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  newsCountry === c
+                    ? "bg-sky-600 text-white"
+                    : "border border-slate-800 bg-[#060e21] text-slate-300 hover:text-white"
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+
+          {!newsCountry ? (
+            <div className="rounded-lg border border-dashed border-slate-800 bg-[#060e21] p-6 text-center text-slate-400">
+              Choose a country above to load its market news.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {COUNTRY_NEWS_DATA[newsCountry].map((n) => (
+                <div
+                  key={n.id}
+                  className="rounded-lg border border-slate-800 bg-[#060e21] p-3.5"
+                >
+                  <div className="mb-1 flex items-center gap-2 text-[11px] text-slate-400">
+                    <span className="font-semibold text-sky-400">{newsCountry}</span>
+                    <span>•</span>
+                    <span>{n.source}</span>
+                    <span>•</span>
+                    <span>{n.time}</span>
+                  </div>
+                  <div className="mb-1 text-sm font-bold text-white">{n.title}</div>
+                  <p className="text-slate-400">{n.summary}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* Tools Tab: Shows Tools Only */}
       {activeTab === "tools" && (
         <Card className="border-slate-800 bg-[#091227] p-4 text-xs text-slate-200">
           <div className="mb-4 flex flex-wrap gap-1.5">
@@ -901,127 +854,117 @@ export function MarketsExplorer() {
           </div>
 
           {activeTool === "currency" && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="number"
-                  value={fxAmount}
-                  onChange={(e) => setFxAmount(e.target.value)}
-                  className="w-32 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-                <select
-                  value={fxFrom}
-                  onChange={(e) => setFxFrom(e.target.value)}
-                  className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                >
-                  {Object.keys(FX_RATES_USD).map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-                <span>→</span>
-                <select
-                  value={fxTo}
-                  onChange={(e) => setFxTo(e.target.value)}
-                  className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                >
-                  {Object.keys(FX_RATES_USD).map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="rounded border border-slate-800 bg-[#060e21] p-3 font-bold text-emerald-400">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="number"
+                value={fxAmount}
+                onChange={(e) => setFxAmount(e.target.value)}
+                className="w-32 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <select
+                value={fxFrom}
+                onChange={(e) => setFxFrom(e.target.value)}
+                className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              >
+                {Object.keys(FX_RATES_USD).map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <span>→</span>
+              <select
+                value={fxTo}
+                onChange={(e) => setFxTo(e.target.value)}
+                className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              >
+                {Object.keys(FX_RATES_USD).map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <span className="font-bold text-emerald-400">
                 {convertedFx.toLocaleString(undefined, { maximumFractionDigits: 2 })} {fxTo}
-              </div>
+              </span>
             </div>
           )}
 
           {activeTool === "pip" && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap gap-3">
-                <select
-                  value={pipPair}
-                  onChange={(e) => setPipPair(e.target.value)}
-                  className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                >
-                  <option value="EUR/USD">EUR/USD</option>
-                  <option value="GBP/USD">GBP/USD</option>
-                  <option value="USD/JPY">USD/JPY</option>
-                </select>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={pipLots}
-                  onChange={(e) => setPipLots(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-              </div>
-              <div className="rounded border border-slate-800 bg-[#060e21] p-3 font-bold text-emerald-400">
-                ${pipValueUsd.toFixed(2)} per pip
-              </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <select
+                value={pipPair}
+                onChange={(e) => setPipPair(e.target.value)}
+                className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              >
+                <option value="EUR/USD">EUR/USD</option>
+                <option value="GBP/USD">GBP/USD</option>
+                <option value="USD/JPY">USD/JPY</option>
+              </select>
+              <input
+                type="number"
+                step="0.1"
+                value={pipLots}
+                onChange={(e) => setPipLots(e.target.value)}
+                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <span className="font-bold text-emerald-400">${pipValueUsd.toFixed(2)} / pip</span>
             </div>
           )}
 
           {activeTool === "margin" && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap gap-3">
-                <input
-                  type="number"
-                  value={marginPositionUsd}
-                  onChange={(e) => setMarginPositionUsd(e.target.value)}
-                  className="w-36 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-                <input
-                  type="number"
-                  value={marginLeverage}
-                  onChange={(e) => setMarginLeverage(e.target.value)}
-                  className="w-24 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-              </div>
-              <div className="rounded border border-slate-800 bg-[#060e21] p-3 font-bold text-sky-400">
-                Required Margin: ${requiredMargin.toFixed(2)}
-              </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                type="number"
+                value={marginPositionUsd}
+                onChange={(e) => setMarginPositionUsd(e.target.value)}
+                className="w-36 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <input
+                type="number"
+                value={marginLeverage}
+                onChange={(e) => setMarginLeverage(e.target.value)}
+                className="w-24 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <span className="font-bold text-sky-400">
+                Margin: ${requiredMargin.toFixed(2)}
+              </span>
             </div>
           )}
 
           {activeTool === "profit" && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap gap-2">
-                <select
-                  value={profitSide}
-                  onChange={(e) => setProfitSide(e.target.value as "buy" | "sell")}
-                  className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                >
-                  <option value="buy">Buy</option>
-                  <option value="sell">Sell</option>
-                </select>
-                <input
-                  type="number"
-                  step="0.0001"
-                  value={profitOpen}
-                  onChange={(e) => setProfitOpen(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-                <input
-                  type="number"
-                  step="0.0001"
-                  value={profitClose}
-                  onChange={(e) => setProfitClose(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-                <input
-                  type="number"
-                  value={profitUnits}
-                  onChange={(e) => setProfitUnits(e.target.value)}
-                  className="w-32 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-              </div>
-              <div className="rounded border border-slate-800 bg-[#060e21] p-3 font-bold text-emerald-400">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={profitSide}
+                onChange={(e) => setProfitSide(e.target.value as "buy" | "sell")}
+                className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              >
+                <option value="buy">Buy</option>
+                <option value="sell">Sell</option>
+              </select>
+              <input
+                type="number"
+                step="0.0001"
+                value={profitOpen}
+                onChange={(e) => setProfitOpen(e.target.value)}
+                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <input
+                type="number"
+                step="0.0001"
+                value={profitClose}
+                onChange={(e) => setProfitClose(e.target.value)}
+                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <input
+                type="number"
+                value={profitUnits}
+                onChange={(e) => setProfitUnits(e.target.value)}
+                className="w-32 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <span className="font-bold text-emerald-400">
                 P&amp;L: {tradeProfit >= 0 ? "+" : ""}${tradeProfit.toFixed(2)}
-              </div>
+              </span>
             </div>
           )}
 
@@ -1047,35 +990,14 @@ export function MarketsExplorer() {
                   className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
                 />
               </div>
-              <div className="grid grid-cols-7 gap-2 rounded border border-slate-800 bg-[#060e21] p-3 text-center font-mono">
-                <div>
-                  <span className="text-rose-400">S3 </span>
-                  {s3.toFixed(2)}
-                </div>
-                <div>
-                  <span className="text-rose-400">S2 </span>
-                  {s2.toFixed(2)}
-                </div>
-                <div>
-                  <span className="text-rose-400">S1 </span>
-                  {s1.toFixed(2)}
-                </div>
-                <div>
-                  <span className="text-sky-400">PP </span>
-                  {pp.toFixed(2)}
-                </div>
-                <div>
-                  <span className="text-emerald-400">R1 </span>
-                  {r1.toFixed(2)}
-                </div>
-                <div>
-                  <span className="text-emerald-400">R2 </span>
-                  {r2.toFixed(2)}
-                </div>
-                <div>
-                  <span className="text-emerald-400">R3 </span>
-                  {r3.toFixed(2)}
-                </div>
+              <div className="grid grid-cols-7 gap-2 rounded border border-slate-800 bg-[#060e21] p-2.5 text-center font-mono">
+                <div>S3: {s3.toFixed(2)}</div>
+                <div>S2: {s2.toFixed(2)}</div>
+                <div>S1: {s1.toFixed(2)}</div>
+                <div className="text-sky-400">PP: {pp.toFixed(2)}</div>
+                <div className="text-emerald-400">R1: {r1.toFixed(2)}</div>
+                <div className="text-emerald-400">R2: {r2.toFixed(2)}</div>
+                <div className="text-emerald-400">R3: {r3.toFixed(2)}</div>
               </div>
             </div>
           )}
@@ -1104,7 +1026,7 @@ export function MarketsExplorer() {
                   <option value="down">Downtrend</option>
                 </select>
               </div>
-              <div className="grid grid-cols-7 gap-2 rounded border border-slate-800 bg-[#060e21] p-3 text-center font-mono">
+              <div className="grid grid-cols-7 gap-2 rounded border border-slate-800 bg-[#060e21] p-2.5 text-center font-mono">
                 {fibLevels.map((f) => (
                   <div key={f.pct}>
                     <div className="text-slate-400">{f.pct}</div>
@@ -1116,73 +1038,154 @@ export function MarketsExplorer() {
           )}
 
           {activeTool === "compound" && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap gap-2">
-                <input
-                  type="number"
-                  value={compInitial}
-                  onChange={(e) => setCompInitial(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-                <input
-                  type="number"
-                  value={compMonthly}
-                  onChange={(e) => setCompMonthly(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-                <input
-                  type="number"
-                  value={compRate}
-                  onChange={(e) => setCompRate(e.target.value)}
-                  className="w-24 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-                <input
-                  type="number"
-                  value={compYears}
-                  onChange={(e) => setCompYears(e.target.value)}
-                  className="w-24 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-              </div>
-              <div className="rounded border border-slate-800 bg-[#060e21] p-3 font-bold text-emerald-400">
-                Future Value: ${futureValue.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="number"
+                value={compInitial}
+                onChange={(e) => setCompInitial(e.target.value)}
+                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <input
+                type="number"
+                value={compMonthly}
+                onChange={(e) => setCompMonthly(e.target.value)}
+                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <input
+                type="number"
+                value={compRate}
+                onChange={(e) => setCompRate(e.target.value)}
+                className="w-24 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <input
+                type="number"
+                value={compYears}
+                onChange={(e) => setCompYears(e.target.value)}
+                className="w-24 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <span className="font-bold text-emerald-400">
+                FV: ${futureValue.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+              </span>
             </div>
           )}
 
           {activeTool === "position" && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap gap-2">
-                <input
-                  type="number"
-                  value={accountSize}
-                  onChange={(e) => setAccountSize(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-                <input
-                  type="number"
-                  step="0.1"
-                  value={riskPct}
-                  onChange={(e) => setRiskPct(e.target.value)}
-                  className="w-24 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-                <input
-                  type="number"
-                  value={entryPrice}
-                  onChange={(e) => setEntryPrice(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-                <input
-                  type="number"
-                  value={stopLoss}
-                  onChange={(e) => setStopLoss(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
-                />
-              </div>
-              <div className="rounded border border-slate-800 bg-[#060e21] p-3 font-bold text-emerald-400">
-                Risk: ${riskDollars.toFixed(2)} · Size: {positionShares} shares
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="number"
+                value={accountSize}
+                onChange={(e) => setAccountSize(e.target.value)}
+                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <input
+                type="number"
+                step="0.1"
+                value={riskPct}
+                onChange={(e) => setRiskPct(e.target.value)}
+                className="w-24 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <input
+                type="number"
+                value={entryPrice}
+                onChange={(e) => setEntryPrice(e.target.value)}
+                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <input
+                type="number"
+                value={stopLoss}
+                onChange={(e) => setStopLoss(e.target.value)}
+                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+              />
+              <span className="font-bold text-emerald-400">
+                Risk: ${riskDollars.toFixed(2)} · Shares: {positionShares}
+              </span>
             </div>
           )}
+        </Card>
+      )}
+
+      {activeTab === "charts" && (
+        <div className="w-full overflow-hidden rounded-xl border border-slate-800 bg-[#060d1f]">
+          <TradingViewAdvancedWidget symbol={selectedTvSymbol} height={760} />
+        </div>
+      )}
+
+      {activeTab === "watchlist" && (
+        <Card className="border-slate-800 bg-[#091227] p-4">
+          <h2 className="mb-3 text-sm font-bold text-white">
+            {tText("My Watchlist")} ({watchlist.length})
+          </h2>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {watchlist.map((sym) => (
+              <div
+                key={sym}
+                className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#060e21] px-3 py-2 text-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => openChart(sym)}
+                  className="font-bold text-sky-400 hover:underline"
+                >
+                  {sym}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWatchlist((prev) => prev.filter((x) => x !== sym))}
+                  className="text-[11px] text-slate-400 hover:text-rose-400"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {(activeTab === "technical" || activeTab === "screener" || activeTab === "analysis") && (
+        <Card className="border-slate-800 bg-[#091227] p-4">
+          <h2 className="mb-3 text-sm font-bold text-white">
+            {activeIndexMeta.label} ({filteredStocks.length})
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-800 text-slate-400">
+                <tr>
+                  <th className="py-2">Ticker</th>
+                  <th className="py-2">Company</th>
+                  <th className="py-2">Sector</th>
+                  <th className="py-2 text-right">Last</th>
+                  <th className="py-2 text-right">Change</th>
+                  <th className="py-2 text-right">RSI</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80 text-slate-200">
+                {filteredStocks.map((s, i) => {
+                  const pct = getPct(s);
+                  return (
+                    <tr
+                      key={`${s.tvSymbol}-${i}`}
+                      onClick={() => openChart(s.tvSymbol)}
+                      className="cursor-pointer hover:bg-slate-800/50"
+                    >
+                      <td className="py-2 font-bold text-sky-400">{s.symbol}</td>
+                      <td className="py-2">{s.name}</td>
+                      <td className="py-2 text-slate-400">{s.sector}</td>
+                      <td className="py-2 text-right font-mono">{s.price.toLocaleString()}</td>
+                      <td
+                        className={`py-2 text-right font-semibold ${
+                          pct >= 0 ? "text-emerald-400" : "text-rose-400"
+                        }`}
+                      >
+                        {pct >= 0 ? "+" : ""}
+                        {pct.toFixed(2)}%
+                      </td>
+                      <td className="py-2 text-right font-mono">{s.rsi}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
     </div>
