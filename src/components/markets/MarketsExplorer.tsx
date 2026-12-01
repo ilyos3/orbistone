@@ -30,16 +30,37 @@ const CORE_ASSETS: Omit<HeatmapTile, "tvSymbol" | "rsi">[] = [
   { symbol: "NVDA", name: "NVIDIA Corp.", sector: "Technology", assetClass: "stocks", region: "US", price: 148.2, changePct: 3.85, pe: 46.2, divYield: 0.03, weight: 20 },
   { symbol: "AAPL", name: "Apple Inc.", sector: "Technology", assetClass: "stocks", region: "US", price: 236.4, changePct: 1.42, pe: 34.8, divYield: 0.42, weight: 20 },
   { symbol: "MSFT", name: "Microsoft Corp.", sector: "Technology", assetClass: "stocks", region: "US", price: 442.1, changePct: 0.95, pe: 36.1, divYield: 0.75, weight: 19 },
+  { symbol: "AVGO", name: "Broadcom Inc.", sector: "Technology", assetClass: "stocks", region: "US", price: 184.6, changePct: 3.18, pe: 38.2, divYield: 1.15, weight: 15 },
+  { symbol: "AMZN", name: "Amazon.com Inc.", sector: "Consumer Cyclical", assetClass: "stocks", region: "US", price: 214.8, changePct: 2.15, pe: 42.5, divYield: 0, weight: 18 },
+  { symbol: "TSLA", name: "Tesla Inc.", sector: "Consumer Cyclical", assetClass: "stocks", region: "US", price: 342.9, changePct: -2.45, pe: 88.4, divYield: 0, weight: 16 },
+  { symbol: "GOOGL", name: "Alphabet Inc.", sector: "Communication", assetClass: "stocks", region: "US", price: 182.5, changePct: -0.68, pe: 23.4, divYield: 0.44, weight: 18 },
+  { symbol: "META", name: "Meta Platforms", sector: "Communication", assetClass: "stocks", region: "US", price: 598.3, changePct: 2.64, pe: 27.9, divYield: 0.33, weight: 16 },
+  { symbol: "JPM", name: "JPMorgan Chase", sector: "Financials", assetClass: "stocks", region: "US", price: 246.7, changePct: 1.18, pe: 13.4, divYield: 2.02, weight: 14 },
+  { symbol: "LLY", name: "Eli Lilly & Co.", sector: "Healthcare", assetClass: "stocks", region: "US", price: 812.0, changePct: -1.12, pe: 54.1, divYield: 0.64, weight: 15 },
+  { symbol: "XOM", name: "Exxon Mobil Corp.", sector: "Energy", assetClass: "stocks", region: "US", price: 121.6, changePct: 3.12, pe: 14.9, divYield: 3.25, weight: 14 },
+  { symbol: "0700", name: "Tencent Holdings", sector: "Tech & Gaming", assetClass: "stocks", region: "China", price: 418.2, changePct: -1.45, pe: 19.2, divYield: 0.81, weight: 18 },
+  { symbol: "9988", name: "Alibaba Group", sector: "E-Commerce", assetClass: "stocks", region: "China", price: 89.4, changePct: -2.18, pe: 14.5, divYield: 1.12, weight: 16 },
+  { symbol: "7203", name: "Toyota Motor", sector: "Automotive", assetClass: "stocks", region: "Japan", price: 2745, changePct: 1.65, pe: 9.8, divYield: 2.75, weight: 18 },
+  { symbol: "8035", name: "Tokyo Electron", sector: "Technology", assetClass: "stocks", region: "Japan", price: 24650, changePct: 3.45, pe: 24.2, divYield: 1.92, weight: 14 },
   { symbol: "005930", name: "Samsung Electronics", sector: "Technology", assetClass: "stocks", region: "South Korea", price: 58400, changePct: 2.45, pe: 11.8, divYield: 2.45, weight: 20 },
   { symbol: "000660", name: "SK Hynix", sector: "Technology", assetClass: "stocks", region: "South Korea", price: 194500, changePct: 4.1, pe: 9.4, divYield: 0.62, weight: 16 },
-  { symbol: "7203", name: "Toyota Motor", sector: "Automotive", assetClass: "stocks", region: "Japan", price: 2745, changePct: 1.65, pe: 9.8, divYield: 2.75, weight: 18 },
   { symbol: "2330", name: "TSMC", sector: "Technology", assetClass: "stocks", region: "Taiwan", price: 1065, changePct: 3.2, pe: 24.6, divYield: 1.35, weight: 20 },
+  { symbol: "RELIANCE", name: "Reliance Industries", sector: "Energy", assetClass: "stocks", region: "India", price: 1292.4, changePct: 1.45, pe: 24.8, divYield: 0.38, weight: 18 },
+  { symbol: "AZN", name: "AstraZeneca plc", sector: "Healthcare", assetClass: "stocks", region: "UK", price: 10640, changePct: 0.72, pe: 24.6, divYield: 2.25, weight: 18 },
+  { symbol: "SAP", name: "SAP SE", sector: "Technology", assetClass: "stocks", region: "Germany", price: 228.9, changePct: 1.74, pe: 38.5, divYield: 0.96, weight: 18 },
+  { symbol: "MC", name: "LVMH Moët Hennessy", sector: "Consumer Cyclical", assetClass: "stocks", region: "France", price: 618.4, changePct: -0.88, pe: 21.4, divYield: 2.1, weight: 18 },
+  { symbol: "RY", name: "Royal Bank of Canada", sector: "Financials", assetClass: "stocks", region: "Canada", price: 174.2, changePct: 0.85, pe: 14.8, divYield: 3.26, weight: 18 },
+  { symbol: "ASML", name: "ASML Holding", sector: "Technology", assetClass: "stocks", region: "Others", price: 684.5, changePct: 2.95, pe: 32.4, divYield: 0.92, weight: 18 },
   { symbol: "BTC", name: "Bitcoin", sector: "Layer 1", assetClass: "crypto", region: "All", price: 96420, changePct: 3.42, weight: 22 },
   { symbol: "ETH", name: "Ethereum", sector: "Smart Contracts", assetClass: "crypto", region: "All", price: 3485, changePct: 2.18, weight: 18 },
+  { symbol: "SOL", name: "Solana", sector: "Layer 1", assetClass: "crypto", region: "All", price: 238.4, changePct: 5.64, weight: 15 },
   { symbol: "USOIL", name: "Crude Oil WTI", sector: "Energy", assetClass: "commodities", region: "All", price: 86.09, changePct: 4.35, weight: 20 },
   { symbol: "XAUUSD", name: "Gold Spot", sector: "Precious Metals", assetClass: "commodities", region: "All", price: 3635.5, changePct: -0.83, weight: 20 },
   { symbol: "US500", name: "S&P 500", sector: "North America", assetClass: "indices", region: "US", price: 7397.4, changePct: 0.72, weight: 20 },
+  { symbol: "NI225", name: "Nikkei 225", sector: "Asia Pacific", assetClass: "indices", region: "Japan", price: 39420.0, changePct: 1.54, weight: 15 },
+  { symbol: "KOSPI", name: "KOSPI Composite", sector: "Asia Pacific", assetClass: "indices", region: "South Korea", price: 2684.4, changePct: 0.81, weight: 14 },
   { symbol: "EURUSD", name: "EUR / USD", sector: "Majors", assetClass: "forex", region: "Germany", price: 1.0842, changePct: 0.28, weight: 20 },
+  { symbol: "USDKRW", name: "USD / KRW", sector: "Asia FX", assetClass: "forex", region: "South Korea", price: 1384.5, changePct: -0.45, weight: 18 },
   { symbol: "US10Y", name: "US 10Y Treasury", sector: "Sovereign", assetClass: "bonds", region: "US", price: 4.24, changePct: -1.16, weight: 20 },
   { symbol: "SPY", name: "SPDR S&P 500 ETF", sector: "Broad Market", assetClass: "etfs", region: "US", price: 738.9, changePct: 0.71, weight: 20 },
 ];
@@ -48,13 +69,9 @@ function buildExpandedUniverse(): HeatmapTile[] {
   const result: HeatmapTile[] = CORE_ASSETS.map((a, idx) => ({
     ...a,
     tvSymbol:
-      a.assetClass === "crypto"
-        ? `BINANCE:${a.symbol}USDT`
-        : a.assetClass === "commodities" || a.assetClass === "bonds"
-        ? `TVC:${a.symbol}`
-        : a.assetClass === "forex"
-        ? `FX:${a.symbol}`
-        : `NASDAQ:${a.symbol}`,
+      a.assetClass === "crypto" ? `BINANCE:${a.symbol}USDT`
+      : a.assetClass === "commodities" || a.assetClass === "bonds" ? `TVC:${a.symbol}`
+      : a.assetClass === "forex" ? `FX:${a.symbol}` : `NASDAQ:${a.symbol}`,
     rsi: Math.min(78, Math.max(26, Number((53 + a.changePct * 4.2 + ((idx % 7) - 3)).toFixed(1)))),
   }));
 
@@ -66,10 +83,7 @@ function buildExpandedUniverse(): HeatmapTile[] {
   ];
 
   let seed = 101;
-  const nextVal = () => {
-    seed = (seed * 9301 + 49297) % 233280;
-    return seed / 233280;
-  };
+  const nextVal = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
 
   for (const reg of stockRegions) {
     const prefix = reg.replace(/\s+/g, "").slice(0, 2).toUpperCase();
@@ -124,15 +138,11 @@ function buildExpandedUniverse(): HeatmapTile[] {
       }
     }
   }
-
   return result;
 }
 
 const ALL_MARKET_TILES: HeatmapTile[] = buildExpandedUniverse();
-
-const FX_RATES_USD: Record<string, number> = {
-  USD: 1, KRW: 1384.5, EUR: 0.9223, JPY: 152.8, GBP: 0.7834, UZS: 12850.0, CNY: 7.241,
-};
+const FX_RATES_USD: Record<string, number> = { USD: 1, KRW: 1384.5, EUR: 0.9223, JPY: 152.8, GBP: 0.7834, UZS: 12850.0, CNY: 7.241 };
 
 function getHeatmapColor(changePct: number): string {
   if (changePct >= 3.0) return "bg-[#15803d] hover:bg-[#166534] border-emerald-400/45";
@@ -149,6 +159,7 @@ export function MarketsExplorer() {
   const [activeTab, setActiveTab] = useState<MainTab>("markets");
   const [assetClass, setAssetClass] = useState<AssetClass>("stocks");
   const [region, setRegion] = useState<CountryRegion>("All");
+  const [showRegionBar, setShowRegionBar] = useState<boolean>(false);
   const [groupBySector, setGroupBySector] = useState<boolean>(true);
   const [selectedTvSymbol, setSelectedTvSymbol] = useState<string>("NASDAQ:NVDA");
   const [watchlist, setWatchlist] = useState<string[]>(["NASDAQ:NVDA", "NASDAQ:005930", "BINANCE:BTCUSDT", "TVC:USOIL"]);
@@ -224,16 +235,18 @@ export function MarketsExplorer() {
   const convertedFx = ((Number(fxAmount) || 0) / (FX_RATES_USD[fxFrom] || 1)) * (FX_RATES_USD[fxTo] || 1);
 
   return (
-    <div className="space-y-3">
-      <div className="rounded-xl border border-slate-800/90 bg-[#091227] p-2.5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1">
+    <div className="space-y-2.5">
+      <div className="overflow-x-auto rounded-xl border border-slate-800/90 bg-[#091227] p-2 shadow-sm">
+        <div className="flex min-w-max items-center justify-between gap-3">
+          <div className="flex items-center gap-1">
             {navTabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${activeTab === tab.id ? "bg-[#0284c7] text-white" : "text-slate-300 hover:bg-slate-800/80 hover:text-white"}`}
+                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  activeTab === tab.id ? "bg-[#0284c7] text-white" : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
+                }`}
               >
                 {tText(tab.label)}
               </button>
@@ -244,52 +257,67 @@ export function MarketsExplorer() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={tText("Search ticker, name or sector...")}
-            className="w-52 rounded-lg border border-slate-800 bg-[#060e21] px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-sky-500 focus:outline-none sm:w-64"
+            className="w-52 rounded-lg border border-slate-800 bg-[#060e21] px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-sky-500 focus:outline-none"
           />
         </div>
       </div>
 
       {activeTab === "markets" && (
-        <div className="space-y-2.5">
-          <div className="space-y-2 rounded-xl border border-slate-800/85 bg-[#091227] p-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{tText("Market")}:</span>
-                {assetOptions.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setAssetClass(opt.id)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-semibold ${assetClass === opt.id ? "bg-emerald-600 text-white" : "border border-slate-800 bg-[#060e21] text-slate-300"}`}
-                  >
-                    {tText(opt.label)}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-1 text-[10px] font-bold text-white">
-                <span className="rounded bg-[#991b1b] px-1.5 py-0.5">-3%</span>
-                <span className="rounded bg-[#b91c1c] px-1.5 py-0.5">-2%</span>
-                <span className="rounded bg-[#88292f] px-1.5 py-0.5">-1%</span>
-                <span className="rounded bg-slate-700 px-1.5 py-0.5">0%</span>
-                <span className="rounded bg-[#1e6f43] px-1.5 py-0.5">+1%</span>
-                <span className="rounded bg-[#16a34a] px-1.5 py-0.5">+2%</span>
-                <span className="rounded bg-[#15803d] px-1.5 py-0.5">+3%</span>
-              </div>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/85 bg-[#091227] px-3 py-2">
+            <div className="flex flex-wrap items-center gap-1">
+              {assetOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setAssetClass(opt.id)}
+                  className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold ${
+                    assetClass === opt.id ? "bg-emerald-600 text-white" : "border border-slate-800 bg-[#060e21] text-slate-300 hover:text-white"
+                  }`}
+                >
+                  {tText(opt.label)}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setShowRegionBar((prev) => !prev)}
+                className={`ml-1 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-semibold ${
+                  showRegionBar || region !== "All"
+                    ? "border-sky-500 bg-sky-600/20 text-sky-300"
+                    : "border-slate-700 bg-[#060e21] text-slate-200 hover:border-sky-500"
+                }`}
+              >
+                {region === "All" ? "Regions ▾" : `${region} ▾`}
+              </button>
             </div>
-            <div className="flex flex-wrap items-center gap-1 border-t border-slate-800/70 pt-2">
-              <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{tText("Region")}:</span>
+
+            <div className="flex items-center gap-1 text-[10px] font-bold text-white">
+              <span className="rounded bg-[#991b1b] px-1.5 py-0.5">-3%</span>
+              <span className="rounded bg-[#b91c1c] px-1.5 py-0.5">-2%</span>
+              <span className="rounded bg-[#88292f] px-1.5 py-0.5">-1%</span>
+              <span className="rounded bg-slate-700 px-1.5 py-0.5">0%</span>
+              <span className="rounded bg-[#1e6f43] px-1.5 py-0.5">+1%</span>
+              <span className="rounded bg-[#16a34a] px-1.5 py-0.5">+2%</span>
+              <span className="rounded bg-[#15803d] px-1.5 py-0.5">+3%</span>
+            </div>
+          </div>
+
+          {(showRegionBar || region !== "All") && (
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-800/85 bg-[#091227] px-3 py-2">
               {regionOptions.map((reg) => (
                 <button
                   key={reg.id}
                   type="button"
                   onClick={() => setRegion(reg.id)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${region === reg.id ? "bg-sky-600 text-white" : "border border-slate-800 bg-[#060e21] text-slate-300"}`}
+                  className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+                    region === reg.id ? "bg-sky-600 text-white" : "border border-slate-800 bg-[#060e21] text-slate-300 hover:text-white"
+                  }`}
                 >
                   {tText(reg.label)}
                 </button>
               ))}
             </div>
-          </div>
+          )}
 
           <div className="rounded-xl border border-slate-800 bg-[#050b1a] p-2.5">
             <div className="mb-2 flex items-center justify-between px-1">
@@ -301,18 +329,19 @@ export function MarketsExplorer() {
                 onClick={() => setGroupBySector(!groupBySector)}
                 className="rounded border border-slate-700 bg-slate-800/80 px-2 py-0.5 text-[10px] font-semibold text-slate-200"
               >
-                {groupBySector ? "Grouped by Sector" : "Full Dense Grid"}
+                {groupBySector ? "Grouped Sectors" : "Dense Grid"}
               </button>
             </div>
+
             {groupBySector ? (
-              <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 {sectorGroups.map(([sectorName, tiles]) => (
                   <div key={sectorName} className="rounded-lg border border-slate-800/90 bg-[#081024] p-1.5">
                     <div className="mb-1 flex items-center justify-between px-1">
                       <span className="text-[10px] font-extrabold uppercase text-slate-300">{sectorName}</span>
                       <span className="text-[10px] text-slate-500">{tiles.length}</span>
                     </div>
-                    <div className="grid auto-rows-[42px] grid-cols-4 gap-0.5 sm:grid-cols-5">
+                    <div className="grid auto-rows-[40px] grid-cols-4 gap-0.5">
                       {tiles.map((tile, i) => {
                         const isMega = i < 2 && tile.weight >= 18;
                         return (
@@ -322,8 +351,8 @@ export function MarketsExplorer() {
                             onClick={() => openBigChart(tile.tvSymbol)}
                             className={`flex flex-col items-center justify-center rounded-[3px] border px-0.5 text-center leading-none text-white ${isMega ? "col-span-2 row-span-2" : "col-span-1 row-span-1"} ${getHeatmapColor(tile.changePct)}`}
                           >
-                            <span className={`max-w-full truncate font-extrabold ${isMega ? "text-sm" : "text-[10px]"}`}>{tile.symbol}</span>
-                            <span className={`mt-0.5 font-bold tabular-nums ${isMega ? "text-xs" : "text-[9px]"}`}>{tile.changePct >= 0 ? "+" : ""}{tile.changePct.toFixed(1)}%</span>
+                            <span className={`max-w-full truncate font-extrabold ${isMega ? "text-xs" : "text-[10px]"}`}>{tile.symbol}</span>
+                            <span className={`mt-0.5 font-bold tabular-nums ${isMega ? "text-[11px]" : "text-[9px]"}`}>{tile.changePct >= 0 ? "+" : ""}{tile.changePct.toFixed(1)}%</span>
                           </button>
                         );
                       })}
@@ -332,7 +361,7 @@ export function MarketsExplorer() {
                 ))}
               </div>
             ) : (
-              <div className="grid auto-rows-[44px] grid-cols-4 gap-0.5 sm:grid-cols-8 xl:grid-cols-12">
+              <div className="grid auto-rows-[42px] grid-cols-5 gap-0.5 sm:grid-cols-8 lg:grid-cols-12">
                 {filteredHeatmapTiles.map((tile, i) => (
                   <button
                     key={`${tile.symbol}-${i}`}
@@ -352,24 +381,18 @@ export function MarketsExplorer() {
 
       {activeTab === "charts" && (
         <div className="w-full overflow-hidden rounded-xl border border-slate-800 bg-[#060d1f]">
-          <TradingViewAdvancedWidget symbol={selectedTvSymbol} height={780} />
+          <TradingViewAdvancedWidget symbol={selectedTvSymbol} height={760} />
         </div>
       )}
 
       {activeTab === "watchlist" && (
         <Card className="border-slate-800 bg-[#091227] p-4">
           <h2 className="mb-3 text-sm font-bold text-white">{tText("Saved Watchlist")} ({watchlist.length})</h2>
-          <div className="divide-y divide-slate-800 text-xs">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {watchlist.map((sym) => (
-              <div key={sym} className="flex items-center justify-between py-2">
+              <div key={sym} className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#060e21] px-3 py-2 text-xs">
                 <button type="button" onClick={() => openBigChart(sym)} className="font-bold text-sky-400 hover:underline">{sym}</button>
-                <button
-                  type="button"
-                  onClick={() => setWatchlist((prev) => prev.filter((x) => x !== sym))}
-                  className="rounded bg-slate-800 px-2 py-1 text-[11px] text-slate-300"
-                >
-                  Remove
-                </button>
+                <button type="button" onClick={() => setWatchlist((prev) => prev.filter((x) => x !== sym))} className="text-[11px] text-slate-400 hover:text-rose-400">Remove</button>
               </div>
             ))}
           </div>
@@ -420,20 +443,30 @@ export function MarketsExplorer() {
       )}
 
       {(activeTab === "news" || activeTab === "analysis") && (
-        <Card className="border-slate-800 bg-[#091227] p-4 text-xs text-slate-200">
-          <h2 className="mb-2 text-sm font-bold text-white">{tText(activeTab === "news" ? "Market News" : "Market Analysis")}</h2>
-          <p>Global equities, semiconductors, crude oil, gold, and major FX crosses remain active across US, Asia, and European sessions.</p>
-        </Card>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Card className="border-slate-800 bg-[#091227] p-4 text-xs text-slate-200">
+            <h3 className="mb-1 font-bold text-white">Equities & Chips</h3>
+            <p className="text-slate-400">NVDA, SK Hynix, Samsung Electronics, and TSMC lead global tech flows.</p>
+          </Card>
+          <Card className="border-slate-800 bg-[#091227] p-4 text-xs text-slate-200">
+            <h3 className="mb-1 font-bold text-white">Commodities & Energy</h3>
+            <p className="text-slate-400">Crude oil pushes higher while gold consolidates below recent highs.</p>
+          </Card>
+          <Card className="border-slate-800 bg-[#091227] p-4 text-xs text-slate-200">
+            <h3 className="mb-1 font-bold text-white">FX & Rates</h3>
+            <p className="text-slate-400">USD/KRW, EUR/USD, and US 10Y yields remain key macro gauges.</p>
+          </Card>
+        </div>
       )}
 
       {activeTab === "calendar" && (
         <Card className="border-slate-800 bg-[#091227] p-4 text-xs text-slate-200">
-          <div className="mb-3 flex gap-2">
+          <div className="mb-3 flex flex-wrap gap-2">
             {(["economic", "earnings", "dividends", "holidays"] as CalendarSubTab[]).map((c) => (
-              <button key={c} type="button" onClick={() => setCalendarSubTab(c)} className={`rounded px-2.5 py-1 font-semibold ${calendarSubTab === c ? "bg-sky-600 text-white" : "bg-[#060e21] text-slate-300"}`}>{c}</button>
+              <button key={c} type="button" onClick={() => setCalendarSubTab(c)} className={`rounded px-3 py-1 font-semibold ${calendarSubTab === c ? "bg-sky-600 text-white" : "bg-[#060e21] text-slate-300"}`}>{c}</button>
             ))}
           </div>
-          <p>Showing {calendarSubTab} schedule for global markets.</p>
+          <p className="text-slate-400">Horizontal {calendarSubTab} feed active across US, Asia, and Europe.</p>
         </Card>
       )}
 
