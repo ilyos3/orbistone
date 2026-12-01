@@ -6,23 +6,15 @@ import {
   Activity,
   ArrowUpRight,
   BarChart3,
-  Calculator,
   Calendar,
   CandlestickChart,
-  Filter,
-  Globe2,
-  Layers,
-  Newspaper,
   RefreshCw,
   Search,
-  SlidersHorizontal,
   Star,
-  TrendingDown,
-  TrendingUp,
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
 import { DataSourceTag } from "@/components/ui/DataSourceTag";
+import { TradingViewAdvancedWidget } from "@/components/charts/TradingViewAdvancedWidget";
 import { useLanguage } from "@/context/LanguageContext";
 
 type MarketDataOrigin = React.ComponentProps<typeof DataSourceTag>["origin"];
@@ -41,8 +33,27 @@ export type MarketPrimaryTab =
 export interface MarketSubLevelItem {
   key: string;
   label: string;
-  filterCategory?: "all" | "indices" | "stocks" | "commodities" | "crypto" | "currencies" | "futures" | "etfs" | "bonds";
-  viewMode?: "quotes" | "charts" | "technical" | "news" | "calendar" | "converter";
+  filterCategory?:
+    | "all"
+    | "indices"
+    | "stocks"
+    | "commodities"
+    | "currencies"
+    | "etfs"
+    | "bonds"
+    | "crypto"
+    | "futures";
+  viewMode:
+    | "markets-overview"
+    | "quotes"
+    | "charts"
+    | "technical"
+    | "news"
+    | "calendar"
+    | "converter"
+    | "calculator"
+    | "heatmap"
+    | "fed-rate";
 }
 
 export interface MarketPrimarySection {
@@ -56,15 +67,15 @@ export const INVESTING_HIERARCHY: MarketPrimarySection[] = [
     key: "markets",
     label: "Markets",
     subPages: [
-      { key: "all-markets", label: "All Markets", filterCategory: "all", viewMode: "quotes" },
+      { key: "overview", label: "Markets Overview", filterCategory: "all", viewMode: "markets-overview" },
       { key: "indices", label: "Indices", filterCategory: "indices", viewMode: "quotes" },
       { key: "stocks", label: "Stocks", filterCategory: "stocks", viewMode: "quotes" },
       { key: "commodities", label: "Commodities", filterCategory: "commodities", viewMode: "quotes" },
-      { key: "crypto", label: "Cryptocurrency", filterCategory: "crypto", viewMode: "quotes" },
       { key: "currencies", label: "Currencies", filterCategory: "currencies", viewMode: "quotes" },
-      { key: "futures", label: "Futures", filterCategory: "futures", viewMode: "quotes" },
       { key: "etfs", label: "ETFs", filterCategory: "etfs", viewMode: "quotes" },
       { key: "bonds", label: "Bonds", filterCategory: "bonds", viewMode: "quotes" },
+      { key: "crypto", label: "Cryptocurrency", filterCategory: "crypto", viewMode: "quotes" },
+      { key: "futures", label: "Futures", filterCategory: "futures", viewMode: "quotes" },
     ],
   },
   {
@@ -72,9 +83,9 @@ export const INVESTING_HIERARCHY: MarketPrimarySection[] = [
     label: "Watchlist",
     subPages: [
       { key: "my-watchlist", label: "My Watchlist", filterCategory: "all", viewMode: "quotes" },
-      { key: "popular-instruments", label: "Popular Instruments", filterCategory: "all", viewMode: "quotes" },
-      { key: "top-gainers", label: "Top Gainers", filterCategory: "all", viewMode: "quotes" },
-      { key: "top-losers", label: "Top Losers", filterCategory: "all", viewMode: "quotes" },
+      { key: "popular", label: "Popular Instruments", filterCategory: "all", viewMode: "quotes" },
+      { key: "gainers", label: "Top Gainers", filterCategory: "all", viewMode: "quotes" },
+      { key: "losers", label: "Top Losers", filterCategory: "all", viewMode: "quotes" },
     ],
   },
   {
@@ -97,7 +108,6 @@ export const INVESTING_HIERARCHY: MarketPrimarySection[] = [
       { key: "pivot-points", label: "Pivot Points", filterCategory: "all", viewMode: "technical" },
       { key: "moving-averages", label: "Moving Averages", filterCategory: "all", viewMode: "technical" },
       { key: "indicators", label: "Technical Indicators", filterCategory: "all", viewMode: "technical" },
-      { key: "candlesticks", label: "Candlestick Patterns", filterCategory: "all", viewMode: "technical" },
     ],
   },
   {
@@ -115,7 +125,7 @@ export const INVESTING_HIERARCHY: MarketPrimarySection[] = [
     key: "analysis",
     label: "Analysis",
     subPages: [
-      { key: "market-overview", label: "Market Overview", filterCategory: "all", viewMode: "news" },
+      { key: "market-overview-analysis", label: "Market Overview", filterCategory: "all", viewMode: "news" },
       { key: "macro-strategy", label: "Macro Strategy", filterCategory: "indices", viewMode: "news" },
       { key: "stock-picks", label: "Stock Picks", filterCategory: "stocks", viewMode: "news" },
       { key: "central-banks", label: "Central Banks", filterCategory: "currencies", viewMode: "news" },
@@ -125,36 +135,43 @@ export const INVESTING_HIERARCHY: MarketPrimarySection[] = [
     key: "calendar",
     label: "Economic Calendar",
     subPages: [
-      { key: "eco-calendar", label: "Economic Calendar", filterCategory: "all", viewMode: "calendar" },
-      { key: "earnings-calendar", label: "Earnings Calendar", filterCategory: "stocks", viewMode: "calendar" },
-      { key: "holidays-calendar", label: "Market Holidays", filterCategory: "all", viewMode: "calendar" },
+      { key: "eco-cal", label: "Economic Calendar", viewMode: "calendar" },
+      { key: "holiday-cal", label: "Holiday Calendar", viewMode: "calendar" },
+      { key: "earnings-cal", label: "Earnings Calendar", viewMode: "calendar" },
+      { key: "dividend-cal", label: "Dividend Calendar", viewMode: "calendar" },
+      { key: "splits-cal", label: "Splits Calendar", viewMode: "calendar" },
+      { key: "ipo-cal", label: "IPO Calendar", viewMode: "calendar" },
+      { key: "futures-cal", label: "Futures Expiry Calendar", viewMode: "calendar" },
     ],
   },
   {
     key: "screener",
     label: "Stock Screener",
     subPages: [
-      { key: "all-screener", label: "All Screened Assets", filterCategory: "all", viewMode: "quotes" },
-      { key: "us-equities", label: "US Equities", filterCategory: "stocks", viewMode: "quotes" },
-      { key: "global-indices", label: "Global Indices", filterCategory: "indices", viewMode: "quotes" },
-      { key: "digital-assets", label: "Digital Assets", filterCategory: "crypto", viewMode: "quotes" },
+      { key: "screener-all", label: "All Screened Assets", filterCategory: "all", viewMode: "quotes" },
+      { key: "screener-stocks", label: "US Equities", filterCategory: "stocks", viewMode: "quotes" },
+      { key: "screener-indices", label: "Global Indices", filterCategory: "indices", viewMode: "quotes" },
+      { key: "screener-crypto", label: "Digital Assets", filterCategory: "crypto", viewMode: "quotes" },
     ],
   },
   {
     key: "tools",
     label: "Tools",
     subPages: [
-      { key: "currency-converter", label: "Currency Converter", filterCategory: "currencies", viewMode: "converter" },
-      { key: "fibonacci-calc", label: "Fibonacci Calculator", filterCategory: "all", viewMode: "technical" },
-      { key: "pivot-calc", label: "Pivot Point Calculator", filterCategory: "all", viewMode: "technical" },
+      { key: "stock-heatmap", label: "Stock Heatmap", viewMode: "heatmap" },
+      { key: "fed-rate-monitor", label: "Fed Rate Monitor Tool", viewMode: "fed-rate" },
+      { key: "currency-converter", label: "Currency Converter", viewMode: "converter" },
+      { key: "fibonacci-calc", label: "Fibonacci Calculator", viewMode: "calculator" },
+      { key: "pivot-calc", label: "Pivot Point Calculator", viewMode: "calculator" },
+      { key: "profit-calc", label: "Profit Calculator", viewMode: "calculator" },
+      { key: "margin-calc", label: "Margin Calculator", viewMode: "calculator" },
     ],
   },
 ];
 
-export type TimeframeKey = "5m" | "15m" | "1H" | "1D" | "1W" | "1M" | "1Y";
-
 export interface MarketInstrument {
   symbol: string;
+  tvSymbol: string;
   name: string;
   category: "indices" | "stocks" | "commodities" | "crypto" | "currencies" | "futures" | "etfs" | "bonds";
   region: "US" | "Europe" | "Asia" | "Global";
@@ -174,13 +191,13 @@ export interface MarketInstrument {
   dataOrigin?: MarketDataOrigin;
 }
 
-const CACHE_KEY = "orbistone_markets_investing_v2";
+const CACHE_KEY = "orbistone_markets_investing_v3";
 const WATCHLIST_KEY = "orbistone_watchlist_v1";
 
 const INITIAL_INSTRUMENTS: MarketInstrument[] = [
-  // Indices
   {
-    symbol: "^GSPC",
+    symbol: "US500",
+    tvSymbol: "FOREXCOM:SPXUSD",
     name: "USA 500 (S&P 500)",
     category: "indices",
     region: "US",
@@ -200,7 +217,8 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     dataOrigin: "DEMO",
   },
   {
-    symbol: "^DJI",
+    symbol: "US30",
+    tvSymbol: "FOREXCOM:DJI",
     name: "USA 30 (Dow Jones)",
     category: "indices",
     region: "US",
@@ -220,7 +238,8 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     dataOrigin: "DEMO",
   },
   {
-    symbol: "^IXIC",
+    symbol: "USTECH",
+    tvSymbol: "FOREXCOM:NSXUSD",
     name: "US Tech 100 (Nasdaq)",
     category: "indices",
     region: "US",
@@ -240,7 +259,8 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     dataOrigin: "DEMO",
   },
   {
-    symbol: "^KS11",
+    symbol: "KOSPI",
+    tvSymbol: "KRX:KOSPI",
     name: "KOSPI Composite",
     category: "indices",
     region: "Asia",
@@ -260,30 +280,9 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     dataOrigin: "DEMO",
   },
   {
-    symbol: "^FTSE",
-    name: "UK 100 (FTSE 100)",
-    category: "indices",
-    region: "Europe",
-    price: 8425.3,
-    change: 39.2,
-    changePct: 0.47,
-    high: 8442.0,
-    low: 8385.0,
-    prevClose: 8386.1,
-    volumeLabel: "790M",
-    currency: "GBP",
-    series: [8386, 8390, 8398, 8402, 8410, 8415, 8420, 8422, 8425.3],
-    rsi14: 54.9,
-    ma50: 8310.0,
-    ma200: 8140.0,
-    signal: "Buy",
-    dataOrigin: "DEMO",
-  },
-
-  // Commodities
-  {
     symbol: "CL",
-    name: "Crude Oil WTI Futures",
+    tvSymbol: "TVC:USOIL",
+    name: "Crude Oil WTI",
     category: "commodities",
     region: "Global",
     price: 86.2,
@@ -303,7 +302,8 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
   },
   {
     symbol: "LCO",
-    name: "Brent Oil Futures",
+    tvSymbol: "TVC:UKOIL",
+    name: "Brent Oil",
     category: "commodities",
     region: "Global",
     price: 94.43,
@@ -323,7 +323,8 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
   },
   {
     symbol: "XAU",
-    name: "Gold Spot (XAU/USD)",
+    tvSymbol: "OANDA:XAUUSD",
+    name: "Gold Spot",
     category: "commodities",
     region: "Global",
     price: 3635.5,
@@ -342,29 +343,8 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     dataOrigin: "DEMO",
   },
   {
-    symbol: "NG",
-    name: "Natural Gas Futures",
-    category: "commodities",
-    region: "Global",
-    price: 3.54,
-    change: 0.08,
-    changePct: 2.31,
-    high: 3.59,
-    low: 3.44,
-    prevClose: 3.46,
-    volumeLabel: "194K",
-    currency: "USD",
-    series: [3.46, 3.47, 3.48, 3.49, 3.5, 3.51, 3.52, 3.53, 3.54],
-    rsi14: 59.0,
-    ma50: 3.32,
-    ma200: 3.05,
-    signal: "Buy",
-    dataOrigin: "DEMO",
-  },
-
-  // Currencies
-  {
     symbol: "EUR/USD",
+    tvSymbol: "FX:EURUSD",
     name: "Euro / US Dollar",
     category: "currencies",
     region: "Global",
@@ -385,6 +365,7 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
   },
   {
     symbol: "USD/KRW",
+    tvSymbol: "FX_IDC:USDKRW",
     name: "US Dollar / South Korean Won",
     category: "currencies",
     region: "Asia",
@@ -405,6 +386,7 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
   },
   {
     symbol: "USD/UZS",
+    tvSymbol: "FX_IDC:USDUZS",
     name: "US Dollar / Uzbekistani Som",
     category: "currencies",
     region: "Asia",
@@ -425,6 +407,7 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
   },
   {
     symbol: "USD/RUB",
+    tvSymbol: "FX_IDC:USDRUB",
     name: "US Dollar / Russian Ruble",
     category: "currencies",
     region: "Europe",
@@ -443,72 +426,9 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     signal: "Neutral",
     dataOrigin: "DEMO",
   },
-
-  // Cryptocurrency
-  {
-    symbol: "BTC",
-    name: "Bitcoin / USD",
-    category: "crypto",
-    region: "Global",
-    price: 98420.0,
-    change: 2140.0,
-    changePct: 2.22,
-    high: 99150.0,
-    low: 96100.0,
-    prevClose: 96280.0,
-    volumeLabel: "38.4B",
-    currency: "USD",
-    series: [96280, 96700, 96550, 97200, 97650, 97900, 98150, 98300, 98420],
-    rsi14: 64.8,
-    ma50: 91200.0,
-    ma200: 78500.0,
-    signal: "Strong Buy",
-    dataOrigin: "DEMO",
-  },
-  {
-    symbol: "ETH",
-    name: "Ethereum / USD",
-    category: "crypto",
-    region: "Global",
-    price: 3685.4,
-    change: 68.2,
-    changePct: 1.89,
-    high: 3720.0,
-    low: 3605.0,
-    prevClose: 3617.2,
-    volumeLabel: "17.9B",
-    currency: "USD",
-    series: [3617, 3630, 3642, 3638, 3655, 3668, 3674, 3680, 3685.4],
-    rsi14: 60.1,
-    ma50: 3420.0,
-    ma200: 3110.0,
-    signal: "Buy",
-    dataOrigin: "DEMO",
-  },
-  {
-    symbol: "SOL",
-    name: "Solana / USD",
-    category: "crypto",
-    region: "Global",
-    price: 242.8,
-    change: 11.4,
-    changePct: 4.93,
-    high: 246.5,
-    low: 230.2,
-    prevClose: 231.4,
-    volumeLabel: "6.8B",
-    currency: "USD",
-    series: [231.4, 233.0, 235.2, 234.8, 237.5, 239.1, 240.8, 241.9, 242.8],
-    rsi14: 69.2,
-    ma50: 210.0,
-    ma200: 175.0,
-    signal: "Strong Buy",
-    dataOrigin: "DEMO",
-  },
-
-  // Stocks
   {
     symbol: "AAPL",
+    tvSymbol: "NASDAQ:AAPL",
     name: "Apple Inc.",
     category: "stocks",
     region: "US",
@@ -529,6 +449,7 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
   },
   {
     symbol: "NVDA",
+    tvSymbol: "NASDAQ:NVDA",
     name: "NVIDIA Corp.",
     category: "stocks",
     region: "US",
@@ -548,29 +469,71 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
     dataOrigin: "DEMO",
   },
   {
-    symbol: "005930.KS",
-    name: "Samsung Electronics",
+    symbol: "MSFT",
+    tvSymbol: "NASDAQ:MSFT",
+    name: "Microsoft Corp.",
     category: "stocks",
-    region: "Asia",
-    price: 78400,
-    change: 900,
-    changePct: 1.16,
-    high: 78900,
-    low: 77300,
-    prevClose: 77500,
-    volumeLabel: "18.6M",
-    currency: "KRW",
-    series: [77500, 77700, 77850, 77900, 78100, 78200, 78300, 78350, 78400],
-    rsi14: 57.3,
-    ma50: 76100,
-    ma200: 73800,
+    region: "US",
+    price: 468.2,
+    change: -1.85,
+    changePct: -0.39,
+    high: 471.5,
+    low: 466.0,
+    prevClose: 470.05,
+    volumeLabel: "21.8M",
+    currency: "USD",
+    series: [470.05, 469.8, 469.1, 469.4, 468.9, 468.5, 468.1, 468.3, 468.2],
+    rsi14: 51.2,
+    ma50: 461.0,
+    ma200: 442.0,
     signal: "Buy",
     dataOrigin: "DEMO",
   },
-
-  // Futures, ETFs & Bonds
   {
-    symbol: "US500",
+    symbol: "BTC",
+    tvSymbol: "BINANCE:BTCUSDT",
+    name: "Bitcoin / USD",
+    category: "crypto",
+    region: "Global",
+    price: 98420.0,
+    change: 2140.0,
+    changePct: 2.22,
+    high: 99150.0,
+    low: 96100.0,
+    prevClose: 96280.0,
+    volumeLabel: "38.4B",
+    currency: "USD",
+    series: [96280, 96700, 96550, 97200, 97650, 97900, 98150, 98300, 98420],
+    rsi14: 64.8,
+    ma50: 91200.0,
+    ma200: 78500.0,
+    signal: "Strong Buy",
+    dataOrigin: "DEMO",
+  },
+  {
+    symbol: "ETH",
+    tvSymbol: "BINANCE:ETHUSDT",
+    name: "Ethereum / USD",
+    category: "crypto",
+    region: "Global",
+    price: 3685.4,
+    change: 68.2,
+    changePct: 1.89,
+    high: 3720.0,
+    low: 3605.0,
+    prevClose: 3617.2,
+    volumeLabel: "17.9B",
+    currency: "USD",
+    series: [3617, 3630, 3642, 3638, 3655, 3668, 3674, 3680, 3685.4],
+    rsi14: 60.1,
+    ma50: 3420.0,
+    ma200: 3110.0,
+    signal: "Buy",
+    dataOrigin: "DEMO",
+  },
+  {
+    symbol: "ES1!",
+    tvSymbol: "CME_MINI:ES1!",
     name: "E-mini S&P 500 Futures",
     category: "futures",
     region: "US",
@@ -591,6 +554,7 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
   },
   {
     symbol: "SPY",
+    tvSymbol: "AMEX:SPY",
     name: "SPDR S&P 500 ETF Trust",
     category: "etfs",
     region: "US",
@@ -611,6 +575,7 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
   },
   {
     symbol: "US10Y",
+    tvSymbol: "TVC:US10Y",
     name: "US 10-Year Treasury Yield",
     category: "bonds",
     region: "US",
@@ -631,61 +596,53 @@ const INITIAL_INSTRUMENTS: MarketInstrument[] = [
   },
 ];
 
-const ECONOMIC_CALENDAR_ROWS = [
-  { id: "ec-1", time: "08:30 EST", country: "US", event: "Non-Farm Payrolls (NFP)", impact: "High", actual: "214K", forecast: "185K", previous: "172K" },
-  { id: "ec-2", time: "10:00 EST", country: "US", event: "ISM Services PMI", impact: "High", actual: "53.8", forecast: "52.9", previous: "52.4" },
-  { id: "ec-3", time: "02:00 EST", country: "KR", event: "Bank of Korea Base Rate Decision", impact: "High", actual: "3.00%", forecast: "3.00%", previous: "3.25%" },
-  { id: "ec-4", time: "05:00 EST", country: "EU", event: "Eurozone Core CPI YoY", impact: "Medium", actual: "2.4%", forecast: "2.5%", previous: "2.6%" },
-  { id: "ec-5", time: "14:00 EST", country: "US", event: "FOMC Rate Statement & Projections", impact: "High", actual: "4.50%", forecast: "4.50%", previous: "4.75%" },
+const CALENDAR_EVENTS = [
+  { id: "c1", sub: "eco-cal", time: "08:30 EST", country: "US", title: "Non-Farm Payrolls (NFP)", impact: "High", actual: "214K", forecast: "185K", prev: "172K" },
+  { id: "c2", sub: "eco-cal", time: "10:00 EST", country: "US", title: "ISM Services PMI", impact: "High", actual: "53.8", forecast: "52.9", prev: "52.4" },
+  { id: "c3", sub: "eco-cal", time: "02:00 EST", country: "KR", title: "Bank of Korea Base Rate Decision", impact: "High", actual: "3.00%", forecast: "3.00%", prev: "3.25%" },
+  { id: "c4", sub: "earnings-cal", time: "After Close", country: "US", title: "NVIDIA (NVDA) Quarterly Earnings", impact: "High", actual: "$0.89", forecast: "$0.84", prev: "$0.78" },
+  { id: "c5", sub: "dividend-cal", time: "Ex-Div", country: "US", title: "Apple Inc. (AAPL) Quarterly Dividend", impact: "Medium", actual: "$0.26", forecast: "$0.26", prev: "$0.25" },
+  { id: "c6", sub: "ipo-cal", time: "Listing", country: "US", title: "Enterprise AI Cloud Systems IPO", impact: "Medium", actual: "$28.00", forecast: "$24-$26", prev: "-" },
+  { id: "c7", sub: "futures-cal", time: "17:00 EST", country: "US", title: "WTI Crude Oil Front-Month Rollover", impact: "High", actual: "$86.20", forecast: "-", prev: "$82.40" },
 ];
 
-const NEWS_ANALYSIS_ITEMS = [
+const MARKET_NEWS_FEED = [
   {
-    id: "n-1",
-    category: "commodities",
-    time: "12m ago",
+    id: "news-1",
+    time: "11 mins ago",
+    source: "Orbistone Markets Desk",
     ticker: "CL",
-    title: "Crude Oil WTI rallies +4.61% toward $86.20 as refinery demand accelerates",
-    summary: "Stronger industrial throughput and tightening inventory draws lift front-month WTI and Brent futures.",
+    headline: "Crude Oil WTI surges +4.61% to $86.20 as refinery runs hit seasonal highs",
+    summary: "Front-month WTI and Brent crude futures extend gains following steeper-than-expected inventory draws and firm Asian import demand.",
   },
   {
-    id: "n-2",
-    category: "indices",
-    time: "28m ago",
-    ticker: "^IXIC",
-    title: "US Tech 100 and S&P 500 extend gains led by semiconductor and cloud leaders",
-    summary: "Institutional inflows continue favoring AI infrastructure and high-margin software names.",
+    id: "news-2",
+    time: "24 mins ago",
+    source: "Wall Street Wire",
+    ticker: "US500",
+    headline: "S&P 500 and US Tech 100 climb as semiconductor and AI infrastructure stocks lead",
+    summary: "Institutional flows rotate back into large-cap growth and cloud computing names while Treasury yields ease to 4.18%.",
   },
   {
-    id: "n-3",
-    category: "crypto",
-    time: "45m ago",
-    ticker: "BTC",
-    title: "Bitcoin holds above $98,400 as spot ETF net inflows remain positive",
-    summary: "Momentum indicators point to sustained accumulation across BTC, ETH, and SOL.",
-  },
-  {
-    id: "n-4",
-    category: "currencies",
-    time: "1h ago",
+    id: "news-3",
+    time: "42 mins ago",
+    source: "FX Global Briefing",
     ticker: "EUR/USD",
-    title: "US Dollar firms against Euro and Asian pairs ahead of Treasury auction",
-    summary: "Yield differentials keep EUR/USD near 1.0861 while USD/KRW trades around 1,384.50.",
+    headline: "EUR/USD holds near 1.0861 ahead of FOMC rate projections; USD/KRW trades at 1,384.50",
+    summary: "Currency desks monitor central bank rate differentials across the Federal Reserve, ECB, and Bank of Korea.",
+  },
+  {
+    id: "news-4",
+    time: "1 hour ago",
+    source: "Digital Assets Desk",
+    ticker: "BTC",
+    headline: "Bitcoin trades firmly above $98,420 as spot ETF inflows top $620M on the session",
+    summary: "BTC, ETH, and SOL show positive momentum across major spot and perpetual venues.",
   },
 ];
-
-const TIMEFRAME_FACTORS: Record<TimeframeKey, number> = {
-  "5m": 0.999,
-  "15m": 1.0,
-  "1H": 1.004,
-  "1D": 1.012,
-  "1W": 1.028,
-  "1M": 1.064,
-  "1Y": 1.24,
-};
 
 function formatPrice(val: number): string {
-  if (!Number.isFinite(val)) return "—";
+  if (!Number.isFinite(val)) return "-";
   if (val >= 100) return val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (val >= 10) return val.toFixed(2);
   return val.toFixed(4);
@@ -706,27 +663,26 @@ export function MarketsExplorer() {
     return INITIAL_INSTRUMENTS;
   });
 
-  // Level 1 (Investing.com main subpage) & Level 2 (sub-subpage inside it)
   const [primaryTab, setPrimaryTab] = useState<MarketPrimaryTab>("markets");
-  const [subTabKey, setSubTabKey] = useState<string>("all-markets");
+  const [subTabKey, setSubTabKey] = useState<string>("overview");
   const [selectedSymbol, setSelectedSymbol] = useState<string>("CL");
-  const [timeframe, setTimeframe] = useState<TimeframeKey>("15m");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [regionFilter, setRegionFilter] = useState<"ALL" | "US" | "Europe" | "Asia" | "Global">("ALL");
   const [lastSyncTime, setLastSyncTime] = useState<string>("LIVE");
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
-  // Currency Converter state for Tools -> Currency Converter
   const [fxAmount, setFxAmount] = useState<string>("1000");
-  const [fxTarget, setFxTarget] = useState<"EUR/USD" | "USD/KRW" | "USD/UZS" | "USD/RUB">("USD/KRW");
+  const [fxPair, setFxPair] = useState<"EUR/USD" | "USD/KRW" | "USD/UZS" | "USD/RUB">("USD/KRW");
+  const [calcHigh, setCalcHigh] = useState<string>("86.75");
+  const [calcLow, setCalcLow] = useState<string>("82.40");
+  const [calcClose, setCalcClose] = useState<string>("86.20");
 
   const [watchlistSymbols, setWatchlistSymbols] = useState<string[]>(() => {
-    if (typeof window === "undefined") return ["CL", "AAPL", "NVDA", "BTC"];
+    if (typeof window === "undefined") return ["US30", "US500", "USTECH", "CL", "LCO", "AAPL"];
     try {
       const raw = window.localStorage.getItem(WATCHLIST_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
+        if (Array.isArray(parsed) && parsed.length > 0) {
           return parsed
             .map((item: { symbol?: string } | string) =>
               typeof item === "string" ? item.toUpperCase() : String(item?.symbol || "").toUpperCase()
@@ -735,7 +691,7 @@ export function MarketsExplorer() {
         }
       }
     } catch {}
-    return ["CL", "AAPL", "NVDA", "BTC"];
+    return ["US30", "US500", "USTECH", "CL", "LCO", "AAPL"];
   });
 
   const activePrimarySection =
@@ -766,10 +722,7 @@ export function MarketsExplorer() {
     try {
       const controller = new AbortController();
       const timeoutId = window.setTimeout(() => controller.abort(), 3000);
-      const res = await fetch("/api/markets", {
-        cache: "no-store",
-        signal: controller.signal,
-      });
+      const res = await fetch("/api/markets", { cache: "no-store", signal: controller.signal });
       window.clearTimeout(timeoutId);
 
       if (res.ok) {
@@ -800,7 +753,6 @@ export function MarketsExplorer() {
                 price: nextPrice,
                 change: Number.isFinite(nextChg) ? nextChg : inst.change,
                 changePct: Number.isFinite(nextChgPct) ? nextChgPct : inst.changePct,
-                series: [...inst.series.slice(1), nextPrice],
               };
             });
             persistCache(merged);
@@ -812,7 +764,7 @@ export function MarketsExplorer() {
         new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
       );
     } catch {
-      // Non-blocking fallback to instant cached quotes
+      // Fallback to instant cached data
     } finally {
       setRefreshing(false);
     }
@@ -844,7 +796,6 @@ export function MarketsExplorer() {
         return false;
       }
       if (cat !== "all" && item.category !== cat) return false;
-      if (regionFilter !== "ALL" && item.region !== regionFilter) return false;
       if (!q) return true;
       return (
         item.symbol.toLowerCase().includes(q) ||
@@ -853,85 +804,37 @@ export function MarketsExplorer() {
       );
     });
 
-    if (subTabKey === "top-gainers") {
+    if (subTabKey === "gainers") {
       list = [...list].sort((a, b) => b.changePct - a.changePct);
-    } else if (subTabKey === "top-losers") {
+    } else if (subTabKey === "losers") {
       list = [...list].sort((a, b) => a.changePct - b.changePct);
     }
     return list;
-  }, [instruments, activeSubPageItem, subTabKey, watchlistSymbols, regionFilter, searchQuery]);
+  }, [instruments, activeSubPageItem, subTabKey, watchlistSymbols, searchQuery]);
 
   const activeInstrument =
     instruments.find((i) => i.symbol.toUpperCase() === selectedSymbol.toUpperCase()) ??
     filteredInstruments[0] ??
     instruments[0];
 
-  const scaledSeries = useMemo(() => {
-    const mult = TIMEFRAME_FACTORS[timeframe] ?? 1;
-    return activeInstrument.series.map((pt, idx, arr) => {
-      const ratio = arr.length > 1 ? idx / (arr.length - 1) : 1;
-      return pt * (1 + (mult - 1) * ratio);
-    });
-  }, [activeInstrument, timeframe]);
-
-  const chartSvg = useMemo(() => {
-    const minVal = Math.min(...scaledSeries);
-    const maxVal = Math.max(...scaledSeries);
-    const span = maxVal - minVal || 1;
-    const width = 760;
-    const height = 230;
-    const padX = 16;
-    const padY = 18;
-
-    const coords = scaledSeries.map((val, i) => {
-      const x =
-        scaledSeries.length > 1
-          ? padX + (i / (scaledSeries.length - 1)) * (width - padX * 2)
-          : width / 2;
-      const y = height - padY - ((val - minVal) / span) * (height - padY * 2);
-      return [x, y] as const;
-    });
-
-    const linePoints = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-    const areaPath =
-      coords.length > 0
-        ? `M ${coords[0][0].toFixed(1)},${(height - padY).toFixed(1)} ` +
-          coords.map(([x, y]) => `L ${x.toFixed(1)},${y.toFixed(1)}`).join(" ") +
-          ` L ${coords[coords.length - 1][0].toFixed(1)},${(height - padY).toFixed(1)} Z`
-        : "";
-
-    const isPositive = scaledSeries[scaledSeries.length - 1] >= scaledSeries[0];
-    return { linePoints, areaPath, isPositive, minVal, maxVal, width, height };
-  }, [scaledSeries]);
-
-  const stats = useMemo(() => {
-    const total = instruments.length;
-    const gainers = [...instruments].sort((a, b) => b.changePct - a.changePct);
-    const decliners = [...instruments].sort((a, b) => a.changePct - b.changePct);
-    const advancingCount = instruments.filter((i) => i.changePct >= 0).length;
-    return {
-      total,
-      topGainer: gainers[0],
-      weakest: decliners[0],
-      advancingCount,
-      gainers,
-      decliners,
-    };
-  }, [instruments]);
-
-  const viewMode = activeSubPageItem.viewMode ?? "quotes";
   const isPositiveActive = activeInstrument.changePct >= 0;
 
-  const selectedFxPair =
-    instruments.find((i) => i.symbol === fxTarget) ??
-    instruments.find((i) => i.symbol === "USD/KRW")!;
-  const convertedFxResult = (Number(fxAmount) || 0) * selectedFxPair.price;
+  const hiNum = Number(calcHigh) || activeInstrument.high;
+  const loNum = Number(calcLow) || activeInstrument.low;
+  const clNum = Number(calcClose) || activeInstrument.price;
+  const pivotPoint = (hiNum + loNum + clNum) / 3;
+  const r1 = 2 * pivotPoint - loNum;
+  const s1 = 2 * pivotPoint - hiNum;
+  const fib382 = hiNum - (hiNum - loNum) * 0.382;
+  const fib500 = hiNum - (hiNum - loNum) * 0.5;
+  const fib618 = hiNum - (hiNum - loNum) * 0.618;
+
+  const selectedFxObj = instruments.find((i) => i.symbol === fxPair) ?? instruments[0];
+  const convertedFx = (Number(fxAmount) || 0) * selectedFxObj.price;
 
   return (
-    <div key={locale} className="space-y-5">
-      {/* TWO-LEVEL INVESTING.COM NAVIGATION BAR */}
+    <div key={locale} className="space-y-4">
       <Card className="border-slate-800/90 bg-[#091227]/95">
-        {/* LEVEL 1: Investing.com Main Market Pages */}
         <div className="flex flex-col gap-3 border-b border-slate-800/80 pb-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-1.5">
             {INVESTING_HIERARCHY.map((sec) => {
@@ -954,7 +857,7 @@ export function MarketsExplorer() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[185px] flex-1 sm:flex-initial">
+            <div className="relative min-w-[200px] flex-1 sm:flex-initial">
               <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-slate-400" />
               <input
                 type="text"
@@ -964,21 +867,6 @@ export function MarketsExplorer() {
                 className="w-full rounded-lg border border-slate-700/80 bg-[#060e21] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
               />
             </div>
-
-            <select
-              aria-label="Region filter"
-              value={regionFilter}
-              onChange={(e) =>
-                setRegionFilter(e.target.value as "ALL" | "US" | "Europe" | "Asia" | "Global")
-              }
-              className="rounded-lg border border-slate-700/80 bg-[#060e21] px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-sky-500 focus:outline-none"
-            >
-              <option value="ALL">ALL</option>
-              <option value="US">US</option>
-              <option value="Europe">Europe</option>
-              <option value="Asia">Asia</option>
-              <option value="Global">Global</option>
-            </select>
 
             <button
               type="button"
@@ -991,11 +879,10 @@ export function MarketsExplorer() {
           </div>
         </div>
 
-        {/* LEVEL 2: Sub-subpages inside the selected Investing.com page */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[11px] font-bold text-sky-300">
-              {tText(activePrimarySection.label)} ›
+              {tText(activePrimarySection.label)}
             </span>
             {activePrimarySection.subPages.map((sub) => {
               const active = sub.key === activeSubPageItem.key;
@@ -1006,7 +893,7 @@ export function MarketsExplorer() {
                   onClick={() => setSubTabKey(sub.key)}
                   className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
                     active
-                      ? "bg-sky-600/30 text-sky-200 border border-sky-400/50"
+                      ? "border border-sky-400/50 bg-sky-600/25 text-sky-200"
                       : "border border-slate-800/80 bg-[#060e21]/90 text-slate-300 hover:border-slate-700 hover:text-white"
                   }`}
                 >
@@ -1025,55 +912,195 @@ export function MarketsExplorer() {
         </div>
       </Card>
 
-      {/* Top Market Breadth KPI Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-slate-800/90 bg-[#091227]/95 p-4">
-          <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-            {tText("TRACKED INSTRUMENTS")}
-          </p>
-          <p className="tabular-nums mt-1.5 text-2xl font-bold text-white">{stats.total}</p>
-          <p className="mt-1 text-xs text-slate-400">{tText("Live Yahoo Finance feed")}</p>
-        </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => handleSelectPrimaryTab("watchlist")}
+          className="flex items-center justify-between rounded-xl border border-slate-800/90 bg-[#091227]/95 px-4 py-3 text-left text-xs font-semibold text-slate-100 transition hover:border-sky-500/50"
+        >
+          <span className="flex items-center gap-2">
+            <Star className="h-4 w-4 text-amber-300" />
+            <span>{tText("Watchlist")}</span>
+          </span>
+          <span className="text-slate-500">-&gt;</span>
+        </button>
 
-        <div className="rounded-xl border border-slate-800/90 bg-[#091227]/95 p-4">
-          <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-            {tText("TOP PERFORMER")}
-          </p>
-          <p className="tabular-nums mt-1.5 text-2xl font-bold text-emerald-400">
-            {stats.topGainer?.symbol} +{stats.topGainer?.changePct.toFixed(2)}%
-          </p>
-          <p className="mt-1 truncate text-xs text-slate-400">{stats.topGainer?.name}</p>
-        </div>
+        <button
+          type="button"
+          onClick={() => handleSelectPrimaryTab("charts")}
+          className="flex items-center justify-between rounded-xl border border-slate-800/90 bg-[#091227]/95 px-4 py-3 text-left text-xs font-semibold text-slate-100 transition hover:border-sky-500/50"
+        >
+          <span className="flex items-center gap-2">
+            <CandlestickChart className="h-4 w-4 text-sky-400" />
+            <span>{tText("Live Charts")}</span>
+          </span>
+          <span className="text-slate-500">-&gt;</span>
+        </button>
 
-        <div className="rounded-xl border border-slate-800/90 bg-[#091227]/95 p-4">
-          <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-            {tText("SESSION BREADTH")}
-          </p>
-          <p className="tabular-nums mt-1.5 text-2xl font-bold text-sky-300">
-            {stats.advancingCount}/{stats.total}
-          </p>
-          <p className="mt-1 text-xs text-slate-400">{tText("Advancing vs. total")}</p>
-        </div>
+        <button
+          type="button"
+          onClick={() => handleSelectPrimaryTab("calendar")}
+          className="flex items-center justify-between rounded-xl border border-slate-800/90 bg-[#091227]/95 px-4 py-3 text-left text-xs font-semibold text-slate-100 transition hover:border-sky-500/50"
+        >
+          <span className="flex items-center gap-2">
+            <Calendar className="h-4 w-4 text-emerald-400" />
+            <span>{tText("Economic Calendar")}</span>
+          </span>
+          <span className="text-slate-500">-&gt;</span>
+        </button>
 
-        <div className="rounded-xl border border-slate-800/90 bg-[#091227]/95 p-4">
-          <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-            {tText("WEAKEST MOVER")}
-          </p>
-          <p className="tabular-nums mt-1.5 text-2xl font-bold text-rose-400">
-            {stats.weakest?.symbol} {stats.weakest?.changePct.toFixed(2)}%
-          </p>
-          <p className="mt-1 truncate text-xs text-slate-400">{stats.weakest?.name}</p>
-        </div>
+        <button
+          type="button"
+          onClick={() => handleSelectPrimaryTab("screener")}
+          className="flex items-center justify-between rounded-xl border border-slate-800/90 bg-[#091227]/95 px-4 py-3 text-left text-xs font-semibold text-slate-100 transition hover:border-sky-500/50"
+        >
+          <span className="flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-indigo-400" />
+            <span>{tText("Stock Screener")}</span>
+          </span>
+          <span className="text-slate-500">-&gt;</span>
+        </button>
       </div>
 
-      {/* CONDITIONAL SUB-SUBPAGE CONTENT */}
-      {viewMode === "calendar" ? (
+      {activeSubPageItem.viewMode === "charts" ? (
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-4">
+          <div className="space-y-4 xl:col-span-3">
+            <Card
+              title={`${activeInstrument.name} (${activeInstrument.symbol})`}
+              subtitle={`${tText(activeSubPageItem.label)} · ${activeInstrument.currency}`}
+              action={
+                <div className="flex items-center gap-2">
+                  <span className="tabular-nums text-sm font-bold text-white">
+                    {formatPrice(activeInstrument.price)}
+                  </span>
+                  <span
+                    className={`tabular-nums rounded px-2 py-0.5 text-xs font-bold ${
+                      isPositiveActive
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : "bg-rose-500/15 text-rose-300"
+                    }`}
+                  >
+                    {activeInstrument.change >= 0 ? "+" : ""}
+                    {formatPrice(activeInstrument.change)} ({activeInstrument.changePct >= 0 ? "+" : ""}
+                    {activeInstrument.changePct.toFixed(2)}%)
+                  </span>
+                </div>
+              }
+            >
+              <TradingViewAdvancedWidget symbol={activeInstrument.tvSymbol} height={500} />
+            </Card>
+          </div>
+
+          <div className="space-y-4">
+            <Card title={tText("Watchlist")} subtitle={`${watchlistSymbols.length} ${tText("Instrument")}`}>
+              <div className="space-y-1.5">
+                {instruments
+                  .filter((i) => watchlistSymbols.includes(i.symbol.toUpperCase()))
+                  .map((item) => {
+                    const up = item.changePct >= 0;
+                    return (
+                      <div
+                        key={item.symbol}
+                        onClick={() => setSelectedSymbol(item.symbol)}
+                        className={`flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2 text-xs transition ${
+                          item.symbol === activeInstrument.symbol
+                            ? "border-sky-500/50 bg-sky-500/15"
+                            : "border-slate-800 bg-[#060e21]/90 hover:border-slate-700"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-white">{item.name}</p>
+                          <p className="text-[10px] text-slate-400">{item.symbol}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="tabular-nums font-bold text-white">{formatPrice(item.price)}</p>
+                          <p className={`tabular-nums text-[11px] font-semibold ${up ? "text-emerald-400" : "text-rose-400"}`}>
+                            {up ? "+" : ""}
+                            {item.changePct.toFixed(2)}%
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </Card>
+
+            <Card title={tText("Popular Instruments")} subtitle={`${filteredInstruments.length} ${tText("Instrument")}`}>
+              <div className="max-h-[300px] space-y-1.5 overflow-y-auto pr-1">
+                {filteredInstruments.map((inst) => {
+                  const up = inst.changePct >= 0;
+                  const starred = watchlistSymbols.includes(inst.symbol.toUpperCase());
+                  return (
+                    <div
+                      key={inst.symbol}
+                      onClick={() => setSelectedSymbol(inst.symbol)}
+                      className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-800/80 bg-[#060e21]/85 px-3 py-2 text-xs hover:border-slate-700"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-white">{inst.name}</p>
+                        <p className="text-[10px] text-slate-400">{inst.symbol}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="text-right">
+                          <p className="tabular-nums font-semibold text-white">{formatPrice(inst.price)}</p>
+                          <p className={`tabular-nums text-[10px] font-semibold ${up ? "text-emerald-400" : "text-rose-400"}`}>
+                            {up ? "+" : ""}
+                            {inst.changePct.toFixed(2)}%
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleWatchlist(inst.symbol);
+                          }}
+                          aria-label={`Star ${inst.symbol}`}
+                        >
+                          <Star
+                            className={`h-3.5 w-3.5 ${
+                              starred ? "fill-amber-300 text-amber-300" : "text-slate-500 hover:text-amber-300"
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          </div>
+        </div>
+      ) : activeSubPageItem.viewMode === "news" ? (
         <Card
-          title={tText(activeSubPageItem.label)}
-          subtitle={tText("Global macroeconomic releases, central bank decisions & forecasts")}
-          action={<Badge>{tText("Economic Calendar")}</Badge>}
-          noPadding
+          title={`${tText(activePrimarySection.label)} - ${tText(activeSubPageItem.label)}`}
+          subtitle="English Headlines & Market Dispatches"
         >
+          <div data-no-translate="true" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {MARKET_NEWS_FEED.map((article) => (
+              <div
+                key={article.id}
+                onClick={() => {
+                  setSelectedSymbol(article.ticker);
+                  handleSelectPrimaryTab("charts");
+                }}
+                className="cursor-pointer rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-4 transition hover:border-sky-500/50"
+              >
+                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <span className="rounded bg-sky-500/15 px-2 py-0.5 font-bold text-sky-300">
+                    {article.ticker}
+                  </span>
+                  <span>
+                    {article.source} · {article.time}
+                  </span>
+                </div>
+                <h4 className="mt-2 text-sm font-semibold text-white">{article.headline}</h4>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{article.summary}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : activeSubPageItem.viewMode === "calendar" ? (
+        <Card title={tText(activeSubPageItem.label)} subtitle="Schedule & Releases" noPadding>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-800 bg-[#060e21] text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
@@ -1088,11 +1115,13 @@ export function MarketsExplorer() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80">
-                {ECONOMIC_CALENDAR_ROWS.map((ev) => (
+                {CALENDAR_EVENTS.filter(
+                  (e) => activeSubPageItem.key === "eco-cal" || e.sub === activeSubPageItem.key
+                ).map((ev) => (
                   <tr key={ev.id} className="hover:bg-slate-900/50">
                     <td className="tabular-nums px-4 py-3 font-medium text-slate-200">{ev.time}</td>
                     <td className="px-4 py-3 font-bold text-sky-300">{ev.country}</td>
-                    <td className="px-4 py-3 font-medium text-white">{ev.event}</td>
+                    <td className="px-4 py-3 font-medium text-white">{ev.title}</td>
                     <td className="px-4 py-3">
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
@@ -1101,55 +1130,57 @@ export function MarketsExplorer() {
                             : "bg-amber-500/15 text-amber-300"
                         }`}
                       >
-                        {ev.impact === "High" ? tText("High Impact") : tText("Medium Impact")}
+                        {ev.impact}
                       </span>
                     </td>
                     <td className="tabular-nums px-4 py-3 text-right font-semibold text-emerald-300">
                       {ev.actual}
                     </td>
                     <td className="tabular-nums px-4 py-3 text-right text-slate-200">{ev.forecast}</td>
-                    <td className="tabular-nums px-4 py-3 text-right text-slate-400">{ev.previous}</td>
+                    <td className="tabular-nums px-4 py-3 text-right text-slate-400">{ev.prev}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </Card>
-      ) : viewMode === "news" ? (
-        <Card
-          title={`${tText(activePrimarySection.label)} · ${tText(activeSubPageItem.label)}`}
-          subtitle={tText("Real-time market headlines, macro commentary & sector dispatches")}
-        >
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {NEWS_ANALYSIS_ITEMS.map((item) => (
-              <div
-                key={item.id}
-                onClick={() => {
-                  setSelectedSymbol(item.ticker);
-                  handleSelectPrimaryTab("charts");
-                }}
-                className="cursor-pointer rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-4 transition hover:border-sky-500/50"
-              >
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span className="rounded bg-sky-500/15 px-2 py-0.5 font-bold text-sky-300">
-                    {item.ticker}
-                  </span>
-                  <span>{item.time}</span>
+      ) : activeSubPageItem.viewMode === "heatmap" ? (
+        <Card title={tText("Stock Heatmap")} subtitle="Live Session Performance Matrix">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {instruments.map((item) => {
+              const up = item.changePct >= 0;
+              return (
+                <div
+                  key={item.symbol}
+                  onClick={() => {
+                    setSelectedSymbol(item.symbol);
+                    handleSelectPrimaryTab("charts");
+                  }}
+                  className={`cursor-pointer rounded-xl border p-3.5 transition ${
+                    up
+                      ? "border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25"
+                      : "border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-white">{item.symbol}</span>
+                    <span className={`tabular-nums text-xs font-bold ${up ? "text-emerald-300" : "text-rose-300"}`}>
+                      {up ? "+" : ""}
+                      {item.changePct.toFixed(2)}%
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate text-[11px] text-slate-300">{item.name}</p>
+                  <p className="tabular-nums mt-2 text-sm font-bold text-white">{formatPrice(item.price)}</p>
                 </div>
-                <h4 className="mt-2 text-sm font-semibold text-white">{item.title}</h4>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{item.summary}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </Card>
-      ) : viewMode === "converter" ? (
-        <Card
-          title={tText("Currency Converter")}
-          subtitle="USD · EUR · KRW · UZS · RUB"
-        >
+      ) : activeSubPageItem.viewMode === "converter" ? (
+        <Card title={tText("Currency Converter")} subtitle="Real-Time FX Cross Rates">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-medium text-slate-400">USD Amount</label>
+              <label className="block text-xs font-medium text-slate-400">Amount</label>
               <input
                 type="number"
                 value={fxAmount}
@@ -1158,11 +1189,11 @@ export function MarketsExplorer() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400">Currency Pair</label>
+              <label className="block text-xs font-medium text-slate-400">Pair</label>
               <select
-                value={fxTarget}
+                value={fxPair}
                 onChange={(e) =>
-                  setFxTarget(e.target.value as "EUR/USD" | "USD/KRW" | "USD/UZS" | "USD/RUB")
+                  setFxPair(e.target.value as "EUR/USD" | "USD/KRW" | "USD/UZS" | "USD/RUB")
                 }
                 className="mt-1.5 w-full rounded-xl border border-slate-700 bg-[#060e21] px-3 py-2 text-sm font-semibold text-white focus:border-sky-500 focus:outline-none"
               >
@@ -1173,22 +1204,69 @@ export function MarketsExplorer() {
               </select>
             </div>
             <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3">
-              <p className="text-[11px] font-semibold text-sky-300 uppercase">{fxTarget}</p>
-              <p className="tabular-nums mt-1 text-xl font-bold text-white">
-                {formatPrice(convertedFxResult)}
-              </p>
-              <p className="tabular-nums text-[11px] text-slate-400">
-                1 = {formatPrice(selectedFxPair.price)}
-              </p>
+              <p className="text-[11px] font-semibold text-sky-300">{fxPair}</p>
+              <p className="tabular-nums mt-1 text-xl font-bold text-white">{formatPrice(convertedFx)}</p>
+              <p className="tabular-nums text-[11px] text-slate-400">1 = {formatPrice(selectedFxObj.price)}</p>
             </div>
           </div>
         </Card>
-      ) : viewMode === "technical" ? (
-        <Card
-          title={`${tText(activeSubPageItem.label)} — ${activeInstrument.name} (${activeInstrument.symbol})`}
-          subtitle="RSI (14) · MA (50) · MA (200) · Pivot Signals"
-          noPadding
-        >
+      ) : activeSubPageItem.viewMode === "calculator" || activeSubPageItem.viewMode === "fed-rate" ? (
+        <Card title={tText(activeSubPageItem.label)} subtitle="Pivot, Fibonacci & Rate Levels">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs text-slate-400">{tText("High")}</label>
+              <input
+                type="number"
+                value={calcHigh}
+                onChange={(e) => setCalcHigh(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-700 bg-[#060e21] px-3 py-2 text-xs text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-400">{tText("Low")}</label>
+              <input
+                type="number"
+                value={calcLow}
+                onChange={(e) => setCalcLow(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-700 bg-[#060e21] px-3 py-2 text-xs text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-400">{tText("Last")}</label>
+              <input
+                type="number"
+                value={calcClose}
+                onChange={(e) => setCalcClose(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-700 bg-[#060e21] px-3 py-2 text-xs text-white"
+              />
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="rounded-lg border border-slate-800 bg-[#060e21] p-3">
+              <p className="text-[10px] text-slate-400">Pivot (P)</p>
+              <p className="tabular-nums mt-1 text-sm font-bold text-white">{formatPrice(pivotPoint)}</p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-[#060e21] p-3">
+              <p className="text-[10px] text-emerald-400">Resistance R1</p>
+              <p className="tabular-nums mt-1 text-sm font-bold text-emerald-300">{formatPrice(r1)}</p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-[#060e21] p-3">
+              <p className="text-[10px] text-rose-400">Support S1</p>
+              <p className="tabular-nums mt-1 text-sm font-bold text-rose-300">{formatPrice(s1)}</p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-[#060e21] p-3">
+              <p className="text-[10px] text-sky-400">Fib 38.2%</p>
+              <p className="tabular-nums mt-1 text-sm font-bold text-sky-300">{formatPrice(fib382)}</p>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-[#060e21] p-3">
+              <p className="text-[10px] text-sky-400">Fib 61.8% (50%: {formatPrice(fib500)})</p>
+              <p className="tabular-nums mt-1 text-sm font-bold text-sky-300">{formatPrice(fib618)}</p>
+            </div>
+          </div>
+        </Card>
+      ) : activeSubPageItem.viewMode === "technical" ? (
+        <Card title={tText(activeSubPageItem.label)} subtitle="RSI (14) · MA (50) · MA (200)" noPadding>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-800 bg-[#060e21] text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
@@ -1198,31 +1276,19 @@ export function MarketsExplorer() {
                   <th className="px-4 py-3 text-right">RSI (14)</th>
                   <th className="px-4 py-3 text-right">MA (50)</th>
                   <th className="px-4 py-3 text-right">MA (200)</th>
-                  <th className="px-4 py-3 text-right">Signal</th>
+                  <th className="px-4 py-3 text-right">Summary</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80">
                 {filteredInstruments.map((row) => (
-                  <tr
-                    key={row.symbol}
-                    onClick={() => setSelectedSymbol(row.symbol)}
-                    className="cursor-pointer hover:bg-slate-900/60"
-                  >
+                  <tr key={row.symbol} onClick={() => setSelectedSymbol(row.symbol)} className="cursor-pointer hover:bg-slate-900/60">
                     <td className="px-4 py-3 font-bold text-white">
                       {row.symbol} <span className="font-normal text-slate-400">{row.name}</span>
                     </td>
-                    <td className="tabular-nums px-4 py-3 text-right font-semibold text-white">
-                      {formatPrice(row.price)}
-                    </td>
-                    <td className="tabular-nums px-4 py-3 text-right text-slate-200">
-                      {row.rsi14.toFixed(1)}
-                    </td>
-                    <td className="tabular-nums px-4 py-3 text-right text-slate-200">
-                      {formatPrice(row.ma50)}
-                    </td>
-                    <td className="tabular-nums px-4 py-3 text-right text-slate-200">
-                      {formatPrice(row.ma200)}
-                    </td>
+                    <td className="tabular-nums px-4 py-3 text-right font-semibold text-white">{formatPrice(row.price)}</td>
+                    <td className="tabular-nums px-4 py-3 text-right text-slate-200">{row.rsi14.toFixed(1)}</td>
+                    <td className="tabular-nums px-4 py-3 text-right text-slate-200">{formatPrice(row.ma50)}</td>
+                    <td className="tabular-nums px-4 py-3 text-right text-slate-200">{formatPrice(row.ma200)}</td>
                     <td className="px-4 py-3 text-right">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -1243,254 +1309,133 @@ export function MarketsExplorer() {
           </div>
         </Card>
       ) : (
-        /* Investing.com Interactive Live Chart + Popular Instruments Panel */
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <Card
-            title={`${activeInstrument.name} (${activeInstrument.symbol})`}
-            subtitle={`${tText(activeSubPageItem.label)} · ${activeInstrument.region} · ${activeInstrument.currency}`}
-            className="lg:col-span-2"
-            action={
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => toggleWatchlist(activeInstrument.symbol)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#060e21] px-2.5 py-1.5 text-xs font-semibold text-amber-300 hover:border-amber-400/60"
-                >
-                  <Star
-                    className={`h-3.5 w-3.5 ${
-                      watchlistSymbols.includes(activeInstrument.symbol.toUpperCase())
-                        ? "fill-amber-300 text-amber-300"
-                        : "text-slate-400"
-                    }`}
-                  />
-                  <span>{tText("Watchlist")}</span>
-                </button>
-                <Link
-                  href={`/research?q=${encodeURIComponent(activeInstrument.symbol)}`}
-                  className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 px-2.5 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25"
-                >
-                  <span>{tText("Research")}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            }
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-              <div className="flex items-baseline gap-3">
-                <span className="tabular-nums text-2xl font-bold text-white">
-                  {formatPrice(activeInstrument.price)}
-                </span>
-                <span
-                  className={`tabular-nums inline-flex items-center gap-1 text-xs font-semibold ${
-                    isPositiveActive ? "text-emerald-400" : "text-rose-400"
-                  }`}
-                >
-                  {isPositiveActive ? (
-                    <TrendingUp className="h-3.5 w-3.5" />
-                  ) : (
-                    <TrendingDown className="h-3.5 w-3.5" />
-                  )}
-                  {activeInstrument.change >= 0 ? "+" : ""}
-                  {formatPrice(activeInstrument.change)} ({activeInstrument.changePct >= 0 ? "+" : ""}
-                  {activeInstrument.changePct.toFixed(2)}%)
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#060e21] p-1">
-                {(["5m", "15m", "1H", "1D", "1W", "1M", "1Y"] as TimeframeKey[]).map((tf) => (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+            <Card
+              title={`${activeInstrument.name} (${activeInstrument.symbol})`}
+              subtitle={`${tText(activeSubPageItem.label)} · ${activeInstrument.currency}`}
+              className="xl:col-span-2"
+              action={
+                <div className="flex items-center gap-2">
                   <button
-                    key={tf}
                     type="button"
-                    onClick={() => setTimeframe(tf)}
-                    className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
-                      timeframe === tf
-                        ? "bg-sky-500 text-slate-950"
-                        : "text-slate-300 hover:text-white"
-                    }`}
+                    onClick={() => handleSelectPrimaryTab("charts")}
+                    className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-xs font-semibold text-sky-300 hover:bg-sky-500/25"
                   >
-                    {tf}
+                    {tText("Live Charts")}
                   </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-xl border border-slate-800/80 bg-[#060e21]/90 p-3">
-              <svg
-                viewBox={`0 0 ${chartSvg.width} ${chartSvg.height}`}
-                className="h-56 w-full overflow-visible"
-              >
-                <defs>
-                  <linearGradient id="orbistoneMarketAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="0%"
-                      stopColor={chartSvg.isPositive ? "#34d399" : "#fb7185"}
-                      stopOpacity="0.28"
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor={chartSvg.isPositive ? "#34d399" : "#fb7185"}
-                      stopOpacity="0.0"
-                    />
-                  </linearGradient>
-                </defs>
-                <path d={chartSvg.areaPath} fill="url(#orbistoneMarketAreaGrad)" />
-                <polyline
-                  fill="none"
-                  stroke={chartSvg.isPositive ? "#34d399" : "#fb7185"}
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={chartSvg.linePoints}
-                />
-              </svg>
-              <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
-                <span>
-                  {tText("Low")}:{" "}
-                  <strong className="tabular-nums text-slate-200">{formatPrice(chartSvg.minVal)}</strong>
-                </span>
-                <span>
-                  {tText("Prev. Close")}:{" "}
-                  <strong className="tabular-nums text-slate-200">
-                    {formatPrice(activeInstrument.prevClose)}
-                  </strong>
-                </span>
-                <span>
-                  {tText("High")}:{" "}
-                  <strong className="tabular-nums text-slate-200">{formatPrice(chartSvg.maxVal)}</strong>
-                </span>
-              </div>
-            </div>
-          </Card>
-
-          <Card
-            title={tText("Popular Instruments")}
-            subtitle={`${filteredInstruments.length} ${tText("Instrument")}`}
-          >
-            <div className="max-h-[340px] space-y-1.5 overflow-y-auto pr-1">
-              {filteredInstruments.map((inst) => {
-                const isSelected = inst.symbol.toUpperCase() === activeInstrument.symbol.toUpperCase();
-                const up = inst.changePct >= 0;
-                const starred = watchlistSymbols.includes(inst.symbol.toUpperCase());
-                return (
-                  <div
-                    key={inst.symbol}
-                    onClick={() => setSelectedSymbol(inst.symbol)}
-                    className={`flex cursor-pointer items-center justify-between rounded-xl border px-3 py-2.5 text-xs transition ${
-                      isSelected
-                        ? "border-sky-500/50 bg-sky-500/15 text-white"
-                        : "border-slate-800/80 bg-[#060e21]/85 text-slate-200 hover:border-slate-700 hover:bg-slate-900/70"
-                    }`}
+                  <Link
+                    href={`/research?q=${encodeURIComponent(activeInstrument.symbol)}`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#060e21] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:text-white"
                   >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleWatchlist(inst.symbol);
-                        }}
-                        aria-label={`Star ${inst.symbol}`}
-                        className="shrink-0"
-                      >
-                        <Star
-                          className={`h-3.5 w-3.5 ${
-                            starred ? "fill-amber-300 text-amber-300" : "text-slate-500 hover:text-amber-300"
-                          }`}
-                        />
-                      </button>
+                    <span>{tText("Research")}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              }
+            >
+              <TradingViewAdvancedWidget symbol={activeInstrument.tvSymbol} height={380} />
+            </Card>
+
+            <Card title={tText("Popular Instruments")} subtitle={`${filteredInstruments.length} ${tText("Instrument")}`}>
+              <div className="max-h-[410px] space-y-1.5 overflow-y-auto pr-1">
+                {filteredInstruments.map((inst) => {
+                  const up = inst.changePct >= 0;
+                  const starred = watchlistSymbols.includes(inst.symbol.toUpperCase());
+                  return (
+                    <div
+                      key={inst.symbol}
+                      onClick={() => setSelectedSymbol(inst.symbol)}
+                      className={`flex cursor-pointer items-center justify-between rounded-xl border px-3 py-2.5 text-xs transition ${
+                        inst.symbol === activeInstrument.symbol
+                          ? "border-sky-500/50 bg-sky-500/15"
+                          : "border-slate-800/80 bg-[#060e21]/85 hover:border-slate-700"
+                      }`}
+                    >
                       <div className="min-w-0">
-                        <p className="truncate font-bold text-white">{inst.symbol}</p>
-                        <p className="truncate text-[11px] text-slate-400">{inst.name}</p>
+                        <p className="truncate font-bold text-white">{inst.name}</p>
+                        <p className="text-[11px] text-slate-400">{inst.symbol}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="text-right">
+                          <p className="tabular-nums font-bold text-white">{formatPrice(inst.price)}</p>
+                          <p className={`tabular-nums text-[11px] font-semibold ${up ? "text-emerald-400" : "text-rose-400"}`}>
+                            {up ? "+" : ""}
+                            {inst.changePct.toFixed(2)}%
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleWatchlist(inst.symbol);
+                          }}
+                          aria-label={`Star ${inst.symbol}`}
+                        >
+                          <Star
+                            className={`h-3.5 w-3.5 ${
+                              starred ? "fill-amber-300 text-amber-300" : "text-slate-500 hover:text-amber-300"
+                            }`}
+                          />
+                        </button>
                       </div>
                     </div>
+                  );
+                })}
+              </div>
+            </Card>
+          </div>
 
-                    <div className="ml-2 text-right">
-                      <p className="tabular-nums font-semibold text-white">{formatPrice(inst.price)}</p>
-                      <p
-                        className={`tabular-nums text-[11px] font-semibold ${
-                          up ? "text-emerald-400" : "text-rose-400"
-                        }`}
+          <Card title={`${tText(activeSubPageItem.label)} - ${tText("All Screened Assets")}`} subtitle="Live Quotes" noPadding>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-800 bg-[#060e21] text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                  <tr>
+                    <th className="px-4 py-3">{tText("Instrument")}</th>
+                    <th className="px-4 py-3 text-right">{tText("Last")}</th>
+                    <th className="px-4 py-3 text-right">{tText("Chg.")}</th>
+                    <th className="px-4 py-3 text-right">{tText("Chg. %")}</th>
+                    <th className="px-4 py-3 text-right">{tText("High")}</th>
+                    <th className="px-4 py-3 text-right">{tText("Low")}</th>
+                    <th className="px-4 py-3 text-right">{tText("Volume")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/80">
+                  {filteredInstruments.map((row) => {
+                    const up = row.changePct >= 0;
+                    return (
+                      <tr
+                        key={row.symbol}
+                        onClick={() => setSelectedSymbol(row.symbol)}
+                        className="cursor-pointer transition hover:bg-slate-900/60"
                       >
-                        {up ? "+" : ""}
-                        {inst.changePct.toFixed(2)}%
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
+                        <td className="px-4 py-3">
+                          <span className="font-bold text-white">{row.symbol}</span>
+                          <span className="ml-2 text-slate-400">{row.name}</span>
+                        </td>
+                        <td className="tabular-nums px-4 py-3 text-right font-semibold text-white">
+                          {formatPrice(row.price)}
+                        </td>
+                        <td className={`tabular-nums px-4 py-3 text-right font-medium ${up ? "text-emerald-400" : "text-rose-400"}`}>
+                          {row.change >= 0 ? "+" : ""}
+                          {formatPrice(row.change)}
+                        </td>
+                        <td className={`tabular-nums px-4 py-3 text-right font-semibold ${up ? "text-emerald-400" : "text-rose-400"}`}>
+                          {row.changePct >= 0 ? "+" : ""}
+                          {row.changePct.toFixed(2)}%
+                        </td>
+                        <td className="tabular-nums px-4 py-3 text-right text-slate-200">{formatPrice(row.high)}</td>
+                        <td className="tabular-nums px-4 py-3 text-right text-slate-200">{formatPrice(row.low)}</td>
+                        <td className="tabular-nums px-4 py-3 text-right text-slate-300">{row.volumeLabel}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </Card>
         </div>
       )}
-
-      {/* Full Market Quotes Table (Always Visible Below Sub-Subpages) */}
-      <Card
-        title={`${tText(activeSubPageItem.label)} — ${tText("All Screened Assets")}`}
-        subtitle={tText("Live Yahoo Finance feed")}
-        noPadding
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-[#060e21] text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-              <tr>
-                <th className="px-4 py-3">{tText("Instrument")}</th>
-                <th className="px-4 py-3 text-right">{tText("Last")}</th>
-                <th className="px-4 py-3 text-right">{tText("Chg.")}</th>
-                <th className="px-4 py-3 text-right">{tText("Chg. %")}</th>
-                <th className="px-4 py-3 text-right">{tText("High")}</th>
-                <th className="px-4 py-3 text-right">{tText("Low")}</th>
-                <th className="px-4 py-3 text-right">{tText("Volume")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/80">
-              {filteredInstruments.map((row) => {
-                const up = row.changePct >= 0;
-                return (
-                  <tr
-                    key={row.symbol}
-                    onClick={() => setSelectedSymbol(row.symbol)}
-                    className="cursor-pointer transition hover:bg-slate-900/60"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-white">{row.symbol}</span>
-                        <span className="text-slate-400">{row.name}</span>
-                      </div>
-                    </td>
-                    <td className="tabular-nums px-4 py-3 text-right font-semibold text-white">
-                      {formatPrice(row.price)}
-                    </td>
-                    <td
-                      className={`tabular-nums px-4 py-3 text-right font-medium ${
-                        up ? "text-emerald-400" : "text-rose-400"
-                      }`}
-                    >
-                      {row.change >= 0 ? "+" : ""}
-                      {formatPrice(row.change)}
-                    </td>
-                    <td
-                      className={`tabular-nums px-4 py-3 text-right font-semibold ${
-                        up ? "text-emerald-400" : "text-rose-400"
-                      }`}
-                    >
-                      {row.changePct >= 0 ? "+" : ""}
-                      {row.changePct.toFixed(2)}%
-                    </td>
-                    <td className="tabular-nums px-4 py-3 text-right text-slate-200">
-                      {formatPrice(row.high)}
-                    </td>
-                    <td className="tabular-nums px-4 py-3 text-right text-slate-200">
-                      {formatPrice(row.low)}
-                    </td>
-                    <td className="tabular-nums px-4 py-3 text-right text-slate-300">
-                      {row.volumeLabel}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </Card>
     </div>
   );
 }

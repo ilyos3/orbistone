@@ -319,7 +319,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       let node: Node | null = walker.nextNode();
       while (node) {
         const parentTag = node.parentElement?.tagName;
-        if (parentTag !== "SCRIPT" && parentTag !== "STYLE" && node.nodeValue) {
+        if (parentTag !== "SCRIPT" && parentTag !== "STYLE" && !node.parentElement?.closest("[data-no-translate]") && node.nodeValue) {
           const current = node.nodeValue;
           const nextVal = translateString(current, locale);
           if (node.nodeValue !== nextVal) {
