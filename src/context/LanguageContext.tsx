@@ -11,19 +11,19 @@ export const LOCALE_OPTIONS: Array<{ code: AppLocale; label: string; nativeLabel
   { code: "ko", label: "KO", nativeLabel: "한국어" },
 ];
 
-// Aksiya tickerlari va qisqa kodlar tarjima qilinmasligi uchun ro'yxat
+// Protected stock tickers, currency/exchange codes, and financial acronyms
 const TICKER_ALLOWLIST = new Set([
   "AAPL", "MSFT", "JPM", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "AMD", "BTC", "ETH",
   "SOL", "XRP", "BNB", "ADA", "SPY", "QQQ", "DIA", "TALA", "USD", "EUR", "JPY", "GBP",
   "KRW", "AUD", "CHF", "NYSE", "NASDAQ", "KRX", "TSE", "LSE", "EST", "LIVE", "DEMO",
   "API", "DCF", "ROE", "ROA", "ROIC", "EBITDA", "FCF", "CPI", "FOMC", "NFP", "BOK",
   "GDP", "PMI", "P&L", "EN", "UZ", "RU", "KO", "005930.KS", "^KS11", "^FTSE", "^GSPC",
-  "^IXIC", "^DJI", "^N225",
+  "^IXIC", "^DJI", "^N225", "FY2023", "FY2024", "FY2025E",
 ]);
 
 // English -> [uz, ru, ko]
 const PHRASES: Record<string, [string, string, string]> = {
-  // Asosiy bo'limlar
+  // Primary sections
   Dashboard: ["Boshqaruv paneli", "Дашборд", "대시보드"],
   Markets: ["Bozorlar", "Рынки", "마켓"],
   Research: ["Tahlil va tadqiqot", "Исследования", "리서치"],
@@ -39,8 +39,13 @@ const PHRASES: Record<string, [string, string, string]> = {
     "ФИНАНСОВАЯ РАЗВЕДКА И АНАЛИТИКА",
     "금융 인텔리전스 및 애널리틱스",
   ],
+  "ORBISTONE · FINANCIAL INTELLIGENCE": [
+    "ORBISTONE · MOLIYAVIY RAZVEDKA",
+    "ORBISTONE · ФИНАНСОВАЯ РАЗВЕДКА",
+    "ORBISTONE · 파이낸셜 인텔리전스",
+  ],
 
-  // Subnav va sahifa nomlari
+  // Subpages and navigation tabs
   "Executive Overview": ["Ijroiya sharhi", "Общий обзор", "경영진 요약"],
   Overview: ["Umumiy koʻrinish", "Обзор", "개요"],
   "Market Snapshot": ["Bozor holati", "Снимок рынка", "시장 스냅샷"],
@@ -94,40 +99,55 @@ const PHRASES: Record<string, [string, string, string]> = {
   "Case Studies": ["Amaliy keyslar", "Кейс-стади", "사례 연구"],
   Glossary: ["Atamalar lugʻati", "Глоссарий", "용어 사전"],
 
-  // Header, Sidebar va umumiy UI
-  searchPlaceholder: [
-    "Aksiya, kompaniya yoki mavzuni qidiring...",
-    "Поиск акций, компаний или тем...",
-    "종목, 기업 또는 주제 검색...",
+  // Dashboard, asset classes, and common UI strings
+  "Explore markets. Analyze value. Build wealth.": [
+    "Bozorlarni oʻrganing. Qiymatni tahlil qiling. Kapital yarating.",
+    "Изучайте рынки. Оценивайте стоимость. Приумножайте капитал.",
+    "시장을 탐색하고, 가치를 분석하며, 자산을 키우세요.",
+  ],
+  Equities: ["Aksiyalar", "Акции", "주식"],
+  ETFs: ["ETF fondlari", "ETF-фонды", "ETF"],
+  Cash: ["Naqd pul", "Денежные средства", "현금"],
+  Others: ["Boshqalar", "Прочее", "기타"],
+  "Total Value": ["Jami qiymat", "Общая стоимость", "총 평가액"],
+  "View Portfolio": ["Portfelni koʻrish", "Открыть портфель", "포트폴리오 보기"],
+  "Hover any glowing market hub": [
+    "Yorqin bozor markaziga kursor bosing",
+    "Наведите на любой активный рыночный узел",
+    "빛나는 마켓 허브 위에 마우스를 올려보세요",
+  ],
+  "U.S. Markets": ["AQSh bozorlari", "Рынки США", "미국 증시"],
+  "European Markets": ["Yevropa bozorlari", "Рынки Европы", "유럽 증시"],
+  "Asian Markets": ["Osiyo bozorlari", "Рынки Азии", "아시아 증시"],
+  "Recent Research": ["Soʻnggi tahlillar", "Недавние исследования", "최근 리서치"],
+  "Top Movers": ["Eng faol harakatlar", "Лидеры движения", "주요 변동 종목"],
+  "Quick Tools": ["Tezkor vositalar", "Быстрые инструменты", "빠른 도구"],
+  "View All": ["Barchasini koʻrish", "Смотреть все", "전체 보기"],
+  "No recent research activity yet.": [
+    "Hozircha soʻnggi tahlil faolligi yoʻq.",
+    "Пока нет недавней исследовательской активности.",
+    "아직 최근 리서치 활동이 없습니다.",
   ],
   "Search stocks, companies, or topics...": [
     "Aksiya, kompaniya yoki mavzuni qidiring...",
     "Поиск акций, компаний или тем...",
     "종목, 기업 또는 주제 검색...",
   ],
-  sampleData: ["Namuna maʼlumot", "Демо-данные", "샘플 데이터"],
   "Sample Data": ["Namuna maʼlumot", "Демо-данные", "샘플 데이터"],
   "SAMPLE DATA": ["NAMUNA MAʼLUMOT", "ДЕМО-ДАННЫЕ", "샘플 데이터"],
-  upgradeTitle: ["Premiumga oʻtish", "Перейти на Premium", "프리미엄으로 업그레이드"],
   "Upgrade to Premium": ["Premiumga oʻtish", "Перейти на Premium", "프리미엄으로 업그레이드"],
-  upgradeDesc: [
-    "Kengaytirilgan tahlil, eksklyuziv tadqiqotlar va boshqalar.",
-    "Расширенная аналитика, эксклюзивные исследования и многое другое.",
-    "고급 분석, 독점 리서치 및 추가 기능을 이용하세요.",
-  ],
   "Get advanced analytics, exclusive research and more.": [
     "Kengaytirilgan tahlil, eksklyuziv tadqiqotlar va boshqalar.",
     "Расширенная аналитика, эксклюзивные исследования и многое другое.",
     "고급 분석, 독점 리서치 및 추가 기능을 이용하세요.",
   ],
-  upgradeCta: ["Hoziroq yangilash", "Улучшить план", "지금 업그레이드"],
   "Upgrade Now": ["Hoziroq yangilash", "Улучшить план", "지금 업그레이드"],
   "Sign In": ["Kirish", "Войти", "로그인"],
   "Sign Out": ["Chiqish", "Выйти", "로그아웃"],
   "Active User Profile": ["Faol foydalanuvchi profili", "Профиль пользователя", "활성 사용자 프로필"],
   "Apply Profile": ["Profilni saqlash", "Применить профиль", "프로필 적용"],
 
-  // Subpage metrikalari, jadval va harakatlar
+  // Subpage metrics, tables, and actions
   "SESSION ACTIONS": ["SESSIYA AMALLARI", "ДЕЙСТВИЯ В СЕССИИ", "세션 작업 수"],
   "TRACKED ASSETS": ["KUZATILAYOTGAN AKTIVLAR", "ОТСЛЕЖИВАЕМЫЕ АКТИВЫ", "추적 자산 수"],
   "LAST ACTIVE MODULE": ["SOʻNGGI FAOL MODUL", "ПОСЛЕДНИЙ МОДУЛЬ", "최근 활성 모듈"],
@@ -163,7 +183,7 @@ const PHRASES: Record<string, [string, string, string]> = {
     "관심종목에 자산을 추가했습니다",
   ],
   "Save Note": ["Eslatmani saqlash", "Сохранить заметку", "메모 저장"],
-  "Save": ["Saqlash", "Сохранить", "저장"],
+  Save: ["Saqlash", "Сохранить", "저장"],
   Cancel: ["Bekor qilish", "Отмена", "취소"],
   Delete: ["Oʻchirish", "Удалить", "삭제"],
   Edit: ["Tahrirlash", "Редактировать", "수정"],
@@ -186,7 +206,7 @@ const PHRASES: Record<string, [string, string, string]> = {
     "상승 종목 / 전체",
   ],
 
-  // Research & Moliyaviy jadval
+  // Research, financial statements, and ratios
   "Coverage Universe & Global Ticker Search": [
     "Qamrov bazasi va global ticker qidiruvi",
     "Список покрытия и глобальный поиск тикеров",
@@ -271,7 +291,7 @@ const PHRASES: Record<string, [string, string, string]> = {
   "Debt / Equity": ["Qarz / Kapital", "Долг / Капитал", "부채비율 (D/E)"],
   "FCF Yield": ["FCF daromadliligi", "Доходность FCF", "FCF 수익률"],
 
-  // Byudjet rejalashtiruvchi
+  // Budget planner
   "Personal & Portfolio Budget Planner": [
     "Shaxsiy va portfel byudjet rejalashtiruvchisi",
     "Планировщик личного и портфельного бюджета",
@@ -306,7 +326,6 @@ for (const [enText, [uzText, ruText, koText]] of Object.entries(PHRASES)) {
 }
 
 function translateTemplate(text: string, locale: AppLocale): string | null {
-  // 1) "Dedicated <Page> workspace inside <Section>, structured for financial analysis, tracking, and decision support."
   const wsMatch = text.match(
     /^Dedicated\s+(.+?)\s+workspace\s+inside\s+(.+?),\s*structured for financial analysis, tracking, and decision support\.?$/i
   );
@@ -325,7 +344,6 @@ function translateTemplate(text: string, locale: AppLocale): string | null {
     return `Dedicated ${pageName} workspace inside ${sectionName}, structured for financial analysis, tracking, and decision support.`;
   }
 
-  // 2) "Run <Page> Analysis"
   const runMatch = text.match(/^Run\s+(.+?)\s+Analysis$/i);
   if (runMatch) {
     const pageName = translateString(runMatch[1], locale);
@@ -335,7 +353,6 @@ function translateTemplate(text: string, locale: AppLocale): string | null {
     return `Run ${pageName} Analysis`;
   }
 
-  // 3) "<Page> Data Breakdown"
   const bdMatch = text.match(/^(.+?)\s+Data Breakdown$/i);
   if (bdMatch) {
     const pageName = translateString(bdMatch[1], locale);
@@ -345,7 +362,6 @@ function translateTemplate(text: string, locale: AppLocale): string | null {
     return `${pageName} Data Breakdown`;
   }
 
-  // 4) "Notes for <Page>"
   const notesMatch = text.match(/^Notes for\s+(.+)$/i);
   if (notesMatch) {
     const pageName = translateString(notesMatch[1], locale);
@@ -355,7 +371,6 @@ function translateTemplate(text: string, locale: AppLocale): string | null {
     return `Notes for ${pageName}`;
   }
 
-  // 5) "Add a note specific to <Page>..."
   const addNoteMatch = text.match(/^Add a note specific to\s+(.+?)(\.\.\.)?$/i);
   if (addNoteMatch) {
     const pageName = translateString(addNoteMatch[1], locale);
@@ -365,6 +380,15 @@ function translateTemplate(text: string, locale: AppLocale): string | null {
     return `Add a note specific to ${pageName}...`;
   }
 
+  const welcomeMatch = text.match(/^Welcome back,\s*(.+?)!$/i);
+  if (welcomeMatch) {
+    const userName = welcomeMatch[1].trim();
+    if (locale === "uz") return `Xush kelibsiz, ${userName}!`;
+    if (locale === "ru") return `С возвращением, ${userName}!`;
+    if (locale === "ko") return `다시 오신 것을 환영합니다, ${userName}님!`;
+    return `Welcome back, ${userName}!`;
+  }
+
   return null;
 }
 
@@ -372,11 +396,10 @@ function translateString(raw: string, locale: AppLocale): string {
   const trimmed = raw.trim();
   if (!trimmed) return raw;
 
-  // Aksiya tickerlari va faqat raqam/belgidan iborat qatorlarni o'zgartirmaymiz
+  // Keep stock tickers and pure numbers/symbols untouched
   if (TICKER_ALLOWLIST.has(trimmed.toUpperCase())) return raw;
   if (/^[+\-]?\d[\d.,%xX$€₩¥₽\s:AMPM/]*$/.test(trimmed)) return raw;
 
-  // "01 · Dashboard" yoki "01 · Boshqaruv paneli" formatidagi prefiksli sarlavhalar
   const numPrefixMatch = trimmed.match(/^(\d{2}\s*·\s*)(.+)$/);
   if (numPrefixMatch) {
     const [, prefix, rest] = numPrefixMatch;
@@ -386,11 +409,9 @@ function translateString(raw: string, locale: AppLocale): string {
     if (entry) return raw.replace(trimmed, `${prefix}${entry[LOCALE_INDEX[locale]]}`);
   }
 
-  // Dinamik qolip jumlalar
   const tpl = translateTemplate(trimmed, locale);
   if (tpl) return raw.replace(trimmed, tpl);
 
-  // Lug'at bo'yicha to'g'ridan-to'g'ri tarjima
   const baseEn = REVERSE_LOOKUP.get(trimmed);
   if (baseEn) {
     const translated =
@@ -398,7 +419,6 @@ function translateString(raw: string, locale: AppLocale): string {
     return raw.replace(trimmed, translated);
   }
 
-  // Matn ichidagi ma'lum iboralarni qisman almashtirish (ticker va raqamlarga tegmasdan)
   let updated = trimmed;
   for (const [enKey, [uzVal, ruVal, koVal]] of Object.entries(PHRASES)) {
     if (enKey.length < 3 || TICKER_ALLOWLIST.has(enKey.toUpperCase())) continue;
