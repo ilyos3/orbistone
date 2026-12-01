@@ -4,37 +4,163 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Home,
+  LayoutDashboard,
   BarChart2,
   Search,
   Briefcase,
-  CandlestickChart,
-  Calculator,
-  BookOpen,
   Building2,
-  Handshake,
+  Sparkles,
+  Lightbulb,
   GraduationCap,
-  TrendingUp,
+  HelpCircle,
+  CreditCard,
+  Settings,
+  UserCircle2,
   ChevronDown,
+  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
   Check,
 } from "lucide-react";
-import { NAV_ITEMS, type NavItem } from "@/lib/constants/navigation";
 import { useUserProfile } from "@/context/UserProfileContext";
 import { useLanguage } from "@/context/LanguageContext";
 
-const ICONS: Record<NavItem["sectionKey"], React.ReactNode> = {
-  dashboard: <Home className="h-[17px] w-[17px]" />,
-  markets: <BarChart2 className="h-[17px] w-[17px]" />,
-  research: <Search className="h-[17px] w-[17px]" />,
-  portfolio: <Briefcase className="h-[17px] w-[17px]" />,
-  trading: <CandlestickChart className="h-[17px] w-[17px]" />,
-  analysis: <Calculator className="h-[17px] w-[17px]" />,
-  insights: <BookOpen className="h-[17px] w-[17px]" />,
-  "corporate-finance": <Building2 className="h-[17px] w-[17px]" />,
-  advisory: <Handshake className="h-[17px] w-[17px]" />,
-  academy: <GraduationCap className="h-[17px] w-[17px]" />,
-};
+interface SidebarSubItem {
+  label: string;
+  href: string;
+}
+
+interface SidebarGroup {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  defaultOpen?: boolean;
+  items: SidebarSubItem[];
+}
+
+const SIDEBAR_GROUPS: SidebarGroup[] = [
+  {
+    id: "overview",
+    label: "OVERVIEW",
+    icon: <LayoutDashboard className="h-4 w-4" />,
+    defaultOpen: true,
+    items: [{ label: "Dashboard", href: "/" }],
+  },
+  {
+    id: "markets",
+    label: "MARKETS",
+    icon: <BarChart2 className="h-4 w-4" />,
+    defaultOpen: true,
+    items: [
+      { label: "Market Overview", href: "/markets" },
+      { label: "Global Markets", href: "/markets?view=global" },
+      { label: "Stock Screener", href: "/markets?view=screener" },
+      { label: "Heatmap", href: "/markets?view=heatmap" },
+      { label: "Market Movers", href: "/trading" },
+      { label: "Watchlists", href: "/markets?view=watchlist" },
+      { label: "Charts", href: "/markets?view=charts" },
+      { label: "Economic Calendar", href: "/markets?view=calendar" },
+      { label: "Market News", href: "/markets?view=news" },
+    ],
+  },
+  {
+    id: "research",
+    label: "RESEARCH",
+    icon: <Search className="h-4 w-4" />,
+    items: [
+      { label: "Research Dashboard", href: "/research" },
+      { label: "Company Research", href: "/research/company" },
+      { label: "Fundamental Analysis", href: "/research/fundamentals" },
+      { label: "Financial Statements", href: "/research/statements" },
+      { label: "Earnings Analysis", href: "/research/earnings" },
+      { label: "DCF Valuation", href: "/analysis" },
+      { label: "Comparable Companies", href: "/research/comps" },
+      { label: "Industry Analysis", href: "/research/industry" },
+      { label: "Competitor Analysis", href: "/research/competitors" },
+      { label: "Research Reports", href: "/research/reports" },
+    ],
+  },
+  {
+    id: "portfolio",
+    label: "PORTFOLIO",
+    icon: <Briefcase className="h-4 w-4" />,
+    items: [
+      { label: "Portfolio Overview", href: "/portfolio" },
+      { label: "My Portfolios", href: "/portfolio?tab=portfolios" },
+      { label: "Holdings", href: "/portfolio?tab=holdings" },
+      { label: "Performance", href: "/portfolio?tab=performance" },
+      { label: "Risk Analysis", href: "/portfolio?tab=risk" },
+      { label: "Asset Allocation", href: "/portfolio?tab=allocation" },
+      { label: "Transactions", href: "/portfolio?tab=transactions" },
+      { label: "Scenario Simulator", href: "/portfolio?tab=simulator" },
+      { label: "Dividends", href: "/portfolio?tab=dividends" },
+    ],
+  },
+  {
+    id: "corporate-finance",
+    label: "CORPORATE FINANCE",
+    icon: <Building2 className="h-4 w-4" />,
+    items: [
+      { label: "Finance Dashboard", href: "/corporate-finance" },
+      { label: "Financial Data", href: "/corporate-finance/financial-data" },
+      { label: "Financial Statements", href: "/corporate-finance/financial-statements" },
+      { label: "Financial Health", href: "/corporate-finance/kpi-management" },
+      { label: "Budget Builder", href: "/corporate-finance/budget-builder" },
+      { label: "Revenue Forecasting", href: "/corporate-finance/financial-forecasting" },
+      { label: "Expense Forecasting", href: "/corporate-finance/forecast-builder" },
+      { label: "Cash Flow Planning", href: "/corporate-finance/cash-flow-planning" },
+      { label: "Scenario Planning", href: "/corporate-finance/scenario-planning" },
+      { label: "Variance Analysis", href: "/corporate-finance/variance-analysis" },
+      { label: "Profitability", href: "/corporate-finance/profitability-analysis" },
+      { label: "KPI Management", href: "/corporate-finance/kpi-management" },
+      { label: "Three-Statement Model", href: "/corporate-finance/financial-planning" },
+      { label: "Financial Reports", href: "/corporate-finance/performance-tracker" },
+    ],
+  },
+  {
+    id: "ai-studio",
+    label: "AI STUDIO",
+    icon: <Sparkles className="h-4 w-4" />,
+    items: [
+      { label: "AI Workspace", href: "/analysis?mode=ai-workspace" },
+      { label: "Financial Analyst", href: "/analysis?agent=financial" },
+      { label: "Investment Researcher", href: "/analysis?agent=researcher" },
+      { label: "Valuation Analyst", href: "/analysis?agent=valuation" },
+      { label: "Portfolio Analyst", href: "/analysis?agent=portfolio" },
+      { label: "FP&A Analyst", href: "/analysis?agent=fpa" },
+      { label: "Report Generator", href: "/analysis?mode=reports" },
+      { label: "Automation Centre", href: "/analysis?mode=automation" },
+    ],
+  },
+  {
+    id: "intelligence",
+    label: "INTELLIGENCE",
+    icon: <Lightbulb className="h-4 w-4" />,
+    items: [
+      { label: "Daily Insights", href: "/insights" },
+      { label: "Company Insights", href: "/insights?category=company" },
+      { label: "Investment Themes", href: "/insights?category=themes" },
+      { label: "Industry Trends", href: "/insights?category=trends" },
+      { label: "Economic Insights", href: "/insights?category=economic" },
+    ],
+  },
+  {
+    id: "learning",
+    label: "LEARNING",
+    icon: <GraduationCap className="h-4 w-4" />,
+    items: [
+      { label: "Academy", href: "/academy" },
+      { label: "Tutorials", href: "/academy/tutorials" },
+    ],
+  },
+];
+
+const BOTTOM_ITEMS: { label: string; href: string; icon: React.ReactNode }[] = [
+  { label: "Help & Support", href: "/advisory/consultation", icon: <HelpCircle className="h-4 w-4" /> },
+  { label: "Subscription", href: "/workspace/billing", icon: <CreditCard className="h-4 w-4" /> },
+  { label: "Settings", href: "/admin/team", icon: <Settings className="h-4 w-4" /> },
+];
 
 export function Sidebar({
   mobileOpen,
@@ -45,15 +171,31 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const { profile, updateProfile } = useUserProfile();
-  const { tNav, tUi } = useLanguage();
+  const { tNav } = useLanguage();
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    overview: true,
+    markets: true,
+  });
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [roleDraft, setRoleDraft] = useState("");
 
-  const isSectionActive = (item: NavItem) =>
-    pathname === item.href ||
-    item.subPages.some((s) => s.href === pathname) ||
-    (item.href !== "/" && pathname.startsWith(`${item.href}/`));
+  const toggleGroup = (id: string) => {
+    if (collapsed) {
+      setCollapsed(false);
+      setOpenGroups((prev) => ({ ...prev, [id]: true }));
+      return;
+    }
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const isHrefActive = (href: string) => {
+    const baseHref = href.split("?")[0];
+    if (baseHref === "/") return pathname === "/";
+    return pathname === baseHref || pathname.startsWith(`${baseHref}/`);
+  };
 
   const saveUser = (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,141 +205,210 @@ export function Sidebar({
     setEditing(false);
   };
 
+  const widthClass = collapsed ? "w-[72px]" : "w-[250px]";
+
   const navContent = (
-    <div className="flex h-full w-64 flex-col border-r border-slate-800/80 bg-[#050b18] text-slate-200 select-none">
-      <div className="flex h-[68px] shrink-0 items-center justify-between px-5">
-        <Link href="/" onClick={onCloseMobile} className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400/20 via-cyan-500/20 to-blue-600/20 ring-1 ring-emerald-400/40">
-            <img src="/images/orbistone-icon.svg" alt="Orbistone Icon" className="h-11 w-11 rounded-xl object-contain" />
-          </div>
-          <div>
-            <span className="block text-[18px] font-bold tracking-[0.14em] text-white">ORBISTONE</span>
-            <span className="block text-[8px] leading-tight font-semibold tracking-[0.14em] text-slate-400">
-              FINANCIAL INTELLIGENCE & ANALYTICS
-            </span>
-          </div>
+    <div
+      className={`flex h-full ${widthClass} flex-col border-r border-[#263449] bg-[#101827] text-slate-200 transition-all duration-150 select-none`}
+    >
+      {/* Brand Logo & Workspace Switcher */}
+      <div className="flex h-[68px] shrink-0 items-center justify-between border-b border-[#263449]/80 px-3.5">
+        <Link
+          href="/"
+          onClick={onCloseMobile}
+          title="ORBISTONE — AI Financial Intelligence"
+          className="flex min-w-0 items-center gap-2.5"
+        >
+          <img
+            src="/images/orbistone-icon.svg"
+            alt="Orbistone"
+            className="h-9 w-9 shrink-0 rounded-lg object-contain ring-1 ring-sky-400/30"
+          />
+          {!collapsed && (
+            <div className="min-w-0">
+              <span className="block truncate text-[15px] font-semibold tracking-[0.12em] text-white">
+                ORBISTONE
+              </span>
+              <span className="block truncate text-[10px] text-slate-400">
+                Financial Intelligence
+              </span>
+            </div>
+          )}
         </Link>
+
+        <button
+          type="button"
+          onClick={() => setCollapsed((c) => !c)}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="hidden rounded-lg p-1.5 text-slate-400 hover:bg-[#1a253b] hover:text-white lg:inline-flex"
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="h-4 w-4" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" />
+          )}
+        </button>
+
         <button
           type="button"
           onClick={onCloseMobile}
-          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 lg:hidden"
+          aria-label="Close navigation"
+          className="rounded-lg p-1.5 text-slate-400 hover:bg-[#1a253b] lg:hidden"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <nav aria-label="Main Pages" className="mt-1 flex-1 space-y-0.5 overflow-y-auto pr-3">
-        {NAV_ITEMS.map((item) => {
-          const active = isSectionActive(item);
+      {/* Expandable Navigation Groups */}
+      <nav aria-label="Platform Navigation" className="flex-1 space-y-1 overflow-y-auto px-2 py-2.5">
+        {SIDEBAR_GROUPS.map((group) => {
+          const isOpen = !!openGroups[group.id];
+          const groupActive = group.items.some((i) => isHrefActive(i.href));
+
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onCloseMobile}
-              className={`relative flex items-center justify-between rounded-r-xl py-2 pl-5 pr-3.5 text-[13px] font-medium transition-all ${
-                active
-                  ? "bg-gradient-to-r from-[#1c448e] via-[#153166] to-[#0e1f44] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
-                  : "text-slate-300/85 hover:bg-slate-900/70 hover:text-white"
-              }`}
-            >
-              <span className="flex min-w-0 items-center gap-3">
-                {active ? (
-                  <span className="absolute top-0 bottom-0 left-0 w-1 rounded-r bg-sky-400" />
-                ) : null}
-                <span className={active ? "text-white" : "text-slate-400"}>
-                  {ICONS[item.sectionKey]}
+            <div key={group.id} className="space-y-0.5">
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.id)}
+                title={collapsed ? group.label : undefined}
+                className={`flex w-full items-center ${
+                  collapsed ? "justify-center px-2 py-2" : "justify-between px-2.5 py-1.5"
+                } rounded-lg text-[11px] font-semibold tracking-wider transition ${
+                  groupActive
+                    ? "bg-[#2563EB]/20 text-white"
+                    : "text-slate-400 hover:bg-[#1a253b] hover:text-slate-200"
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className={groupActive ? "text-[#3b82f6]" : "text-slate-400"}>
+                    {group.icon}
+                  </span>
+                  {!collapsed && <span className="truncate">{tNav(group.label)}</span>}
                 </span>
-                <span className="truncate">{tNav(item.label)}</span>
-              </span>
-              <span className="text-[10px] font-semibold text-slate-500">{item.num}</span>
-            </Link>
+                {!collapsed &&
+                  (isOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  ))}
+              </button>
+
+              {!collapsed && isOpen && (
+                <div className="space-y-0.5 pl-4">
+                  {group.items.map((sub) => {
+                    const active = pathname === sub.href.split("?")[0] && !sub.href.includes("?");
+                    return (
+                      <Link
+                        key={`${group.id}-${sub.label}`}
+                        href={sub.href}
+                        onClick={onCloseMobile}
+                        className={`block truncate rounded-lg px-2.5 py-1.5 text-[12.5px] transition ${
+                          active
+                            ? "bg-[#2563EB] font-medium text-white"
+                            : "text-slate-300/85 hover:bg-[#1a253b] hover:text-white"
+                        }`}
+                      >
+                        {tNav(sub.label)}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           );
         })}
       </nav>
 
-      <div className="shrink-0 px-4 pb-2.5 pt-2">
-        <div className="rounded-2xl border border-slate-800/90 bg-gradient-to-b from-[#0f1b33] to-[#091224] p-3 shadow-lg">
-          <div className="mb-1.5 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
-            <TrendingUp className="h-4 w-4" />
-          </div>
-          <h4 className="text-[13px] font-semibold leading-snug text-white">
-            {tUi("upgradeTitle")}
-          </h4>
-          <p className="mt-1 text-[11px] leading-snug text-slate-400">
-            {tUi("upgradeDesc")}
-          </p>
+      {/* Bottom Utility Links & User Profile */}
+      <div className="shrink-0 space-y-0.5 border-t border-[#263449] px-2 py-2">
+        {BOTTOM_ITEMS.map((item) => (
           <Link
-            href="/platform/pricing"
+            key={item.label}
+            href={item.href}
             onClick={onCloseMobile}
-            className="mt-2.5 block w-full rounded-lg bg-gradient-to-r from-[#e5b54f] to-[#d49b35] py-1.5 text-center text-xs font-semibold text-slate-950 hover:brightness-105"
+            title={collapsed ? item.label : undefined}
+            className={`flex items-center ${
+              collapsed ? "justify-center px-2 py-2" : "gap-2.5 px-2.5 py-1.5"
+            } rounded-lg text-xs text-slate-300/90 hover:bg-[#1a253b] hover:text-white`}
           >
-            {tUi("upgradeCta")}
+            <span className="text-slate-400">{item.icon}</span>
+            {!collapsed && <span className="truncate">{item.label}</span>}
           </Link>
-        </div>
-      </div>
+        ))}
 
-      <div className="relative shrink-0 border-t border-slate-800/80 px-4 py-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            setNameDraft(profile.fullName);
-            setRoleDraft(profile.role);
-            setEditing((v) => !v);
-          }}
-          className="flex w-full items-center justify-between rounded-xl p-1 text-left hover:bg-slate-900/80"
-        >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1a2c4e] text-xs font-bold text-sky-300 ring-1 ring-sky-400/25">
-              {profile.initials}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-[12.5px] font-semibold text-white">{profile.fullName}</p>
-              <p className="truncate text-[10.5px] text-slate-400">{profile.role}</p>
-            </div>
-          </div>
-          <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
-        </button>
-        {editing ? (
-          <form
-            onSubmit={saveUser}
-            className="absolute right-4 bottom-16 left-4 z-30 rounded-xl border border-slate-700 bg-[#0c1730] p-3 text-xs shadow-2xl"
+        <div className="relative pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              setNameDraft(profile.fullName);
+              setRoleDraft(profile.role);
+              setEditing((v) => !v);
+            }}
+            title={collapsed ? `${profile.fullName} — ${profile.role}` : undefined}
+            className={`flex w-full items-center ${
+              collapsed ? "justify-center p-1.5" : "justify-between px-2 py-1.5"
+            } rounded-lg text-left hover:bg-[#1a253b]`}
           >
-            <p className="font-semibold text-white">Active User Profile</p>
-            <input
-              type="text"
-              value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
-              placeholder="Full Name"
-              className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white focus:border-sky-500 focus:outline-none"
-            />
-            <input
-              type="text"
-              value={roleDraft}
-              onChange={(e) => setRoleDraft(e.target.value)}
-              placeholder="Role"
-              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white focus:border-sky-500 focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-lg bg-sky-600 py-1.5 font-semibold text-white hover:bg-sky-500"
+            <span className="flex min-w-0 items-center gap-2">
+              <UserCircle2 className="h-5 w-5 shrink-0 text-sky-400" />
+              {!collapsed && (
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-medium text-white">
+                    {profile.fullName}
+                  </span>
+                  <span className="block truncate text-[10px] text-slate-400">
+                    {profile.role}
+                  </span>
+                </span>
+              )}
+            </span>
+          </button>
+
+          {editing && (
+            <form
+              onSubmit={saveUser}
+              className="fixed bottom-20 left-4 z-50 w-60 rounded-xl border border-[#263449] bg-[#111C2E] p-3 text-xs shadow-2xl"
             >
-              <Check className="h-3.5 w-3.5" /> Apply Profile
-            </button>
-          </form>
-        ) : null}
+              <p className="font-semibold text-white">User Profile</p>
+              <input
+                type="text"
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                placeholder="Full Name"
+                className="mt-2 w-full rounded-lg border border-[#263449] bg-[#0B1220] px-2.5 py-1.5 text-white focus:border-[#2563EB] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={roleDraft}
+                onChange={(e) => setRoleDraft(e.target.value)}
+                placeholder="Role"
+                className="mt-1.5 w-full rounded-lg border border-[#263449] bg-[#0B1220] px-2.5 py-1.5 text-white focus:border-[#2563EB] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-lg bg-[#2563EB] py-1.5 font-semibold text-white hover:bg-blue-500"
+              >
+                <Check className="h-3.5 w-3.5" /> Save Profile
+              </button>
+            </form>
+          )}
+        </div>
       </div>
     </div>
   );
 
   return (
     <>
-      <aside className="hidden w-64 shrink-0 lg:block">{navContent}</aside>
-      {mobileOpen ? (
+      <aside className={`${widthClass} shrink-0 transition-all duration-150 lg:block hidden`}>
+        <div className="sticky top-0 h-screen">{navContent}</div>
+      </aside>
+      {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs" onClick={onCloseMobile} />
-          <div className="relative z-10">{navContent}</div>
+          <div className="fixed inset-0 bg-slate-950/75" onClick={onCloseMobile} />
+          <div className="relative z-10 h-full">{navContent}</div>
         </div>
-      ) : null}
+      )}
     </>
   );
 }

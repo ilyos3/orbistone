@@ -1,21 +1,65 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Globe, Check, Bell, LogIn, LogOut, Menu, Search, Sparkles, User, X } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Bell,
+  ChevronRight,
+  Globe,
+  HelpCircle,
+  LogIn,
+  LogOut,
+  Menu,
+  Moon,
+  Search,
+  Sparkles,
+  Sun,
+  User,
+  X,
+} from "lucide-react";
 import { useUserProfile } from "@/context/UserProfileContext";
 import { LOCALE_OPTIONS, useLanguage } from "@/context/LanguageContext";
 
 export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { profile, isLoading, signInModalOpen, setSignInModalOpen, signIn, signOut } = useUserProfile();
   const { locale, setLocale, tUi } = useLanguage();
+
+  const [darkTheme, setDarkTheme] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [showNotice, setShowNotice] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [nameInput, setNameInput] = useState("");
   const [roleInput, setRoleInput] = useState("Financial Analyst");
+
+  useEffect(() => {
+    const saved = typeof window !== "undefined" ? localStorage.getItem("orbistone-theme") : null;
+    const isDark = saved ? saved === "dark" : true;
+    setDarkTheme(isDark);
+    document.documentElement.classList.toggle("dark", isDark);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = !darkTheme;
+    setDarkTheme(next);
+    document.documentElement.classList.toggle("dark", next);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("orbistone-theme", next ? "dark" : "light");
+    }
+  };
+
+  const segments = pathname.split("/").filter(Boolean);
+  const sectionLabel =
+    segments.length === 0
+      ? "Dashboard"
+      : segments[0].replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const pageLabel =
+    segments.length > 1
+      ? segments[segments.length - 1].replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+      : sectionLabel;
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,29 +77,60 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-slate-800/70 bg-[#060d1f]/90 px-4 backdrop-blur-md sm:px-8">
-        <div className="flex flex-1 items-center gap-3">
+      <header className="sticky top-0 z-30 flex h-[68px] items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-4 backdrop-blur-md sm:px-6">
+        {/* Left: Mobile Drawer + Breadcrumb & Page Indicator */}
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Open navigation"
-            className="rounded-xl border border-slate-800 bg-[#0d1832] p-2 text-slate-300 hover:bg-slate-800 lg:hidden"
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] lg:hidden"
           >
             <Menu className="h-4 w-4" />
           </button>
-          <form onSubmit={handleSearch} className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={tUi("searchPlaceholder")}
-              className="w-full rounded-xl border border-slate-700/70 bg-[#101c38]/90 py-2.5 pr-4 pl-10 text-xs text-slate-100 placeholder:text-slate-400 focus:border-sky-500/70 focus:bg-[#132244] focus:outline-none"
-            />
-          </form>
+
+          <div className="flex min-w-0 items-center gap-1.5 text-xs">
+            <Link href="/" className="font-medium text-[var(--text-secondary)] hover:text-[#2563EB]">
+              ORBISTONE
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
+            <span className="truncate font-semibold text-[var(--text-primary)]">{pageLabel}</span>
+          </div>
         </div>
 
-        <div className="relative flex items-center gap-2 sm:gap-3">
+        {/* Center: Global Search */}
+        <form onSubmit={handleSearch} className="relative hidden max-w-md flex-1 md:block">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={tUi("searchPlaceholder")}
+            className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] py-1.5 pr-3 pl-9 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[#2563EB] focus:outline-none"
+          />
+        </form>
+
+        {/* Right: AI Shortcut, Theme Toggle, Language, Notifications, Profile */}
+        <div className="relative flex items-center gap-1.5 sm:gap-2">
+          <Link
+            href="/analysis?mode=ai-workspace"
+            title="AI Workspace"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#2563EB]/40 bg-[#2563EB]/10 px-2.5 py-1.5 text-xs font-medium text-[#2563EB] hover:bg-[#2563EB] hover:text-white"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">AI</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={darkTheme ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            aria-label="Toggle theme"
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            {darkTheme ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
           <div className="relative">
             <button
               type="button"
@@ -65,75 +140,76 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
                 setShowProfileMenu(false);
               }}
               aria-label="Select language"
-              title="Language"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-[#0d1832] px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-sky-400/60 hover:text-white"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2 py-1.5 text-xs font-medium text-[var(--text-primary)]"
             >
-              <Globe className="h-4 w-4 text-sky-400" />
+              <Globe className="h-3.5 w-3.5 text-[#2563EB]" />
               <span className="uppercase">{locale}</span>
             </button>
 
-            {showLangMenu ? (
-              <div className="absolute top-11 right-0 z-50 w-44 rounded-xl border border-slate-700/85 bg-[#0b1630] p-1.5 text-xs shadow-2xl">
-                {LOCALE_OPTIONS.map((opt) => {
-                  const selected = locale === opt.code;
-                  return (
-                    <button
-                      key={opt.code}
-                      type="button"
-                      onClick={() => {
-                        setLocale(opt.code);
-                        setShowLangMenu(false);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left transition ${
-                        selected
-                          ? "bg-sky-500/20 font-semibold text-sky-300"
-                          : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
-                      }`}
-                    >
-                      <span>{opt.nativeLabel}</span>
-                      <span className="flex items-center gap-1 text-[10px] font-bold text-slate-400">
-                        {opt.label}
-                        {selected ? <Check className="h-3.5 w-3.5 text-sky-400" /> : null}
-                      </span>
-                    </button>
-                  );
-                })}
+            {showLangMenu && (
+              <div className="absolute top-11 right-0 z-50 w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 text-xs shadow-xl">
+                {LOCALE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => {
+                      setLocale(opt.code);
+                      setShowLangMenu(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left ${
+                      locale === opt.code
+                        ? "bg-[#2563EB] font-semibold text-white"
+                        : "text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                    }`}
+                  >
+                    <span>{opt.nativeLabel}</span>
+                    <span className="text-[10px] opacity-75">{opt.label}</span>
+                  </button>
+                ))}
               </div>
-            ) : null}
+            )}
           </div>
-          <span className="hidden rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold tracking-wider text-amber-300 uppercase sm:inline-flex">
-            {tUi("sampleData")}
-          </span>
+
+          <Link
+            href="/advisory/consultation"
+            title="Help & Support"
+            className="hidden rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] sm:inline-flex"
+          >
+            <HelpCircle className="h-4 w-4" />
+          </Link>
 
           <button
             type="button"
-            onClick={() => setShowNotice((v) => !v)}
+            onClick={() => {
+              setShowNotice((v) => !v);
+              setShowLangMenu(false);
+              setShowProfileMenu(false);
+            }}
             aria-label="Notifications"
-            className="relative rounded-full p-2 text-slate-300 transition hover:bg-slate-800/80 hover:text-white"
+            className="relative rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
           >
-            <Bell className="h-[18px] w-[18px]" />
-            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-sky-400" />
+            <Bell className="h-4 w-4" />
+            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#2563EB]" />
           </button>
 
           {isLoading ? (
-            <div className="h-9 w-24 animate-pulse rounded-full bg-slate-800/80" />
+            <div className="h-8 w-20 animate-pulse rounded-lg bg-[var(--bg-muted)]" />
           ) : profile.isAuthenticated ? (
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setShowProfileMenu((v) => !v)}
-                className="flex items-center gap-2 rounded-full border border-sky-400/30 bg-[#132447] py-1 pr-3 pl-1.5 text-xs font-semibold text-white transition hover:border-sky-400/60"
-                title={`${profile.fullName} (${profile.role})`}
+                className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sky-500/20 text-xs font-bold text-sky-300">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#2563EB] text-[11px] font-bold text-white">
                   {profile.initials}
                 </span>
                 <span className="hidden sm:inline">{profile.firstName}</span>
               </button>
-              {showProfileMenu ? (
-                <div className="absolute top-12 right-0 z-40 w-56 rounded-xl border border-slate-700/80 bg-[#0b1630] p-3 text-xs shadow-2xl">
-                  <p className="font-semibold text-white">{profile.fullName}</p>
-                  <p className="text-[11px] text-slate-400">{profile.role}</p>
+              {showProfileMenu && (
+                <div className="absolute top-11 right-0 z-50 w-52 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-xs shadow-xl">
+                  <p className="font-semibold text-[var(--text-primary)]">{profile.fullName}</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">{profile.role}</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -142,9 +218,9 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
                       setRoleInput(profile.role);
                       setSignInModalOpen(true);
                     }}
-                    className="mt-2.5 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-slate-200 hover:bg-slate-800"
+                    className="mt-2 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
                   >
-                    <User className="h-3.5 w-3.5 text-sky-400" /> Edit Profile
+                    <User className="h-3.5 w-3.5 text-[#2563EB]" /> Edit Profile
                   </button>
                   <button
                     type="button"
@@ -152,103 +228,94 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
                       setShowProfileMenu(false);
                       signOut();
                     }}
-                    className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-rose-300 hover:bg-slate-800"
+                    className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[#DC2626] hover:bg-[var(--bg-muted)]"
                   >
                     <LogOut className="h-3.5 w-3.5" /> Sign Out
                   </button>
                 </div>
-              ) : null}
+              )}
             </div>
           ) : (
             <button
               type="button"
               onClick={() => setSignInModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-sky-500 px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-sm transition hover:bg-sky-400"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
             >
               <LogIn className="h-3.5 w-3.5" />
               <span>Sign In</span>
             </button>
           )}
 
-          {showNotice ? (
-            <div className="absolute top-12 right-0 z-40 w-72 rounded-xl border border-slate-700/80 bg-[#0b1630] p-3.5 text-xs shadow-2xl">
+          {showNotice && (
+            <div className="absolute top-11 right-0 z-50 w-72 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 text-xs shadow-xl">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-white">Workspace Status</span>
-                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                  SAMPLE DATA
+                <span className="font-semibold text-[var(--text-primary)]">Notifications</span>
+                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">
+                  {tUi("sampleData")}
                 </span>
               </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">
-                Market metrics and portfolio figures reflect labeled sample datasets for interactive demonstration.
+              <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                Market quotes, valuation assumptions, and workspace models use labeled sample and demonstration data unless imported.
               </p>
             </div>
-          ) : null}
+          )}
         </div>
       </header>
 
-      {signInModalOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-slate-700/80 bg-[#0b1630] p-6 shadow-2xl">
+      {signInModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4">
+          <div className="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-2xl">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400">
-                  <Sparkles className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 className="text-base font-bold text-white">Sign in to Orbistone</h2>
-                  <p className="text-[11px] text-slate-400">Personalize your financial intelligence workspace</p>
-                </div>
-              </div>
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">Sign in to ORBISTONE</h2>
               <button
                 type="button"
                 onClick={() => setSignInModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+                className="rounded-lg p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-muted)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-
-            <form onSubmit={handleSignInSubmit} className="mt-5 space-y-3.5">
+            <form onSubmit={handleSignInSubmit} className="mt-4 space-y-3">
               <div>
-                <label className="block text-xs font-medium text-slate-300">Your Name</label>
+                <label className="block text-xs font-medium text-[var(--text-secondary)]">Full Name</label>
                 <input
                   type="text"
                   required
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
-                  placeholder="e.g., Alex Morgan"
-                  className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950/90 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                  placeholder="e.g., Ilyosbek Musaboev"
+                  className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-300">Role / Title</label>
+                <label className="block text-xs font-medium text-[var(--text-secondary)]">Role</label>
                 <input
                   type="text"
                   value={roleInput}
                   onChange={(e) => setRoleInput(e.target.value)}
-                  placeholder="e.g., Portfolio Manager, Equity Analyst"
-                  className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950/90 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                  placeholder="Financial Analyst"
+                  className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setSignInModalOpen(false)}
-                  className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                  className="rounded-lg border border-[var(--border-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)]"
                 >
-                  Continue as Guest
+                  Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+                  className="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
                 >
-                  Enter Workspace
+                  Continue
                 </button>
               </div>
             </form>
           </div>
         </div>
-      ) : null}
+      )}
     </>
   );
 }

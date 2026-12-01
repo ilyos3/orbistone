@@ -1,6 +1,37 @@
 @import "tailwindcss";
-@theme inline{--font-sans:var(--font-inter),ui-sans-serif,system-ui,sans-serif;--font-mono:var(--font-jetbrains-mono),ui-monospace,SFMono-Regular,monospace;}
-.tabular-nums{font-variant-numeric:tabular-nums;}
-::-webkit-scrollbar{width:6px;height:6px;}
-::-webkit-scrollbar-track{background:#060d1f;}
-::-webkit-scrollbar-thumb{background:#1e293b;border-radius:9999px;}
+
+:root {
+  --bg-app: #F5F7FA;
+  --bg-surface: #FFFFFF;
+  --bg-muted: #F1F5F9;
+  --bg-sidebar: #101827;
+  --text-primary: #172033;
+  --text-secondary: #64748B;
+  --border-subtle: #E2E8F0;
+  --accent-primary: #2563EB;
+  --accent-secondary: #0F766E;
+}
+
+.dark,
+html.dark {
+  --bg-app: #0B1220;
+  --bg-surface: #111C2E;
+  --bg-muted: #162238;
+  --bg-sidebar: #101827;
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --border-subtle: #263449;
+  --accent-primary: #2563EB;
+  --accent-secondary: #0F766E;
+}
+
+body {
+  font-family: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+}
+
+.font-mono,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
