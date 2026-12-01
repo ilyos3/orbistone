@@ -147,7 +147,7 @@ export function BudgetPlanner() {
     <div className="min-w-0 space-y-6 overflow-x-clip">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400">Portfolio · Planning</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400">Dashboard · Planning</p>
           <h1 className="mt-1 text-2xl font-semibold text-white">Monthly Budget Planner</h1>
           <p className="mt-1 text-sm text-slate-400">Track income, planned costs, actual spending, and monthly savings.</p>
         </div>

@@ -786,8 +786,8 @@ export function DashboardOverview() {
                 icon: <BarChart3 className="h-4 w-4 text-sky-300" />,
               },
               {
-                label: "Portfolio Simulator",
-                href: "/portfolio",
+                label: "Budget Planner",
+                href: "/dashboard/budget-planner",
                 icon: <PieChart className="h-4 w-4 text-sky-300" />,
               },
               {

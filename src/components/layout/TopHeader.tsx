@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, LogIn, LogOut, Menu, Search, Sparkles, User, X } from "lucide-react";
+import { Globe, Check, Bell, LogIn, LogOut, Menu, Search, Sparkles, User, X } from "lucide-react";
 import { useUserProfile } from "@/context/UserProfileContext";
 import { LOCALE_OPTIONS, useLanguage } from "@/context/LanguageContext";
 
@@ -12,6 +12,7 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
   const { locale, setLocale, tUi } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
   const [showNotice, setShowNotice] = useState(false);
+  const [showLangMenu, setShowLangMenu] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [nameInput, setNameInput] = useState("");
   const [roleInput, setRoleInput] = useState("Financial Analyst");
@@ -55,26 +56,50 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
         </div>
 
         <div className="relative flex items-center gap-2 sm:gap-3">
-          <div
-            role="group"
-            aria-label="Language selector"
-            className="flex items-center rounded-lg border border-slate-700/80 bg-[#0d1832] p-0.5 text-[11px] font-semibold"
-          >
-            {LOCALE_OPTIONS.map((opt) => (
-              <button
-                key={opt.code}
-                type="button"
-                onClick={() => setLocale(opt.code)}
-                title={opt.nativeLabel}
-                className={`rounded-md px-2 py-1 transition ${
-                  locale === opt.code
-                    ? "bg-sky-500 text-slate-950"
-                    : "text-slate-300 hover:text-white"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setShowLangMenu((v) => !v);
+                setShowNotice(false);
+                setShowProfileMenu(false);
+              }}
+              aria-label="Select language"
+              title="Language"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-[#0d1832] px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-sky-400/60 hover:text-white"
+            >
+              <Globe className="h-4 w-4 text-sky-400" />
+              <span className="uppercase">{locale}</span>
+            </button>
+
+            {showLangMenu ? (
+              <div className="absolute top-11 right-0 z-50 w-44 rounded-xl border border-slate-700/85 bg-[#0b1630] p-1.5 text-xs shadow-2xl">
+                {LOCALE_OPTIONS.map((opt) => {
+                  const selected = locale === opt.code;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      onClick={() => {
+                        setLocale(opt.code);
+                        setShowLangMenu(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left transition ${
+                        selected
+                          ? "bg-sky-500/20 font-semibold text-sky-300"
+                          : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                      }`}
+                    >
+                      <span>{opt.nativeLabel}</span>
+                      <span className="flex items-center gap-1 text-[10px] font-bold text-slate-400">
+                        {opt.label}
+                        {selected ? <Check className="h-3.5 w-3.5 text-sky-400" /> : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
           <span className="hidden rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold tracking-wider text-amber-300 uppercase sm:inline-flex">
             {tUi("sampleData")}

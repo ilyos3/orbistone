@@ -1,5 +1,5 @@
-import { BudgetPlanner } from "@/components/portfolio/BudgetPlanner";
+import { redirect } from "next/navigation";
 
 export default function BudgetPlannerPage() {
-  return <BudgetPlanner />;
+  redirect("/dashboard/budget-planner");
 }
