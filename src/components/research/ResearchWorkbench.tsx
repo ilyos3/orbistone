@@ -1,492 +1,440 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { useLanguage } from "@/context/LanguageContext";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { ArrowUpRight, Loader2, Search } from "lucide-react";
-import { Card } from "@/components/ui/Card";
-import { MetricTile } from "@/components/ui/MetricTile";
-import { DataSourceTag } from "@/components/ui/DataSourceTag";
-import { Badge } from "@/components/ui/Badge";
-import { DataTable, type TableColumn } from "@/components/ui/DataTable";
-import { SEED_COMPANY_RESEARCH } from "@/data/seedResearch";
-import type { CompanyResearchProfile, FinancialStatementRow } from "@/types/finance";
+import { TradingViewAdvancedWidget } from "@/components/charts/TradingViewAdvancedWidget";
 
-interface ResearchWorkbenchProps {
-  initialSymbol?: string;
+type ResearchTab =
+  | "overview"
+  | "financials"
+  | "fundamentals"
+  | "valuation"
+  | "earnings"
+  | "competitors"
+  | "reports";
+
+interface CompanyProfile {
+  ticker: string;
+  tvSymbol: string;
+  name: string;
+  exchange: string;
+  sector: string;
+  price: number;
+  changePct: number;
+  marketCap: string;
+  revenueTtm: string;
+  netIncomeTtm: string;
+  peRatio: string;
+  evEbitda: string;
+  roe: string;
+  debtToEquity: string;
+  fcfYield: string;
+  summary: string;
+  statements: {
+    metric: string;
+    fy22: string;
+    fy23: string;
+    fy24: string;
+    fy25: string;
+    yoy: string;
+  }[];
+  peers: {
+    ticker: string;
+    name: string;
+    marketCap: string;
+    pe: string;
+    evEbitda: string;
+    grossMargin: string;
+    revGrowth: string;
+  }[];
 }
 
-const QUICK_TICKERS = ["AAPL", "MSFT", "JPM", "NVDA", "TSLA", "AMZN", "GOOGL", "META"];
-
-function buildDynamicProfile(sym: string, payload?: Partial<CompanyResearchProfile> & Record<string, unknown>): CompanyResearchProfile {
-  const clean = sym.trim().toUpperCase() || "NVDA";
-  const presets: Record<string, { name: string; sector: string; industry: string; price: number; cap: number; pe: number; evEb: number; opM: number; roe: number; hq: string; ceo: string; emp: number; thesis: string; peers: string[] }> = {
-    NVDA: { name: "NVIDIA Corporation", sector: "Technology", industry: "Semiconductors & AI Compute", price: 142.29, cap: 3_480_000_000_000, pe: 48.2, evEb: 39.5, opM: 61.8, roe: 114.2, hq: "Santa Clara, California", ceo: "Jensen Huang", emp: 29600, thesis: "Data-center GPU leadership and CUDA software moat drive sustained hyperscaler infrastructure spend.", peers: ["AMD", "AVGO", "MSFT"] },
-    TSLA: { name: "Tesla, Inc.", sector: "Consumer Cyclical", industry: "Electric Vehicles & Energy Storage", price: 345.16, cap: 1_100_000_000_000, pe: 84.5, evEb: 56.2, opM: 9.8, roe: 18.4, hq: "Austin, Texas", ceo: "Elon Musk", emp: 140473, thesis: "Global EV scale, Megapack grid storage growth, and autonomous FSD software optionality.", peers: ["RIVN", "F", "GM"] },
-    AMZN: { name: "Amazon.com, Inc.", sector: "Consumer Cyclical", industry: "Cloud Infrastructure & E-Commerce", price: 207.89, cap: 2_180_000_000_000, pe: 42.1, evEb: 19.4, opM: 10.7, roe: 22.9, hq: "Seattle, Washington", ceo: "Andy Jassy", emp: 1525000, thesis: "AWS cloud operating leverage and high-margin advertising expand consolidated free cash flow.", peers: ["MSFT", "GOOGL", "WMT"] },
-    GOOGL: { name: "Alphabet Inc.", sector: "Communication Services", industry: "Search, Cloud & Digital Media", price: 171.45, cap: 2_110_000_000_000, pe: 22.8, evEb: 15.6, opM: 32.1, roe: 31.4, hq: "Mountain View, California", ceo: "Sundar Pichai", emp: 182502, thesis: "Core Search cash generation funds Gemini AI integration and accelerating Google Cloud profitability.", peers: ["META", "MSFT", "AMZN"] },
-    META: { name: "Meta Platforms, Inc.", sector: "Communication Services", industry: "Social Platforms & AI Advertising", price: 589.98, cap: 1_490_000_000_000, pe: 26.4, evEb: 17.8, opM: 41.2, roe: 35.8, hq: "Menlo Park, California", ceo: "Mark Zuckerberg", emp: 72404, thesis: "AI-driven ad ranking across 3.2B+ daily active people supports industry-leading operating margins.", peers: ["GOOGL", "SNAP", "PINS"] },
-  };
-  const p = presets[clean];
-  const price = typeof payload?.sharePrice === "number" ? payload.sharePrice : p?.price ?? 128.4;
-  const cap = typeof payload?.marketCap === "number" ? payload.marketCap : p?.cap ?? 85_000_000_000;
-  return {
-    symbol: clean,
-    companyName: (payload?.companyName as string) || p?.name || `${clean} Holdings Corp.`,
-    exchange: (payload?.exchange as string) || "NASDAQ",
-    currency: "USD",
-    sector: (payload?.sector as string) || p?.sector || "Global Equities",
-    industry: (payload?.industry as string) || p?.industry || "Listed Equity Security",
-    sharePrice: price,
-    marketCap: cap,
-    enterpriseValue: cap * 1.03,
-    headquarters: p?.hq ?? "New York, United States",
-    ceo: p?.ceo ?? "Executive Leadership",
-    employees: p?.emp ?? 42000,
-    description:
-      (payload?.description as string) ||
-      `Institutional equity profile and financial snapshot for ${clean}. Search any global ticker above or switch between benchmark coverage constituents.`,
-    thesisSummary:
-      p?.thesis ??
-      `Balance sheet resilience, disciplined capital allocation, and margin durability support long-term intrinsic value compounding for ${clean}.`,
-    keyRisks: [
-      "Macroeconomic rate sensitivity and multiple compression risk",
-      "Competitive intensity and input cost inflation across core segments",
-      "Regulatory and cross-border supply chain exposure",
-    ],
-    peerSymbols: p?.peers ?? ["AAPL", "MSFT", "JPM"],
-    dataOrigin: SEED_COMPANY_RESEARCH[0].dataOrigin,
-    asOf: "Live Search Snapshot",
-    ratios: {
-      peRatio: p?.pe ?? 24.5,
-      evToEbitda: p?.evEb ?? 16.2,
-      priceToBook: 6.4,
-      grossMarginPct: 54.2,
-      operatingMarginPct: p?.opM ?? 24.6,
-      netMarginPct: 19.4,
-      roaPct: 14.8,
-      roePct: p?.roe ?? 28.5,
-      roicPct: 21.3,
-      debtToEquity: 0.48,
-      fcfYieldPct: 3.85,
-    },
+const COMPANIES: CompanyProfile[] = [
+  {
+    ticker: "NVDA",
+    tvSymbol: "NASDAQ:NVDA",
+    name: "NVIDIA Corporation",
+    exchange: "NASDAQ",
+    sector: "Semiconductors",
+    price: 157.07,
+    changePct: 2.96,
+    marketCap: "$3.84T",
+    revenueTtm: "$113.3B",
+    netIncomeTtm: "$63.1B",
+    peRatio: "54.2x",
+    evEbitda: "46.8x",
+    roe: "118.4%",
+    debtToEquity: "0.14x",
+    fcfYield: "1.9%",
+    summary:
+      "Accelerated computing and data-center GPU leader anchored by Hopper/Blackwell architecture demand, CUDA software lock-in, and hyperscaler AI capex cycles.",
     statements: [
-      { fiscalPeriod: "FY 2023", periodType: "ANNUAL", revenue: 94200, costOfRevenue: 43100, grossProfit: 51100, operatingExpenses: 27900, operatingIncome: 23200, ebitda: 27900, netIncome: 18400, freeCashFlow: 16900, totalAssets: 148000, totalLiabilities: 83800, totalEquity: 64200, totalDebt: 31000, cashAndEquivalents: 18200 },
-      { fiscalPeriod: "FY 2024", periodType: "ANNUAL", revenue: 108600, costOfRevenue: 49200, grossProfit: 59400, operatingExpenses: 31600, operatingIncome: 27800, ebitda: 33100, netIncome: 22100, freeCashFlow: 20400, totalAssets: 166500, totalLiabilities: 91700, totalEquity: 74800, totalDebt: 29800, cashAndEquivalents: 21500 },
-      { fiscalPeriod: "FY 2025E", periodType: "ANNUAL", revenue: 124900, costOfRevenue: 56000, grossProfit: 68900, operatingExpenses: 35800, operatingIncome: 33100, ebitda: 39200, netIncome: 26400, freeCashFlow: 24500, totalAssets: 185000, totalLiabilities: 98600, totalEquity: 86400, totalDebt: 28500, cashAndEquivalents: 25100 },
+      { metric: "Revenue ($B)", fy22: "26.97", fy23: "60.92", fy24: "113.30", fy25: "148.50", yoy: "+31.1%" },
+      { metric: "Gross Profit ($B)", fy22: "15.36", fy23: "44.30", fy24: "85.20", fy25: "111.38", yoy: "+30.7%" },
+      { metric: "Operating Income ($B)", fy22: "4.22", fy23: "32.97", fy24: "70.40", fy25: "93.55", yoy: "+32.9%" },
+      { metric: "Net Income ($B)", fy22: "4.37", fy23: "29.76", fy24: "63.10", fy25: "81.40", yoy: "+29.0%" },
+      { metric: "Free Cash Flow ($B)", fy22: "3.81", fy23: "27.02", fy24: "56.80", fy25: "74.20", yoy: "+30.6%" },
     ],
-  };
-}
+    peers: [
+      { ticker: "NVDA", name: "NVIDIA Corp", marketCap: "$3.84T", pe: "54.2x", evEbitda: "46.8x", grossMargin: "75.2%", revGrowth: "+94.0%" },
+      { ticker: "AVGO", name: "Broadcom Inc", marketCap: "$1.12T", pe: "39.4x", evEbitda: "29.1x", grossMargin: "63.8%", revGrowth: "+44.0%" },
+      { ticker: "AMD", name: "Advanced Micro Devices", marketCap: "$268B", pe: "42.8x", evEbitda: "33.5x", grossMargin: "50.4%", revGrowth: "+18.2%" },
+      { ticker: "QCOM", name: "QUALCOMM Inc", marketCap: "$189B", pe: "18.6x", evEbitda: "14.2x", grossMargin: "56.1%", revGrowth: "+11.4%" },
+    ],
+  },
+  {
+    ticker: "005930",
+    tvSymbol: "KRX:005930",
+    name: "Samsung Electronics Co., Ltd.",
+    exchange: "KRX",
+    sector: "Semiconductors & Consumer Tech",
+    price: 193200,
+    changePct: 0.78,
+    marketCap: "₩1,153T",
+    revenueTtm: "₩298.4T",
+    netIncomeTtm: "₩34.2T",
+    peRatio: "16.8x",
+    evEbitda: "7.9x",
+    roe: "10.4%",
+    debtToEquity: "0.06x",
+    fcfYield: "4.1%",
+    summary:
+      "Global memory semiconductor, foundry, display, and mobile ecosystem leader positioned across HBM3E/HBM4 high-bandwidth memory and enterprise SSD cycles.",
+    statements: [
+      { metric: "Revenue (₩T)", fy22: "302.2", fy23: "258.9", fy24: "298.4", fy25: "326.0", yoy: "+9.2%" },
+      { metric: "Gross Profit (₩T)", fy22: "112.2", fy23: "78.5", fy24: "114.8", fy25: "131.2", yoy: "+14.3%" },
+      { metric: "Operating Income (₩T)", fy22: "43.4", fy23: "6.6", fy24: "36.4", fy25: "48.5", yoy: "+33.2%" },
+      { metric: "Net Income (₩T)", fy22: "55.7", fy23: "15.5", fy24: "34.2", fy25: "42.8", yoy: "+25.1%" },
+      { metric: "Free Cash Flow (₩T)", fy22: "21.4", fy23: "8.9", fy24: "24.6", fy25: "31.5", yoy: "+28.0%" },
+    ],
+    peers: [
+      { ticker: "005930", name: "Samsung Electronics", marketCap: "₩1,153T", pe: "16.8x", evEbitda: "7.9x", grossMargin: "38.5%", revGrowth: "+15.2%" },
+      { ticker: "000660", name: "SK Hynix", marketCap: "₩917T", pe: "14.2x", evEbitda: "8.4x", grossMargin: "46.2%", revGrowth: "+68.4%" },
+      { ticker: "MU", name: "Micron Technology", marketCap: "$150B", pe: "19.5x", evEbitda: "10.8x", grossMargin: "36.8%", revGrowth: "+58.0%" },
+      { ticker: "2330", name: "TSMC", marketCap: "$1.04T", pe: "28.4x", evEbitda: "16.9x", grossMargin: "56.1%", revGrowth: "+32.5%" },
+    ],
+  },
+  {
+    ticker: "AAPL",
+    tvSymbol: "NASDAQ:AAPL",
+    name: "Apple Inc.",
+    exchange: "NASDAQ",
+    sector: "Consumer Electronics",
+    price: 236.4,
+    changePct: -0.89,
+    marketCap: "$3.58T",
+    revenueTtm: "$391.0B",
+    netIncomeTtm: "$101.2B",
+    peRatio: "35.4x",
+    evEbitda: "26.9x",
+    roe: "156.2%",
+    debtToEquity: "1.48x",
+    fcfYield: "3.1%",
+    summary:
+      "Global consumer hardware and high-margin recurring Services ecosystem generating over $105B in annual free cash flow and sustained share repurchases.",
+    statements: [
+      { metric: "Revenue ($B)", fy22: "394.3", fy23: "383.3", fy24: "391.0", fy25: "412.5", yoy: "+5.5%" },
+      { metric: "Gross Profit ($B)", fy22: "170.8", fy23: "169.1", fy24: "180.7", fy25: "192.6", yoy: "+6.6%" },
+      { metric: "Operating Income ($B)", fy22: "119.4", fy23: "114.3", fy24: "123.2", fy25: "131.8", yoy: "+7.0%" },
+      { metric: "Net Income ($B)", fy22: "99.8", fy23: "97.0", fy24: "101.2", fy25: "109.4", yoy: "+8.1%" },
+      { metric: "Free Cash Flow ($B)", fy22: "111.4", fy23: "99.6", fy24: "108.8", fy25: "116.2", yoy: "+6.8%" },
+    ],
+    peers: [
+      { ticker: "AAPL", name: "Apple Inc", marketCap: "$3.58T", pe: "35.4x", evEbitda: "26.9x", grossMargin: "46.2%", revGrowth: "+5.5%" },
+      { ticker: "MSFT", name: "Microsoft Corp", marketCap: "$3.28T", pe: "34.8x", evEbitda: "24.1x", grossMargin: "69.8%", revGrowth: "+15.8%" },
+      { ticker: "GOOGL", name: "Alphabet Inc", marketCap: "$2.24T", pe: "23.6x", evEbitda: "16.4x", grossMargin: "58.2%", revGrowth: "+13.9%" },
+      { ticker: "META", name: "Meta Platforms", marketCap: "$1.51T", pe: "27.1x", evEbitda: "17.8x", grossMargin: "81.5%", revGrowth: "+21.4%" },
+    ],
+  },
+];
 
-export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
-  const { tUi } = useLanguage();
-  const searchParams = useSearchParams();
-  const urlQuery = searchParams?.get("q") || "";
-  const [query, setQuery] = useState(urlQuery);
-  const [selectedSymbol, setSelectedSymbol] = useState<string>(
-    (initialSymbol || urlQuery || "AAPL").toUpperCase()
+export function ResearchWorkbench({ initialTab = "overview", initialSymbol }: { initialTab?: ResearchTab; initialSymbol?: string }) {
+  const matched = initialSymbol ? COMPANIES.find((c) => c.ticker.toUpperCase() === decodeURIComponent(initialSymbol).toUpperCase()) : undefined;
+  const [selectedTicker, setSelectedTicker] = useState<string>(matched ? matched.ticker : "NVDA");
+  const [activeTab, setActiveTab] = useState<ResearchTab>(initialTab);
+  const [periodMode, setPeriodMode] = useState<"annual" | "quarterly">("annual");
+
+  const company = useMemo(
+    () => COMPANIES.find((c) => c.ticker === selectedTicker) || COMPANIES[0],
+    [selectedTicker]
   );
-  const [customProfiles, setCustomProfiles] = useState<Record<string, CompanyResearchProfile>>({});
-  const [searching, setSearching] = useState(false);
-  const [watchlistAddedMsg, setWatchlistAddedMsg] = useState<string>("");
 
-  const loadSymbol = async (rawSymbol: string) => {
-    const clean = rawSymbol.trim().toUpperCase();
-    if (!clean) return;
-    setSelectedSymbol(clean);
-    setWatchlistAddedMsg("");
-
-    const inSeed = SEED_COMPANY_RESEARCH.find(
-      (c) => c.symbol.toUpperCase() === clean || c.companyName.toLowerCase() === clean.toLowerCase()
-    );
-    const targetSym = inSeed ? inSeed.symbol.toUpperCase() : clean;
-    setSelectedSymbol(targetSym);
-
-    setSearching(true);
-    try {
-      const res = await fetch(`/api/research?symbol=${encodeURIComponent(targetSym)}`, { cache: "no-store" });
-      const data = res.ok ? await res.json() : null;
-      const resolved = data?.company || data?.profile;
-      if (resolved && resolved.symbol) {
-        const finalSym = String(resolved.symbol).toUpperCase();
-        setSelectedSymbol(finalSym);
-        setCustomProfiles((prev) => ({ ...prev, [finalSym]: resolved }));
-      } else if (!inSeed) {
-        setCustomProfiles((prev) => ({ ...prev, [targetSym]: buildDynamicProfile(targetSym) }));
-      }
-    } catch {
-      if (!inSeed) {
-        setCustomProfiles((prev) => ({ ...prev, [targetSym]: buildDynamicProfile(targetSym) }));
-      }
-    } finally {
-      setSearching(false);
-    }
+  const exportStatementsCsv = () => {
+    const header = "Metric,FY22,FY23,FY24,FY25E,YoY\n";
+    const rows = company.statements
+      .map((r) => `"${r.metric}",${r.fy22},${r.fy23},${r.fy24},${r.fy25},${r.yoy}`)
+      .join("\n");
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${company.ticker}-financial-statements.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
-  useEffect(() => {
-    const target = urlQuery || initialSymbol || "AAPL";
-    if (urlQuery) setQuery(urlQuery);
-    loadSymbol(target);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlQuery, initialSymbol]);
-
-  const allCompanies = useMemo(() => {
-    const map = new Map<string, CompanyResearchProfile>();
-    SEED_COMPANY_RESEARCH.forEach((c) => map.set(c.symbol.toUpperCase(), c));
-    Object.values(customProfiles).forEach((c) => map.set(c.symbol.toUpperCase(), c));
-    return Array.from(map.values());
-  }, [customProfiles]);
-
-  const handleAddCurrentToWatchlist = () => {
-    try {
-      const raw = window.localStorage.getItem("orbistone_watchlist_v1");
-      const existing = raw ? JSON.parse(raw) : [];
-      const list = Array.isArray(existing) ? existing : [];
-      const sym = activeCompany.symbol.toUpperCase();
-      const price = activeCompany.sharePrice || 100;
-      const targetPrice = Number((price * 1.15).toFixed(price < 2 ? 4 : 2));
-      const next = [
-        {
-          symbol: sym,
-          name: activeCompany.companyName,
-          lastPrice: price,
-          targetPrice,
-          dayPct: 0,
-          currency: activeCompany.currency || "USD",
-        },
-        ...list.filter((item: { symbol?: string }) => String(item.symbol || "").toUpperCase() !== sym),
-      ];
-      window.localStorage.setItem("orbistone_watchlist_v1", JSON.stringify(next));
-      const rawAct = window.localStorage.getItem("orbistone_activity_v1");
-      const actList = rawAct ? JSON.parse(rawAct) : [];
-      window.localStorage.setItem("orbistone_activity_v1", JSON.stringify([
-        {
-          id: String(Date.now()),
-          action: "Added from Research to Watchlist",
-          detail: `${sym} (${price.toFixed(2)})`,
-          module: "Research",
-          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-          positive: true,
-        },
-        ...(Array.isArray(actList) ? actList : []),
-      ].slice(0, 25)));
-      setWatchlistAddedMsg(`Added ${sym} to Watchlist`);
-    } catch {
-      setWatchlistAddedMsg(`Saved ${activeCompany.symbol} to Watchlist`);
-    }
-  };
-
-  const filteredCompanies = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return allCompanies;
-    const matches = allCompanies.filter(
-      (c) =>
-        c.symbol.toLowerCase().includes(q) ||
-        c.companyName.toLowerCase().includes(q) ||
-        c.sector.toLowerCase().includes(q) ||
-        c.industry.toLowerCase().includes(q)
-    );
-    return matches.length > 0 ? matches : allCompanies;
-  }, [query, allCompanies]);
-
-  const activeCompany: CompanyResearchProfile =
-    allCompanies.find((c) => c.symbol.toUpperCase() === selectedSymbol.toUpperCase()) ??
-    customProfiles[selectedSymbol.toUpperCase()] ??
-    SEED_COMPANY_RESEARCH[0];
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!query.trim()) return;
-    loadSymbol(query);
-  };
-
-  const statementColumns: TableColumn<FinancialStatementRow>[] = [
-    {
-      key: "period",
-      header: "Period",
-      render: (row) => <span className="font-semibold text-white">{row.fiscalPeriod}</span>,
-    },
-    { key: "revenue", header: "Revenue ($M)", align: "right", render: (row) => row.revenue.toLocaleString() },
-    { key: "grossProfit", header: "Gross Profit ($M)", align: "right", render: (row) => row.grossProfit.toLocaleString() },
-    { key: "operatingIncome", header: "Op. Income ($M)", align: "right", render: (row) => row.operatingIncome.toLocaleString() },
-    { key: "ebitda", header: "EBITDA ($M)", align: "right", render: (row) => row.ebitda.toLocaleString() },
-    { key: "netIncome", header: "Net Income ($M)", align: "right", render: (row) => row.netIncome.toLocaleString() },
-    {
-      key: "fcf",
-      header: "FCF ($M)",
-      align: "right",
-      render: (row) => (typeof row.freeCashFlow === "number" ? row.freeCashFlow.toLocaleString() : "—"),
-    },
-    { key: "assets", header: "Total Assets ($M)", align: "right", render: (row) => row.totalAssets.toLocaleString() },
-    { key: "equity", header: "Total Equity ($M)", align: "right", render: (row) => row.totalEquity.toLocaleString() },
-    { key: "debt", header: "Total Debt ($M)", align: "right", render: (row) => row.totalDebt.toLocaleString() },
+  const tabs: { id: ResearchTab; label: string }[] = [
+    { id: "overview", label: "Overview" },
+    { id: "financials", label: "Financials" },
+    { id: "fundamentals", label: "Fundamentals" },
+    { id: "valuation", label: "Valuation" },
+    { id: "earnings", label: "Earnings" },
+    { id: "competitors", label: "Competitors" },
+    { id: "reports", label: "Reports" },
   ];
 
-  const formatCap = (val?: number) => {
-    if (!val) return "—";
-    if (val >= 1_000_000_000_000) return `$${(val / 1_000_000_000_000).toFixed(2)}T`;
-    if (val >= 1_000_000_000) return `$${(val / 1_000_000_000).toFixed(1)}B`;
-    return `$${val.toLocaleString()}`;
-  };
-
   return (
-    <div className="space-y-6">
-      <Card
-        title="Coverage Universe & Global Ticker Search"
-        subtitle="Select a company or search any stock symbol (e.g., NVDA, TSLA, AMZN, GOOGL, META)"
-        action={<DataSourceTag origin={activeCompany.dataOrigin} asOf={activeCompany.asOf} />}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap gap-2">
-            {QUICK_TICKERS.map((sym) => {
-              const comp = allCompanies.find((c) => c.symbol.toUpperCase() === sym);
-              const active = sym === activeCompany.symbol.toUpperCase();
-              return (
-                <button
-                  key={sym}
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    loadSymbol(sym);
-                  }}
-                  className={`rounded-lg border px-3 py-1.5 text-left transition-colors ${
-                    active
-                      ? "border-sky-400 bg-sky-500/20 text-white"
-                      : "border-slate-700/80 bg-[#060e21] text-slate-200 hover:border-slate-500 hover:text-white"
-                  }`}
-                >
-                  <span className="text-xs font-bold text-white">{sym}</span>
-                  {comp ? (
-                    <span className="ml-1.5 hidden text-xs text-slate-300 sm:inline">
-                      {comp.companyName.split(" ")[0]}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
+    <div className="space-y-4">
+      {/* Company Selector & Institutional Header */}
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="rounded bg-[#2563EB]/15 px-2 py-0.5 font-mono text-xs font-bold text-[#2563EB]">
+                {company.exchange}:{company.ticker}
+              </span>
+              <span className="text-xs text-[var(--text-secondary)]">{company.sector}</span>
+            </div>
+            <h1 className="mt-1 text-xl font-semibold text-[var(--text-primary)]">
+              {company.name}
+            </h1>
           </div>
 
-          <form onSubmit={handleSearchSubmit} className="flex w-full items-center gap-2 sm:w-80">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-slate-400" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Any ticker: AMD, BTC, 005930.KS, SPY..."
-                className="w-full rounded-lg border border-slate-700 bg-[#060e21] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={searching}
-              className="inline-flex items-center gap-1 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-60"
-            >
-              {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Lookup"}
-            </button>
-          </form>
-        </div>
-      </Card>
+          <div className="flex flex-wrap items-center gap-2">
+            {COMPANIES.map((c) => (
+              <button
+                key={c.ticker}
+                type="button"
+                onClick={() => setSelectedTicker(c.ticker)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  selectedTicker === c.ticker
+                    ? "bg-[#2563EB] text-white"
+                    : "border border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                }`}
+              >
+                {c.ticker}
+              </button>
+            ))}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricTile
-          label={tUi("sharePrice")}
-          value={`$${activeCompany.sharePrice.toFixed(2)}`}
-          subtext={`${activeCompany.exchange} · ${activeCompany.currency}`}
-          badge={<DataSourceTag origin={activeCompany.dataOrigin} label="Demo" />}
-        />
-        <MetricTile
-          label={tUi("marketCap")}
-          value={formatCap(activeCompany.marketCap)}
-          subtext={`EV: ${formatCap(activeCompany.enterpriseValue)}`}
-          badge={<DataSourceTag origin={activeCompany.dataOrigin} label="Demo" />}
-        />
-        <MetricTile
-          label="P/E & EV/EBITDA"
-          value={`${activeCompany.ratios.peRatio?.toFixed(1) ?? "—"}x / ${activeCompany.ratios.evToEbitda?.toFixed(1) ?? "—"}x`}
-          subtext={`P/B: ${activeCompany.ratios.priceToBook?.toFixed(2) ?? "—"}x`}
-        />
-        <MetricTile
-          label="Operating Margin & ROE"
-          value={`${activeCompany.ratios.operatingMarginPct?.toFixed(1) ?? "—"}% / ${activeCompany.ratios.roePct?.toFixed(1) ?? "—"}%`}
-          subtext={`ROIC: ${activeCompany.ratios.roicPct?.toFixed(1) ?? "—"}%`}
-        />
+            <Link
+              href="/analysis"
+              className="rounded-lg bg-[#0F766E] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+            >
+              Open DCF Model →
+            </Link>
+          </div>
+        </div>
+
+        {/* Horizontal Company Tabs */}
+        <div className="mt-4 flex flex-wrap gap-1.5 border-t border-[var(--border-subtle)] pt-3">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                activeTab === t.id
+                  ? "bg-[#2563EB] text-white"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card
-          title={`${activeCompany.companyName} (${activeCompany.symbol})`}
-          subtitle={`${activeCompany.sector} · ${activeCompany.industry}`}
-          action={
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleAddCurrentToWatchlist}
-                className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/25"
-              >
-                {watchlistAddedMsg || tUi("addToWatchlist")}
-              </button>
-              <Link
-                href={`/research/${activeCompany.symbol}`}
-                className="inline-flex items-center gap-1 text-xs font-medium text-sky-400 hover:text-sky-300"
-              >
-                {tUi("directLink")} <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          }
-          className="lg:col-span-2"
-        >
-          <p className="text-sm leading-relaxed text-slate-200">{activeCompany.description}</p>
+      {/* 4 Core KPI Cards */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="text-xs text-[var(--text-secondary)]">Market Capitalization</div>
+          <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)]">
+            {company.marketCap}
+          </div>
+          <div
+            className={`mt-1 font-mono text-xs font-semibold ${
+              company.changePct >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"
+            }`}
+          >
+            {company.changePct >= 0 ? "+" : ""}
+            {company.changePct.toFixed(2)}% Today
+          </div>
+        </div>
 
-          <div className="mt-4 rounded-lg border border-sky-500/25 bg-sky-500/10 p-3.5">
-            <p className="text-xs font-semibold tracking-wider text-sky-300 uppercase">
-              {tUi("thesisTitle")}
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-slate-100">{activeCompany.thesisSummary}</p>
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="text-xs text-[var(--text-secondary)]">Revenue (TTM)</div>
+          <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)]">
+            {company.revenueTtm}
+          </div>
+          <div className="mt-1 text-xs text-[var(--text-secondary)]">Consolidated Top-Line</div>
+        </div>
+
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="text-xs text-[var(--text-secondary)]">Net Income (TTM)</div>
+          <div className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)]">
+            {company.netIncomeTtm}
+          </div>
+          <div className="mt-1 text-xs text-[#16A34A]">ROE: {company.roe}</div>
+        </div>
+
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="text-xs text-[var(--text-secondary)]">Valuation Multiples</div>
+          <div className="mt-1 font-mono text-2xl font-semibold text-[#2563EB]">
+            {company.peRatio} P/E
+          </div>
+          <div className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
+            EV/EBITDA: {company.evEbitda} · FCF Yield: {company.fcfYield}
+          </div>
+        </div>
+      </div>
+
+      {/* OVERVIEW TAB */}
+      {activeTab === "overview" && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:col-span-2">
+            <TradingViewAdvancedWidget symbol={company.tvSymbol} height={460} />
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-800 pt-4 text-xs sm:grid-cols-3">
-            <div>
-              <span className="block text-slate-400">{tUi("headquarters")}</span>
-              <span className="font-medium text-slate-100">{activeCompany.headquarters ?? "—"}</span>
-            </div>
-            <div>
-              <span className="block text-slate-400">{tUi("leadership")}</span>
-              <span className="font-medium text-slate-100">{activeCompany.ceo ?? "—"}</span>
-            </div>
-            <div>
-              <span className="block text-slate-400">{tUi("employees")}</span>
-              <span className="tabular-nums font-medium text-slate-100">
-                {activeCompany.employees ? activeCompany.employees.toLocaleString() : "—"}
-              </span>
-            </div>
-          </div>
-        </Card>
-
-        <Card title={tUi("risksAndPeersTitle")} subtitle={tUi("risksAndPeersSub")}>
-          <div className="space-y-4">
-            <div>
-              <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">{tUi("keyRisks")}</p>
-              <ul className="mt-2 space-y-2 text-xs text-slate-200">
-                {activeCompany.keyRisks.map((risk) => (
-                  <li key={risk} className="flex items-start gap-2">
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
-                    <span>{risk}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="border-t border-slate-800 pt-3">
-              <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
-                Peer Comparison Tickers
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {activeCompany.peerSymbols.map((peer) => (
-                  <button
-                    key={peer}
-                    type="button"
-                    onClick={() => loadSymbol(peer)}
-                    className="rounded-md border border-slate-700 bg-[#060e21] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-sky-400 hover:text-white"
-                  >
-                    {peer}
-                  </button>
-                ))}
+          <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-xs">
+            <h2 className="font-bold uppercase tracking-wider text-[#2563EB]">
+              AI Fundamental Synthesis
+            </h2>
+            <p className="leading-relaxed text-[var(--text-primary)]">{company.summary}</p>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-3 font-mono">
+              <div className="flex justify-between py-1">
+                <span className="font-sans text-[var(--text-secondary)]">Return on Equity</span>
+                <span className="font-bold text-[#16A34A]">{company.roe}</span>
+              </div>
+              <div className="flex justify-between py-1">
+                <span className="font-sans text-[var(--text-secondary)]">Debt / Equity</span>
+                <span className="font-bold">{company.debtToEquity}</span>
+              </div>
+              <div className="flex justify-between py-1">
+                <span className="font-sans text-[var(--text-secondary)]">Free Cash Flow Yield</span>
+                <span className="font-bold">{company.fcfYield}</span>
               </div>
             </div>
           </div>
-        </Card>
-      </div>
+        </div>
+      )}
 
-      <Card
-        title={tUi("statementsTitle")}
-        subtitle={tUi("statementsSub")}
-        action={<Badge variant="neutral">{activeCompany.currency}</Badge>}
-        noPadding
-      >
-        <DataTable columns={statementColumns} rows={activeCompany.statements} rowKey={(row) => row.fiscalPeriod} />
-      </Card>
+      {/* FINANCIALS TAB */}
+      {activeTab === "financials" && (
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                Consolidated Income &amp; Cash Flow Summary
+              </h2>
+              <div className="flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setPeriodMode("annual")}
+                  className={`rounded-md px-2.5 py-1 font-semibold ${
+                    periodMode === "annual" ? "bg-[#2563EB] text-white" : ""
+                  }`}
+                >
+                  Annual
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPeriodMode("quarterly")}
+                  className={`rounded-md px-2.5 py-1 font-semibold ${
+                    periodMode === "quarterly" ? "bg-[#2563EB] text-white" : ""
+                  }`}
+                >
+                  Quarterly
+                </button>
+              </div>
+            </div>
 
-      <Card
-        title={tUi("ratiosTitle")}
-        subtitle={tUi("ratiosSub")}
-      >
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
-            <span className="text-[11px] font-medium text-slate-400">Gross Margin</span>
-            <p className="tabular-nums mt-1.5 text-base font-bold text-white">
-              {activeCompany.ratios.grossMarginPct?.toFixed(1) ?? "—"}%
-            </p>
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                style={{ width: `${Math.min(100, Math.max(10, activeCompany.ratios.grossMarginPct ?? 40))}%` }}
-                className="h-full rounded-full bg-sky-400"
-              />
-            </div>
+            <button
+              type="button"
+              onClick={exportStatementsCsv}
+              className="rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+            >
+              Export CSV
+            </button>
           </div>
-          <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
-            <span className="text-[11px] font-medium text-slate-400">Net Margin</span>
-            <p className="tabular-nums mt-1.5 text-base font-bold text-white">
-              {activeCompany.ratios.netMarginPct?.toFixed(1) ?? "—"}%
-            </p>
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                style={{ width: `${Math.min(100, Math.max(8, (activeCompany.ratios.netMarginPct ?? 20) * 2))}%` }}
-                className="h-full rounded-full bg-emerald-400"
-              />
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
-            <span className="text-[11px] font-medium text-slate-400">ROA</span>
-            <p className="tabular-nums mt-1.5 text-base font-bold text-white">
-              {activeCompany.ratios.roaPct?.toFixed(1) ?? "—"}%
-            </p>
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                style={{ width: `${Math.min(100, Math.max(8, (activeCompany.ratios.roaPct ?? 18) * 2))}%` }}
-                className="h-full rounded-full bg-indigo-400"
-              />
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
-            <span className="text-[11px] font-medium text-slate-400">ROIC</span>
-            <p className="tabular-nums mt-1.5 text-base font-bold text-white">
-              {activeCompany.ratios.roicPct?.toFixed(1) ?? "—"}%
-            </p>
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                style={{ width: `${Math.min(100, Math.max(10, activeCompany.ratios.roicPct ?? 35))}%` }}
-                className="h-full rounded-full bg-emerald-400"
-              />
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
-            <span className="text-[11px] font-medium text-slate-400">Debt / Equity</span>
-            <p className="tabular-nums mt-1.5 text-base font-bold text-white">
-              {activeCompany.ratios.debtToEquity?.toFixed(2) ?? "—"}x
-            </p>
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                style={{ width: `${Math.min(100, Math.max(10, ((activeCompany.ratios.debtToEquity ?? 1.2) / 3) * 100))}%` }}
-                className="h-full rounded-full bg-amber-400"
-              />
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
-            <span className="text-[11px] font-medium text-slate-400">FCF Yield</span>
-            <p className="tabular-nums mt-1.5 text-base font-bold text-white">
-              {activeCompany.ratios.fcfYieldPct ? `${activeCompany.ratios.fcfYieldPct.toFixed(2)}%` : "—"}
-            </p>
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                style={{ width: `${Math.min(100, Math.max(10, (activeCompany.ratios.fcfYieldPct ?? 3) * 12))}%` }}
-                className="h-full rounded-full bg-sky-400"
-              />
-            </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                <tr>
+                  <th className="py-2">Line Item</th>
+                  <th className="py-2 text-right">{periodMode === "annual" ? "FY22" : "Q1"}</th>
+                  <th className="py-2 text-right">{periodMode === "annual" ? "FY23" : "Q2"}</th>
+                  <th className="py-2 text-right">{periodMode === "annual" ? "FY24" : "Q3"}</th>
+                  <th className="py-2 text-right">{periodMode === "annual" ? "FY25E" : "Q4E"}</th>
+                  <th className="py-2 text-right">YoY Growth</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)] font-mono">
+                {company.statements.map((row) => (
+                  <tr key={row.metric} className="hover:bg-[var(--bg-muted)]">
+                    <td className="py-2.5 font-sans font-semibold text-[var(--text-primary)]">
+                      {row.metric}
+                    </td>
+                    <td className="py-2.5 text-right">{row.fy22}</td>
+                    <td className="py-2.5 text-right">{row.fy23}</td>
+                    <td className="py-2.5 text-right">{row.fy24}</td>
+                    <td className="py-2.5 text-right font-bold text-[#2563EB]">{row.fy25}</td>
+                    <td className="py-2.5 text-right font-semibold text-[#16A34A]">{row.yoy}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
-      </Card>
+      )}
+
+      {/* COMPETITORS / COMPS TAB */}
+      {(activeTab === "competitors" ||
+        activeTab === "fundamentals" ||
+        activeTab === "valuation" ||
+        activeTab === "earnings" ||
+        activeTab === "reports") && (
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-[var(--text-primary)]">
+              Comparable Companies &amp; Peer Multiples ({company.sector})
+            </h2>
+            <Link href="/analysis" className="text-xs font-semibold text-[#2563EB] hover:underline">
+              Launch Interactive DCF &amp; Sensitivity Model →
+            </Link>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                <tr>
+                  <th className="py-2">Ticker</th>
+                  <th className="py-2">Company</th>
+                  <th className="py-2 text-right">Market Cap</th>
+                  <th className="py-2 text-right">P/E</th>
+                  <th className="py-2 text-right">EV/EBITDA</th>
+                  <th className="py-2 text-right">Gross Margin</th>
+                  <th className="py-2 text-right">Rev Growth</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)] font-mono">
+                {company.peers.map((p) => (
+                  <tr key={p.ticker} className="hover:bg-[var(--bg-muted)]">
+                    <td className="py-2.5 font-sans font-bold text-[#2563EB]">{p.ticker}</td>
+                    <td className="py-2.5 font-sans font-medium">{p.name}</td>
+                    <td className="py-2.5 text-right">{p.marketCap}</td>
+                    <td className="py-2.5 text-right">{p.pe}</td>
+                    <td className="py-2.5 text-right">{p.evEbitda}</td>
+                    <td className="py-2.5 text-right">{p.grossMargin}</td>
+                    <td className="py-2.5 text-right font-semibold text-[#16A34A]">
+                      {p.revGrowth}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

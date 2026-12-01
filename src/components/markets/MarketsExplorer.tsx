@@ -1,14 +1,15 @@
 "use client";
 
-import { INTERNATIONAL_INDEX_STOCKS } from "@/data/globalIndexConstituents";
-
-import React, { useMemo, useState } from "react";
-import { Card } from "@/components/ui/Card";
+import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { TradingViewAdvancedWidget } from "@/components/charts/TradingViewAdvancedWidget";
 import { useLanguage } from "@/context/LanguageContext";
+import { INTERNATIONAL_INDEX_STOCKS, type IndexId } from "@/data/globalIndexConstituents";
 
 type MainTab =
   | "markets"
+  | "overview"
+  | "global"
   | "watchlist"
   | "charts"
   | "technical"
@@ -17,21 +18,6 @@ type MainTab =
   | "calendar"
   | "screener"
   | "tools";
-
-type IndexId =
-  | "US500"
-  | "GLOBAL"
-  | "NDX100"
-  | "US30"
-  | "FTSE100"
-  | "DAX40"
-  | "CAC40"
-  | "KOSPI200"
-  | "NI225"
-  | "HSI"
-  | "TAIEX"
-  | "NIFTY50"
-  | "TSX60";
 
 type Top10Country =
   | "United States"
@@ -78,38 +64,20 @@ interface Rect {
   h: number;
 }
 
-interface CalendarRow {
-  date: string;
-  time: string;
-  event: string;
-  impact: "High" | "Medium";
-  forecast: string;
-  previous: string;
-}
-
-interface NewsRow {
-  id: string;
-  country: Top10Country;
-  title: string;
-  source: string;
-  time: string;
-  summary: string;
-}
-
-const INDEX_OPTIONS: { id: IndexId; label: string; region: string }[] = [
-  { id: "US500", label: "US 500", region: "S&P 500" },
-  { id: "GLOBAL", label: "Global Index", region: "Worldwide" },
-  { id: "NDX100", label: "Nasdaq 100", region: "United States" },
-  { id: "US30", label: "US 30", region: "United States" },
-  { id: "FTSE100", label: "FTSE 100", region: "United Kingdom" },
-  { id: "DAX40", label: "DAX", region: "Germany" },
-  { id: "CAC40", label: "CAC 40", region: "France" },
-  { id: "KOSPI200", label: "KOSPI 200", region: "South Korea" },
-  { id: "NI225", label: "Nikkei 225", region: "Japan" },
-  { id: "HSI", label: "Hang Seng", region: "China / HK" },
-  { id: "TAIEX", label: "TAIEX", region: "Taiwan" },
-  { id: "NIFTY50", label: "Nifty 50", region: "India" },
-  { id: "TSX60", label: "S&P/TSX 60", region: "Canada" },
+const INDEX_OPTIONS: { id: IndexId; label: string; region: string; level: string; chg: string }[] = [
+  { id: "US500", label: "US 500", region: "S&P 500", level: "6,042.15", chg: "+0.68%" },
+  { id: "GLOBAL", label: "Global Index", region: "MSCI World", level: "3,814.90", chg: "+0.54%" },
+  { id: "NDX100", label: "Nasdaq 100", region: "United States", level: "21,184.40", chg: "+1.12%" },
+  { id: "US30", label: "US 30", region: "United States", level: "44,860.20", chg: "+0.34%" },
+  { id: "FTSE100", label: "FTSE 100", region: "United Kingdom", level: "8,312.45", chg: "+0.49%" },
+  { id: "DAX40", label: "DAX", region: "Germany", level: "19,945.10", chg: "+0.82%" },
+  { id: "CAC40", label: "CAC 40", region: "France", level: "7,318.60", chg: "-0.21%" },
+  { id: "KOSPI200", label: "KOSPI 200", region: "South Korea", level: "338.45", chg: "+1.18%" },
+  { id: "NI225", label: "Nikkei 225", region: "Japan", level: "38,912.00", chg: "+1.42%" },
+  { id: "HSI", label: "Hang Seng", region: "China / HK", level: "19,584.30", chg: "-0.76%" },
+  { id: "TAIEX", label: "TAIEX", region: "Taiwan", level: "22,945.80", chg: "+1.64%" },
+  { id: "NIFTY50", label: "Nifty 50", region: "India", level: "24,276.05", chg: "+0.91%" },
+  { id: "TSX60", label: "S&P/TSX 60", region: "Canada", level: "1,534.20", chg: "+0.58%" },
 ];
 
 const TOP_10_COUNTRIES: Top10Country[] = [
@@ -125,507 +93,100 @@ const TOP_10_COUNTRIES: Top10Country[] = [
   "Taiwan",
 ];
 
-// Real S&P 500 tickers grouped by sector & industry
-const REAL_SP500_STOCKS: {
-  symbol: string;
-  tvSymbol: string;
-  name: string;
-  sector: string;
-  industry: string;
-  price: number;
-  change1d: number;
-  weight: number;
-}[] = [
-  // TECHNOLOGY
-  { symbol: "NVDA", tvSymbol: "NASDAQ:NVDA", name: "NVIDIA Corp", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 157.07, change1d: 2.96, weight: 210 },
-  { symbol: "AVGO", tvSymbol: "NASDAQ:AVGO", name: "Broadcom Inc", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 345.07, change1d: 6.41, weight: 78 },
-  { symbol: "MU", tvSymbol: "NASDAQ:MU", name: "Micron Technology", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 134.83, change1d: 6.43, weight: 46 },
-  { symbol: "AMD", tvSymbol: "NASDAQ:AMD", name: "Advanced Micro Devices", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 165.15, change1d: 8.74, weight: 48 },
-  { symbol: "INTC", tvSymbol: "NASDAQ:INTC", name: "Intel Corp", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 62.67, change1d: 5.86, weight: 28 },
-  { symbol: "TXN", tvSymbol: "NASDAQ:TXN", name: "Texas Instruments", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 204.77, change1d: 3.63, weight: 26 },
-  { symbol: "ADI", tvSymbol: "NASDAQ:ADI", name: "Analog Devices", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 269.25, change1d: 5.24, weight: 24 },
-  { symbol: "QCOM", tvSymbol: "NASDAQ:QCOM", name: "QUALCOMM Inc", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 170.26, change1d: -0.28, weight: 24 },
-  { symbol: "MRVL", tvSymbol: "NASDAQ:MRVL", name: "Marvell Technology", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 114.21, change1d: 6.4, weight: 18 },
-  { symbol: "NXPI", tvSymbol: "NASDAQ:NXPI", name: "NXP Semiconductors", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 238.15, change1d: 4.12, weight: 16 },
-  { symbol: "ON", tvSymbol: "NASDAQ:ON", name: "ON Semiconductor", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 72.09, change1d: 5.56, weight: 13 },
-  { symbol: "MCHP", tvSymbol: "NASDAQ:MCHP", name: "Microchip Tech", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 64.33, change1d: 3.87, weight: 12 },
-  { symbol: "SWKS", tvSymbol: "NASDAQ:SWKS", name: "Skyworks Solutions", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", price: 84.86, change1d: -0.3, weight: 10 },
-  { symbol: "AAPL", tvSymbol: "NASDAQ:AAPL", name: "Apple Inc", sector: "TECHNOLOGY", industry: "CONSUMER ELECTRONICS", price: 236.4, change1d: -0.89, weight: 195 },
-  { symbol: "MSFT", tvSymbol: "NASDAQ:MSFT", name: "Microsoft Corp", sector: "TECHNOLOGY", industry: "SOFTWARE - INFRASTRUCTURE", price: 442.1, change1d: -2.15, weight: 185 },
-  { symbol: "ORCL", tvSymbol: "NYSE:ORCL", name: "Oracle Corp", sector: "TECHNOLOGY", industry: "SOFTWARE - INFRASTRUCTURE", price: 188.4, change1d: -0.84, weight: 46 },
-  { symbol: "PLTR", tvSymbol: "NASDAQ:PLTR", name: "Palantir Technologies", sector: "TECHNOLOGY", industry: "SOFTWARE - INFRASTRUCTURE", price: 66.8, change1d: 8.21, weight: 38 },
-  { symbol: "PANW", tvSymbol: "NASDAQ:PANW", name: "Palo Alto Networks", sector: "TECHNOLOGY", industry: "SOFTWARE - INFRASTRUCTURE", price: 194.2, change1d: -1.34, weight: 28 },
-  { symbol: "CRWD", tvSymbol: "NASDAQ:CRWD", name: "CrowdStrike", sector: "TECHNOLOGY", industry: "SOFTWARE - INFRASTRUCTURE", price: 362.1, change1d: -1.02, weight: 24 },
-  { symbol: "FTNT", tvSymbol: "NASDAQ:FTNT", name: "Fortinet Inc", sector: "TECHNOLOGY", industry: "SOFTWARE - INFRASTRUCTURE", price: 96.4, change1d: 1.12, weight: 18 },
-  { symbol: "SNPS", tvSymbol: "NASDAQ:SNPS", name: "Synopsys Inc", sector: "TECHNOLOGY", industry: "SOFTWARE - INFRASTRUCTURE", price: 548.2, change1d: 0.85, weight: 16 },
-  { symbol: "CDNS", tvSymbol: "NASDAQ:CDNS", name: "Cadence Design", sector: "TECHNOLOGY", industry: "SOFTWARE - INFRASTRUCTURE", price: 312.5, change1d: 0.64, weight: 16 },
-  { symbol: "CRM", tvSymbol: "NYSE:CRM", name: "Salesforce Inc", sector: "TECHNOLOGY", industry: "SOFTWARE - APPLICATION", price: 328.5, change1d: 1.45, weight: 34 },
-  { symbol: "NOW", tvSymbol: "NYSE:NOW", name: "ServiceNow Inc", sector: "TECHNOLOGY", industry: "SOFTWARE - APPLICATION", price: 1042.0, change1d: -0.62, weight: 28 },
-  { symbol: "UBER", tvSymbol: "NYSE:UBER", name: "Uber Technologies", sector: "TECHNOLOGY", industry: "SOFTWARE - APPLICATION", price: 74.2, change1d: 0.91, weight: 24 },
-  { symbol: "ADBE", tvSymbol: "NASDAQ:ADBE", name: "Adobe Inc", sector: "TECHNOLOGY", industry: "SOFTWARE - APPLICATION", price: 518.2, change1d: -1.42, weight: 26 },
-  { symbol: "INTU", tvSymbol: "NASDAQ:INTU", name: "Intuit Inc", sector: "TECHNOLOGY", industry: "SOFTWARE - APPLICATION", price: 642.0, change1d: -0.78, weight: 22 },
-  { symbol: "ADP", tvSymbol: "NASDAQ:ADP", name: "Automatic Data", sector: "TECHNOLOGY", industry: "SOFTWARE - APPLICATION", price: 298.4, change1d: 0.44, weight: 18 },
-  { symbol: "ANET", tvSymbol: "NYSE:ANET", name: "Arista Networks", sector: "TECHNOLOGY", industry: "COMPUTER HARDWARE", price: 412.6, change1d: 6.0, weight: 24 },
-  { symbol: "DELL", tvSymbol: "NYSE:DELL", name: "Dell Technologies", sector: "TECHNOLOGY", industry: "COMPUTER HARDWARE", price: 138.2, change1d: 7.48, weight: 18 },
-  { symbol: "STX", tvSymbol: "NASDAQ:STX", name: "Seagate Tech", sector: "TECHNOLOGY", industry: "COMPUTER HARDWARE", price: 104.5, change1d: 4.12, weight: 14 },
-  { symbol: "WDC", tvSymbol: "NASDAQ:WDC", name: "Western Digital", sector: "TECHNOLOGY", industry: "COMPUTER HARDWARE", price: 68.4, change1d: 3.85, weight: 13 },
-  { symbol: "HPQ", tvSymbol: "NYSE:HPQ", name: "HP Inc", sector: "TECHNOLOGY", industry: "COMPUTER HARDWARE", price: 36.8, change1d: 0.55, weight: 11 },
-  { symbol: "AMAT", tvSymbol: "NASDAQ:AMAT", name: "Applied Materials", sector: "TECHNOLOGY", industry: "SEMICONDUCTOR EQUIP", price: 188.4, change1d: 2.75, weight: 24 },
-  { symbol: "LRCX", tvSymbol: "NASDAQ:LRCX", name: "Lam Research", sector: "TECHNOLOGY", industry: "SEMICONDUCTOR EQUIP", price: 82.6, change1d: 4.8, weight: 20 },
-  { symbol: "KLAC", tvSymbol: "NASDAQ:KLAC", name: "KLA Corp", sector: "TECHNOLOGY", industry: "SEMICONDUCTOR EQUIP", price: 684.0, change1d: 5.07, weight: 18 },
-  { symbol: "CSCO", tvSymbol: "NASDAQ:CSCO", name: "Cisco Systems", sector: "TECHNOLOGY", industry: "COMMUNICATION EQUIP", price: 58.9, change1d: 3.57, weight: 28 },
-  { symbol: "MSI", tvSymbol: "NYSE:MSI", name: "Motorola Solutions", sector: "TECHNOLOGY", industry: "COMMUNICATION EQUIP", price: 482.0, change1d: 0.48, weight: 14 },
-  { symbol: "IBM", tvSymbol: "NYSE:IBM", name: "IBM Corp", sector: "TECHNOLOGY", industry: "IT SERVICES", price: 224.1, change1d: 0.02, weight: 24 },
-  { symbol: "ACN", tvSymbol: "NYSE:ACN", name: "Accenture plc", sector: "TECHNOLOGY", industry: "IT SERVICES", price: 356.2, change1d: -4.79, weight: 22 },
-  { symbol: "APH", tvSymbol: "NYSE:APH", name: "Amphenol Corp", sector: "TECHNOLOGY", industry: "ELECTRONIC COMPONENTS", price: 74.5, change1d: 6.75, weight: 18 },
-  { symbol: "GLW", tvSymbol: "NYSE:GLW", name: "Corning Inc", sector: "TECHNOLOGY", industry: "ELECTRONIC COMPONENTS", price: 49.8, change1d: 2.14, weight: 12 },
-
-  // FINANCIAL
-  { symbol: "JPM", tvSymbol: "NYSE:JPM", name: "JPMorgan Chase", sector: "FINANCIAL", industry: "BANKS - DIVERSIFIED", price: 246.7, change1d: 0.57, weight: 86 },
-  { symbol: "BAC", tvSymbol: "NYSE:BAC", name: "Bank of America", sector: "FINANCIAL", industry: "BANKS - DIVERSIFIED", price: 46.8, change1d: 0.09, weight: 46 },
-  { symbol: "WFC", tvSymbol: "NYSE:WFC", name: "Wells Fargo", sector: "FINANCIAL", industry: "BANKS - DIVERSIFIED", price: 74.2, change1d: 0.35, weight: 38 },
-  { symbol: "C", tvSymbol: "NYSE:C", name: "Citigroup Inc", sector: "FINANCIAL", industry: "BANKS - DIVERSIFIED", price: 71.4, change1d: 1.12, weight: 26 },
-  { symbol: "V", tvSymbol: "NYSE:V", name: "Visa Inc", sector: "FINANCIAL", industry: "CREDIT SERVICES", price: 312.4, change1d: -0.66, weight: 74 },
-  { symbol: "MA", tvSymbol: "NYSE:MA", name: "Mastercard Inc", sector: "FINANCIAL", industry: "CREDIT SERVICES", price: 528.0, change1d: -0.04, weight: 62 },
-  { symbol: "AXP", tvSymbol: "NYSE:AXP", name: "American Express", sector: "FINANCIAL", industry: "CREDIT SERVICES", price: 298.6, change1d: -0.22, weight: 32 },
-  { symbol: "COF", tvSymbol: "NYSE:COF", name: "Capital One", sector: "FINANCIAL", industry: "CREDIT SERVICES", price: 188.4, change1d: 0.41, weight: 18 },
-  { symbol: "BRK-B", tvSymbol: "NYSE:BRK.B", name: "Berkshire Hathaway", sector: "FINANCIAL", industry: "INSURANCE - DIVERSIFIED", price: 478.2, change1d: 0.28, weight: 88 },
-  { symbol: "PGR", tvSymbol: "NYSE:PGR", name: "Progressive Corp", sector: "FINANCIAL", industry: "INSURANCE - DIVERSIFIED", price: 256.4, change1d: -0.82, weight: 24 },
-  { symbol: "CB", tvSymbol: "NYSE:CB", name: "Chubb Limited", sector: "FINANCIAL", industry: "INSURANCE - DIVERSIFIED", price: 284.1, change1d: -1.03, weight: 22 },
-  { symbol: "TRV", tvSymbol: "NYSE:TRV", name: "Travelers Cos", sector: "FINANCIAL", industry: "INSURANCE - DIVERSIFIED", price: 258.0, change1d: -0.54, weight: 16 },
-  { symbol: "ALL", tvSymbol: "NYSE:ALL", name: "Allstate Corp", sector: "FINANCIAL", industry: "INSURANCE - DIVERSIFIED", price: 198.2, change1d: -0.41, weight: 14 },
-  { symbol: "MS", tvSymbol: "NYSE:MS", name: "Morgan Stanley", sector: "FINANCIAL", industry: "CAPITAL MARKETS", price: 132.4, change1d: 1.87, weight: 32 },
-  { symbol: "GS", tvSymbol: "NYSE:GS", name: "Goldman Sachs", sector: "FINANCIAL", industry: "CAPITAL MARKETS", price: 598.0, change1d: 2.18, weight: 32 },
-  { symbol: "SCHW", tvSymbol: "NYSE:SCHW", name: "Charles Schwab", sector: "FINANCIAL", industry: "CAPITAL MARKETS", price: 82.4, change1d: 0.76, weight: 22 },
-  { symbol: "BLK", tvSymbol: "NYSE:BLK", name: "BlackRock Inc", sector: "FINANCIAL", industry: "ASSET MANAGEMENT", price: 1042.0, change1d: 0.4, weight: 26 },
-  { symbol: "BX", tvSymbol: "NYSE:BX", name: "Blackstone Inc", sector: "FINANCIAL", industry: "ASSET MANAGEMENT", price: 186.4, change1d: -0.76, weight: 24 },
-  { symbol: "KKR", tvSymbol: "NYSE:KKR", name: "KKR & Co", sector: "FINANCIAL", industry: "ASSET MANAGEMENT", price: 158.2, change1d: 0.92, weight: 18 },
-  { symbol: "SPGI", tvSymbol: "NYSE:SPGI", name: "S&P Global", sector: "FINANCIAL", industry: "FINANCIAL DATA", price: 512.0, change1d: -0.45, weight: 24 },
-  { symbol: "MCO", tvSymbol: "NYSE:MCO", name: "Moody's Corp", sector: "FINANCIAL", industry: "FINANCIAL DATA", price: 484.2, change1d: -0.32, weight: 18 },
-  { symbol: "NDAQ", tvSymbol: "NASDAQ:NDAQ", name: "Nasdaq Inc", sector: "FINANCIAL", industry: "FINANCIAL DATA", price: 81.2, change1d: 0.18, weight: 14 },
-
-  // HEALTHCARE
-  { symbol: "LLY", tvSymbol: "NYSE:LLY", name: "Eli Lilly & Co", sector: "HEALTHCARE", industry: "DRUG MANUFACTURERS", price: 812.0, change1d: -0.82, weight: 92 },
-  { symbol: "JNJ", tvSymbol: "NYSE:JNJ", name: "Johnson & Johnson", sector: "HEALTHCARE", industry: "DRUG MANUFACTURERS", price: 156.4, change1d: -1.5, weight: 62 },
-  { symbol: "ABBV", tvSymbol: "NYSE:ABBV", name: "AbbVie Inc", sector: "HEALTHCARE", industry: "DRUG MANUFACTURERS", price: 194.2, change1d: -2.19, weight: 46 },
-  { symbol: "MRK", tvSymbol: "NYSE:MRK", name: "Merck & Co", sector: "HEALTHCARE", industry: "DRUG MANUFACTURERS", price: 104.8, change1d: -0.92, weight: 36 },
-  { symbol: "AMGN", tvSymbol: "NASDAQ:AMGN", name: "Amgen Inc", sector: "HEALTHCARE", industry: "DRUG MANUFACTURERS", price: 284.6, change1d: -0.09, weight: 28 },
-  { symbol: "PFE", tvSymbol: "NYSE:PFE", name: "Pfizer Inc", sector: "HEALTHCARE", industry: "DRUG MANUFACTURERS", price: 26.4, change1d: -1.14, weight: 26 },
-  { symbol: "GILD", tvSymbol: "NASDAQ:GILD", name: "Gilead Sciences", sector: "HEALTHCARE", industry: "DRUG MANUFACTURERS", price: 92.4, change1d: -0.41, weight: 22 },
-  { symbol: "BMY", tvSymbol: "NYSE:BMY", name: "Bristol-Myers", sector: "HEALTHCARE", industry: "DRUG MANUFACTURERS", price: 58.2, change1d: -0.82, weight: 20 },
-  { symbol: "TMO", tvSymbol: "NYSE:TMO", name: "Thermo Fisher", sector: "HEALTHCARE", industry: "DIAGNOSTICS & RESEARCH", price: 542.0, change1d: -1.18, weight: 34 },
-  { symbol: "DHR", tvSymbol: "NYSE:DHR", name: "Danaher Corp", sector: "HEALTHCARE", industry: "DIAGNOSTICS & RESEARCH", price: 242.8, change1d: -0.85, weight: 26 },
-  { symbol: "ABT", tvSymbol: "NYSE:ABT", name: "Abbott Labs", sector: "HEALTHCARE", industry: "MEDICAL DEVICES", price: 116.4, change1d: -1.35, weight: 32 },
-  { symbol: "SYK", tvSymbol: "NYSE:SYK", name: "Stryker Corp", sector: "HEALTHCARE", industry: "MEDICAL DEVICES", price: 388.0, change1d: -0.74, weight: 24 },
-  { symbol: "ISRG", tvSymbol: "NASDAQ:ISRG", name: "Intuitive Surgical", sector: "HEALTHCARE", industry: "MEDICAL INSTRUMENTS", price: 542.5, change1d: 0.42, weight: 28 },
-  { symbol: "BSX", tvSymbol: "NYSE:BSX", name: "Boston Scientific", sector: "HEALTHCARE", industry: "MEDICAL DEVICES", price: 91.2, change1d: -0.38, weight: 22 },
-  { symbol: "MDT", tvSymbol: "NYSE:MDT", name: "Medtronic plc", sector: "HEALTHCARE", industry: "MEDICAL DEVICES", price: 86.4, change1d: -0.64, weight: 20 },
-  { symbol: "UNH", tvSymbol: "NYSE:UNH", name: "UnitedHealth Group", sector: "HEALTHCARE", industry: "HEALTHCARE PLANS", price: 589.1, change1d: -1.19, weight: 54 },
-  { symbol: "ELV", tvSymbol: "NYSE:ELV", name: "Elevance Health", sector: "HEALTHCARE", industry: "HEALTHCARE PLANS", price: 412.0, change1d: -0.95, weight: 20 },
-  { symbol: "CVS", tvSymbol: "NYSE:CVS", name: "CVS Health", sector: "HEALTHCARE", industry: "HEALTHCARE PLANS", price: 58.4, change1d: -1.42, weight: 18 },
-  { symbol: "CI", tvSymbol: "NYSE:CI", name: "The Cigna Group", sector: "HEALTHCARE", industry: "HEALTHCARE PLANS", price: 328.4, change1d: -0.68, weight: 18 },
-  { symbol: "VRTX", tvSymbol: "NASDAQ:VRTX", name: "Vertex Pharma", sector: "HEALTHCARE", industry: "BIOTECHNOLOGY", price: 468.2, change1d: -0.52, weight: 22 },
-  { symbol: "REGN", tvSymbol: "NASDAQ:REGN", name: "Regeneron", sector: "HEALTHCARE", industry: "BIOTECHNOLOGY", price: 782.0, change1d: -1.1, weight: 18 },
-
-  // CONSUMER CYCLICAL
-  { symbol: "AMZN", tvSymbol: "NASDAQ:AMZN", name: "Amazon.com Inc", sector: "CONSUMER CYCLICAL", industry: "INTERNET RETAIL", price: 214.8, change1d: 0.77, weight: 145 },
-  { symbol: "TSLA", tvSymbol: "NASDAQ:TSLA", name: "Tesla Inc", sector: "CONSUMER CYCLICAL", industry: "AUTO MANUFACTURERS", price: 342.9, change1d: 1.92, weight: 105 },
-  { symbol: "HD", tvSymbol: "NYSE:HD", name: "Home Depot", sector: "CONSUMER CYCLICAL", industry: "HOME IMPROVEMENT", price: 416.5, change1d: 0.26, weight: 46 },
-  { symbol: "LOW", tvSymbol: "NYSE:LOW", name: "Lowe's Cos", sector: "CONSUMER CYCLICAL", industry: "HOME IMPROVEMENT", price: 268.4, change1d: 0.14, weight: 24 },
-  { symbol: "MCD", tvSymbol: "NYSE:MCD", name: "McDonald's Corp", sector: "CONSUMER CYCLICAL", industry: "RESTAURANTS", price: 294.2, change1d: -0.84, weight: 32 },
-  { symbol: "SBUX", tvSymbol: "NASDAQ:SBUX", name: "Starbucks Corp", sector: "CONSUMER CYCLICAL", industry: "RESTAURANTS", price: 98.4, change1d: -0.62, weight: 20 },
-  { symbol: "TJX", tvSymbol: "NYSE:TJX", name: "TJX Companies", sector: "CONSUMER CYCLICAL", industry: "APPAREL RETAIL", price: 122.4, change1d: -1.53, weight: 24 },
-  { symbol: "NKE", tvSymbol: "NYSE:NKE", name: "NIKE Inc", sector: "CONSUMER CYCLICAL", industry: "FOOTWEAR & ACCESSORIES", price: 78.4, change1d: -0.92, weight: 20 },
-  { symbol: "BKNG", tvSymbol: "NASDAQ:BKNG", name: "Booking Holdings", sector: "CONSUMER CYCLICAL", industry: "TRAVEL SERVICES", price: 5120.0, change1d: 0.88, weight: 26 },
-  { symbol: "ABNB", tvSymbol: "NASDAQ:ABNB", name: "Airbnb Inc", sector: "CONSUMER CYCLICAL", industry: "TRAVEL SERVICES", price: 138.4, change1d: 1.15, weight: 16 },
-  { symbol: "RCL", tvSymbol: "NYSE:RCL", name: "Royal Caribbean", sector: "CONSUMER CYCLICAL", industry: "TRAVEL SERVICES", price: 242.0, change1d: 2.34, weight: 14 },
-  { symbol: "ORLY", tvSymbol: "NASDAQ:ORLY", name: "O'Reilly Auto", sector: "CONSUMER CYCLICAL", industry: "AUTO PARTS", price: 1214.0, change1d: 0.35, weight: 16 },
-  { symbol: "AZO", tvSymbol: "NYSE:AZO", name: "AutoZone Inc", sector: "CONSUMER CYCLICAL", industry: "AUTO PARTS", price: 3240.0, change1d: 0.28, weight: 14 },
-
-  // COMMUNICATION SERVICES
-  { symbol: "GOOGL", tvSymbol: "NASDAQ:GOOGL", name: "Alphabet Inc", sector: "COMMUNICATION SERVICES", industry: "INTERNET CONTENT", price: 182.5, change1d: 1.49, weight: 135 },
-  { symbol: "META", tvSymbol: "NASDAQ:META", name: "Meta Platforms", sector: "COMMUNICATION SERVICES", industry: "INTERNET CONTENT", price: 598.3, change1d: 2.61, weight: 105 },
-  { symbol: "NFLX", tvSymbol: "NASDAQ:NFLX", name: "Netflix Inc", sector: "COMMUNICATION SERVICES", industry: "ENTERTAINMENT", price: 892.0, change1d: -0.89, weight: 42 },
-  { symbol: "DIS", tvSymbol: "NYSE:DIS", name: "Walt Disney", sector: "COMMUNICATION SERVICES", industry: "ENTERTAINMENT", price: 114.6, change1d: 2.24, weight: 30 },
-  { symbol: "TMUS", tvSymbol: "NASDAQ:TMUS", name: "T-Mobile US", sector: "COMMUNICATION SERVICES", industry: "TELECOM SERVICES", price: 242.8, change1d: 0.35, weight: 32 },
-  { symbol: "VZ", tvSymbol: "NYSE:VZ", name: "Verizon", sector: "COMMUNICATION SERVICES", industry: "TELECOM SERVICES", price: 43.2, change1d: -1.09, weight: 24 },
-  { symbol: "T", tvSymbol: "NYSE:T", name: "AT&T Inc", sector: "COMMUNICATION SERVICES", industry: "TELECOM SERVICES", price: 22.8, change1d: -1.72, weight: 22 },
-  { symbol: "CMCSA", tvSymbol: "NASDAQ:CMCSA", name: "Comcast Corp", sector: "COMMUNICATION SERVICES", industry: "TELECOM SERVICES", price: 42.4, change1d: -0.64, weight: 20 },
-
-  // CONSUMER DEFENSIVE
-  { symbol: "WMT", tvSymbol: "NYSE:WMT", name: "Walmart Inc", sector: "CONSUMER DEFENSIVE", industry: "DISCOUNT STORES", price: 91.4, change1d: -2.12, weight: 78 },
-  { symbol: "COST", tvSymbol: "NASDAQ:COST", name: "Costco Wholesale", sector: "CONSUMER DEFENSIVE", industry: "DISCOUNT STORES", price: 948.2, change1d: -0.33, weight: 56 },
-  { symbol: "TGT", tvSymbol: "NYSE:TGT", name: "Target Corp", sector: "CONSUMER DEFENSIVE", industry: "DISCOUNT STORES", price: 132.4, change1d: -1.15, weight: 16 },
-  { symbol: "PG", tvSymbol: "NYSE:PG", name: "Procter & Gamble", sector: "CONSUMER DEFENSIVE", industry: "HOUSEHOLD PRODUCTS", price: 168.9, change1d: -0.73, weight: 52 },
-  { symbol: "CL", tvSymbol: "NYSE:CL", name: "Colgate-Palmolive", sector: "CONSUMER DEFENSIVE", industry: "HOUSEHOLD PRODUCTS", price: 94.8, change1d: -0.45, weight: 16 },
-  { symbol: "KO", tvSymbol: "NYSE:KO", name: "Coca-Cola Co", sector: "CONSUMER DEFENSIVE", industry: "BEVERAGES", price: 64.2, change1d: -1.99, weight: 42 },
-  { symbol: "PEP", tvSymbol: "NASDAQ:PEP", name: "PepsiCo Inc", sector: "CONSUMER DEFENSIVE", industry: "BEVERAGES", price: 162.4, change1d: -1.07, weight: 34 },
-  { symbol: "MNST", tvSymbol: "NASDAQ:MNST", name: "Monster Beverage", sector: "CONSUMER DEFENSIVE", industry: "BEVERAGES", price: 54.2, change1d: -0.38, weight: 14 },
-  { symbol: "PM", tvSymbol: "NYSE:PM", name: "Philip Morris", sector: "CONSUMER DEFENSIVE", industry: "TOBACCO", price: 128.4, change1d: -1.61, weight: 28 },
-  { symbol: "MO", tvSymbol: "NYSE:MO", name: "Altria Group", sector: "CONSUMER DEFENSIVE", industry: "TOBACCO", price: 56.2, change1d: -0.42, weight: 18 },
-  { symbol: "MDLZ", tvSymbol: "NASDAQ:MDLZ", name: "Mondelez Intl", sector: "CONSUMER DEFENSIVE", industry: "CONFECTIONERS", price: 64.8, change1d: -1.24, weight: 18 },
-
-  // INDUSTRIALS
-  { symbol: "GE", tvSymbol: "NYSE:GE", name: "GE Aerospace", sector: "INDUSTRIALS", industry: "AEROSPACE & DEFENSE", price: 184.2, change1d: 1.5, weight: 38 },
-  { symbol: "RTX", tvSymbol: "NYSE:RTX", name: "RTX Corp", sector: "INDUSTRIALS", industry: "AEROSPACE & DEFENSE", price: 122.4, change1d: 1.27, weight: 30 },
-  { symbol: "LMT", tvSymbol: "NYSE:LMT", name: "Lockheed Martin", sector: "INDUSTRIALS", industry: "AEROSPACE & DEFENSE", price: 528.0, change1d: -0.64, weight: 24 },
-  { symbol: "BA", tvSymbol: "NYSE:BA", name: "Boeing Co", sector: "INDUSTRIALS", industry: "AEROSPACE & DEFENSE", price: 158.4, change1d: 1.18, weight: 22 },
-  { symbol: "GD", tvSymbol: "NYSE:GD", name: "General Dynamics", sector: "INDUSTRIALS", industry: "AEROSPACE & DEFENSE", price: 284.0, change1d: 0.42, weight: 18 },
-  { symbol: "CAT", tvSymbol: "NYSE:CAT", name: "Caterpillar Inc", sector: "INDUSTRIALS", industry: "FARM & HEAVY MACHINERY", price: 398.7, change1d: 2.45, weight: 34 },
-  { symbol: "DE", tvSymbol: "NYSE:DE", name: "Deere & Co", sector: "INDUSTRIALS", industry: "FARM & HEAVY MACHINERY", price: 448.2, change1d: 0.88, weight: 24 },
-  { symbol: "UNP", tvSymbol: "NYSE:UNP", name: "Union Pacific", sector: "INDUSTRIALS", industry: "RAILROADS", price: 242.6, change1d: 1.55, weight: 26 },
-  { symbol: "CSX", tvSymbol: "NASDAQ:CSX", name: "CSX Corp", sector: "INDUSTRIALS", industry: "RAILROADS", price: 35.8, change1d: 0.92, weight: 16 },
-  { symbol: "NSC", tvSymbol: "NYSE:NSC", name: "Norfolk Southern", sector: "INDUSTRIALS", industry: "RAILROADS", price: 254.0, change1d: 0.74, weight: 14 },
-  { symbol: "GEV", tvSymbol: "NYSE:GEV", name: "GE Vernova", sector: "INDUSTRIALS", industry: "SPECIALTY INDUSTRIAL", price: 334.0, change1d: 3.43, weight: 26 },
-  { symbol: "ETN", tvSymbol: "NYSE:ETN", name: "Eaton Corp", sector: "INDUSTRIALS", industry: "SPECIALTY INDUSTRIAL", price: 368.4, change1d: 2.12, weight: 26 },
-  { symbol: "HON", tvSymbol: "NASDAQ:HON", name: "Honeywell Intl", sector: "INDUSTRIALS", industry: "SPECIALTY INDUSTRIAL", price: 228.4, change1d: 0.48, weight: 24 },
-  { symbol: "TT", tvSymbol: "NYSE:TT", name: "Trane Technologies", sector: "INDUSTRIALS", industry: "BUILDING PRODUCTS", price: 412.0, change1d: 1.84, weight: 20 },
-
-  // ENERGY
-  { symbol: "XOM", tvSymbol: "NYSE:XOM", name: "Exxon Mobil", sector: "ENERGY", industry: "OIL & GAS INTEGRATED", price: 121.6, change1d: 0.61, weight: 62 },
-  { symbol: "CVX", tvSymbol: "NYSE:CVX", name: "Chevron Corp", sector: "ENERGY", industry: "OIL & GAS INTEGRATED", price: 162.4, change1d: -0.84, weight: 42 },
-  { symbol: "COP", tvSymbol: "NYSE:COP", name: "ConocoPhillips", sector: "ENERGY", industry: "OIL & GAS E&P", price: 108.4, change1d: 1.24, weight: 24 },
-  { symbol: "EOG", tvSymbol: "NYSE:EOG", name: "EOG Resources", sector: "ENERGY", industry: "OIL & GAS E&P", price: 132.8, change1d: 0.95, weight: 16 },
-  { symbol: "SLB", tvSymbol: "NYSE:SLB", name: "SLB", sector: "ENERGY", industry: "OIL & GAS EQUIPMENT", price: 44.2, change1d: 1.48, weight: 16 },
-  { symbol: "MPC", tvSymbol: "NYSE:MPC", name: "Marathon Petroleum", sector: "ENERGY", industry: "OIL & GAS REFINING", price: 158.6, change1d: 0.72, weight: 14 },
-  { symbol: "PSX", tvSymbol: "NYSE:PSX", name: "Phillips 66", sector: "ENERGY", industry: "OIL & GAS REFINING", price: 132.4, change1d: 0.44, weight: 13 },
-
-  // UTILITIES
-  { symbol: "NEE", tvSymbol: "NYSE:NEE", name: "NextEra Energy", sector: "UTILITIES", industry: "UTILITIES - REGULATED", price: 78.4, change1d: 0.63, weight: 26 },
-  { symbol: "SO", tvSymbol: "NYSE:SO", name: "Southern Co", sector: "UTILITIES", industry: "UTILITIES - REGULATED", price: 88.2, change1d: -0.24, weight: 18 },
-  { symbol: "DUK", tvSymbol: "NYSE:DUK", name: "Duke Energy", sector: "UTILITIES", industry: "UTILITIES - REGULATED", price: 114.6, change1d: -0.18, weight: 16 },
-  { symbol: "CEG", tvSymbol: "NASDAQ:CEG", name: "Constellation Energy", sector: "UTILITIES", industry: "UTILITIES - INDEPENDENT", price: 256.4, change1d: 2.84, weight: 18 },
-  { symbol: "VST", tvSymbol: "NYSE:VST", name: "Vistra Corp", sector: "UTILITIES", industry: "UTILITIES - INDEPENDENT", price: 158.2, change1d: 3.12, weight: 14 },
-
-  // REAL ESTATE
-  { symbol: "PLD", tvSymbol: "NYSE:PLD", name: "Prologis Inc", sector: "REAL ESTATE", industry: "REIT - INDUSTRIAL", price: 112.4, change1d: 0.54, weight: 22 },
-  { symbol: "AMT", tvSymbol: "NYSE:AMT", name: "American Tower", sector: "REAL ESTATE", industry: "REIT - SPECIALTY", price: 204.6, change1d: -0.32, weight: 18 },
-  { symbol: "EQIX", tvSymbol: "NASDAQ:EQIX", name: "Equinix Inc", sector: "REAL ESTATE", industry: "REIT - SPECIALTY", price: 942.0, change1d: 0.78, weight: 18 },
-  { symbol: "SPG", tvSymbol: "NYSE:SPG", name: "Simon Property", sector: "REAL ESTATE", industry: "REIT - RETAIL", price: 178.4, change1d: -0.64, weight: 14 },
-
-  // BASIC MATERIALS
-  { symbol: "LIN", tvSymbol: "NYSE:LIN", name: "Linde plc", sector: "BASIC MATERIALS", industry: "SPECIALTY CHEMICALS", price: 468.2, change1d: 0.68, weight: 28 },
-  { symbol: "SHW", tvSymbol: "NYSE:SHW", name: "Sherwin-Williams", sector: "BASIC MATERIALS", industry: "SPECIALTY CHEMICALS", price: 388.4, change1d: 0.42, weight: 18 },
-  { symbol: "ECL", tvSymbol: "NYSE:ECL", name: "Ecolab Inc", sector: "BASIC MATERIALS", industry: "SPECIALTY CHEMICALS", price: 252.6, change1d: -0.28, weight: 14 },
-  { symbol: "NEM", tvSymbol: "NYSE:NEM", name: "Newmont Corp", sector: "BASIC MATERIALS", industry: "GOLD", price: 44.2, change1d: 1.45, weight: 13 },
-  { symbol: "FCX", tvSymbol: "NYSE:FCX", name: "Freeport-McMoRan", sector: "BASIC MATERIALS", industry: "COPPER", price: 45.8, change1d: 1.82, weight: 14 },
+const US_CORE_STOCKS: [string, string, string, string, string, number, number, number][] = [
+  ["NVDA", "NASDAQ:NVDA", "NVIDIA Corp", "TECHNOLOGY", "SEMICONDUCTORS", 157.07, 2.96, 210],
+  ["AAPL", "NASDAQ:AAPL", "Apple Inc", "TECHNOLOGY", "CONSUMER ELECTRONICS", 236.4, -0.89, 195],
+  ["MSFT", "NASDAQ:MSFT", "Microsoft Corp", "TECHNOLOGY", "SOFTWARE - INFRASTRUCTURE", 442.1, -2.15, 185],
+  ["AMZN", "NASDAQ:AMZN", "Amazon.com Inc", "CONSUMER CYCLICAL", "INTERNET RETAIL", 214.8, 0.77, 145],
+  ["GOOGL", "NASDAQ:GOOGL", "Alphabet Inc", "COMMUNICATION SERVICES", "INTERNET CONTENT", 182.5, 1.49, 135],
+  ["META", "NASDAQ:META", "Meta Platforms", "COMMUNICATION SERVICES", "INTERNET CONTENT", 598.3, 2.61, 105],
+  ["TSLA", "NASDAQ:TSLA", "Tesla Inc", "CONSUMER CYCLICAL", "AUTO MANUFACTURERS", 342.9, 1.92, 105],
+  ["LLY", "NYSE:LLY", "Eli Lilly & Co", "HEALTHCARE", "DRUG MANUFACTURERS", 812.0, -0.82, 92],
+  ["BRK-B", "NYSE:BRK.B", "Berkshire Hathaway", "FINANCIAL", "INSURANCE - DIVERSIFIED", 478.2, 0.28, 88],
+  ["JPM", "NYSE:JPM", "JPMorgan Chase", "FINANCIAL", "BANKS - DIVERSIFIED", 246.7, 0.57, 86],
+  ["AVGO", "NASDAQ:AVGO", "Broadcom Inc", "TECHNOLOGY", "SEMICONDUCTORS", 345.07, 6.41, 78],
+  ["WMT", "NYSE:WMT", "Walmart Inc", "CONSUMER DEFENSIVE", "DISCOUNT STORES", 91.4, -2.12, 78],
+  ["V", "NYSE:V", "Visa Inc", "FINANCIAL", "CREDIT SERVICES", 312.4, -0.66, 74],
+  ["MA", "NYSE:MA", "Mastercard Inc", "FINANCIAL", "CREDIT SERVICES", 528.0, -0.04, 62],
+  ["JNJ", "NYSE:JNJ", "Johnson & Johnson", "HEALTHCARE", "DRUG MANUFACTURERS", 156.4, -1.5, 62],
+  ["XOM", "NYSE:XOM", "Exxon Mobil", "ENERGY", "OIL & GAS INTEGRATED", 121.6, 0.61, 62],
+  ["COST", "NASDAQ:COST", "Costco Wholesale", "CONSUMER DEFENSIVE", "DISCOUNT STORES", 948.2, -0.33, 56],
+  ["UNH", "NYSE:UNH", "UnitedHealth Group", "HEALTHCARE", "HEALTHCARE PLANS", 589.1, -1.19, 54],
+  ["PG", "NYSE:PG", "Procter & Gamble", "CONSUMER DEFENSIVE", "HOUSEHOLD PRODUCTS", 168.9, -0.73, 52],
+  ["AMD", "NASDAQ:AMD", "Advanced Micro Devices", "TECHNOLOGY", "SEMICONDUCTORS", 165.15, 8.74, 48],
+  ["MU", "NASDAQ:MU", "Micron Technology", "TECHNOLOGY", "SEMICONDUCTORS", 134.83, 6.43, 46],
+  ["ORCL", "NYSE:ORCL", "Oracle Corp", "TECHNOLOGY", "SOFTWARE - INFRASTRUCTURE", 188.4, -0.84, 46],
+  ["BAC", "NYSE:BAC", "Bank of America", "FINANCIAL", "BANKS - DIVERSIFIED", 46.8, 0.09, 46],
+  ["ABBV", "NYSE:ABBV", "AbbVie Inc", "HEALTHCARE", "DRUG MANUFACTURERS", 194.2, -2.19, 46],
+  ["HD", "NYSE:HD", "Home Depot", "CONSUMER CYCLICAL", "HOME IMPROVEMENT", 416.5, 0.26, 46],
+  ["NFLX", "NASDAQ:NFLX", "Netflix Inc", "COMMUNICATION SERVICES", "ENTERTAINMENT", 892.0, -0.89, 42],
+  ["KO", "NYSE:KO", "Coca-Cola Co", "CONSUMER DEFENSIVE", "BEVERAGES", 64.2, -1.99, 42],
+  ["CVX", "NYSE:CVX", "Chevron Corp", "ENERGY", "OIL & GAS INTEGRATED", 162.4, -0.84, 42],
+  ["PLTR", "NASDAQ:PLTR", "Palantir Technologies", "TECHNOLOGY", "SOFTWARE - INFRASTRUCTURE", 66.8, 8.21, 38],
+  ["GE", "NYSE:GE", "GE Aerospace", "INDUSTRIALS", "AEROSPACE & DEFENSE", 184.2, 1.5, 38],
+  ["MRK", "NYSE:MRK", "Merck & Co", "HEALTHCARE", "DRUG MANUFACTURERS", 104.8, -0.92, 36],
+  ["CRM", "NYSE:CRM", "Salesforce Inc", "TECHNOLOGY", "SOFTWARE - APPLICATION", 328.5, 1.45, 34],
+  ["CAT", "NYSE:CAT", "Caterpillar Inc", "INDUSTRIALS", "FARM & HEAVY MACHINERY", 398.7, 2.45, 34],
+  ["GS", "NYSE:GS", "Goldman Sachs", "FINANCIAL", "CAPITAL MARKETS", 598.0, 2.18, 32],
+  ["MS", "NYSE:MS", "Morgan Stanley", "FINANCIAL", "CAPITAL MARKETS", 132.4, 1.87, 32],
+  ["TMUS", "NASDAQ:TMUS", "T-Mobile US", "COMMUNICATION SERVICES", "TELECOM SERVICES", 242.8, 0.35, 32],
+  ["DIS", "NYSE:DIS", "Walt Disney", "COMMUNICATION SERVICES", "ENTERTAINMENT", 114.6, 2.24, 30],
+  ["RTX", "NYSE:RTX", "RTX Corp", "INDUSTRIALS", "AEROSPACE & DEFENSE", 122.4, 1.27, 30],
+  ["INTC", "NASDAQ:INTC", "Intel Corp", "TECHNOLOGY", "SEMICONDUCTORS", 62.67, 5.86, 28],
+  ["CSCO", "NASDAQ:CSCO", "Cisco Systems", "TECHNOLOGY", "COMMUNICATION EQUIP", 58.9, 3.57, 28],
+  ["LIN", "NYSE:LIN", "Linde plc", "BASIC MATERIALS", "SPECIALTY CHEMICALS", 468.2, 0.68, 28],
+  ["NEE", "NYSE:NEE", "NextEra Energy", "UTILITIES", "UTILITIES - REGULATED", 78.4, 0.63, 26],
+  ["UNP", "NYSE:UNP", "Union Pacific", "INDUSTRIALS", "RAILROADS", 242.6, 1.55, 26],
+  ["TXN", "NASDAQ:TXN", "Texas Instruments", "TECHNOLOGY", "SEMICONDUCTORS", 204.77, 3.63, 26],
+  ["QCOM", "NASDAQ:QCOM", "QUALCOMM Inc", "TECHNOLOGY", "SEMICONDUCTORS", 170.26, -0.28, 24],
+  ["COP", "NYSE:COP", "ConocoPhillips", "ENERGY", "OIL & GAS E&P", 108.4, 1.24, 24],
+  ["PLD", "NYSE:PLD", "Prologis Inc", "REAL ESTATE", "REIT - INDUSTRIAL", 112.4, 0.54, 22],
+  ["AMT", "NYSE:AMT", "American Tower", "REAL ESTATE", "REIT - SPECIALTY", 204.6, -0.32, 18],
+  ["CEG", "NASDAQ:CEG", "Constellation Energy", "UTILITIES", "UTILITIES - INDEPENDENT", 256.4, 2.84, 18],
+  ["NEM", "NYSE:NEM", "Newmont Corp", "BASIC MATERIALS", "GOLD", 44.2, 1.45, 14],
 ];
 
-// Additional real S&P tickers so small tiles show genuine stock symbols
-const EXTRA_REAL_TICKERS: [string, string, string][] = [
-  ["ACGL", "FINANCIAL", "INSURANCE"],
-  ["AIG", "FINANCIAL", "INSURANCE"],
-  ["AJG", "FINANCIAL", "INSURANCE"],
-  ["AMP", "FINANCIAL", "ASSET MANAGEMENT"],
-  ["AON", "FINANCIAL", "INSURANCE"],
-  ["APO", "FINANCIAL", "ASSET MANAGEMENT"],
-  ["BK", "FINANCIAL", "ASSET MANAGEMENT"],
-  ["FITB", "FINANCIAL", "BANKS - REGIONAL"],
-  ["HBAN", "FINANCIAL", "BANKS - REGIONAL"],
-  ["ICE", "FINANCIAL", "FINANCIAL DATA"],
-  ["KEY", "FINANCIAL", "BANKS - REGIONAL"],
-  ["MET", "FINANCIAL", "INSURANCE"],
-  ["MMC", "FINANCIAL", "INSURANCE"],
-  ["MTB", "FINANCIAL", "BANKS - REGIONAL"],
-  ["PNC", "FINANCIAL", "BANKS - REGIONAL"],
-  ["PRU", "FINANCIAL", "INSURANCE"],
-  ["RF", "FINANCIAL", "BANKS - REGIONAL"],
-  ["STT", "FINANCIAL", "ASSET MANAGEMENT"],
-  ["TFC", "FINANCIAL", "BANKS - REGIONAL"],
-  ["USB", "FINANCIAL", "BANKS - REGIONAL"],
-  ["A", "HEALTHCARE", "DIAGNOSTICS & RESEARCH"],
-  ["ALGN", "HEALTHCARE", "MEDICAL INSTRUMENTS"],
-  ["BAX", "HEALTHCARE", "MEDICAL INSTRUMENTS"],
-  ["BDX", "HEALTHCARE", "MEDICAL INSTRUMENTS"],
-  ["BIIB", "HEALTHCARE", "BIOTECHNOLOGY"],
-  ["CAH", "HEALTHCARE", "MEDICAL DISTRIBUTION"],
-  ["CNC", "HEALTHCARE", "HEALTHCARE PLANS"],
-  ["COR", "HEALTHCARE", "MEDICAL DISTRIBUTION"],
-  ["DXCM", "HEALTHCARE", "MEDICAL DEVICES"],
-  ["EW", "HEALTHCARE", "MEDICAL DEVICES"],
-  ["GEHC", "HEALTHCARE", "MEDICAL DEVICES"],
-  ["HCA", "HEALTHCARE", "MEDICAL CARE"],
-  ["HOLX", "HEALTHCARE", "MEDICAL INSTRUMENTS"],
-  ["HUM", "HEALTHCARE", "HEALTHCARE PLANS"],
-  ["IDXX", "HEALTHCARE", "DIAGNOSTICS & RESEARCH"],
-  ["IQV", "HEALTHCARE", "DIAGNOSTICS & RESEARCH"],
-  ["LH", "HEALTHCARE", "DIAGNOSTICS & RESEARCH"],
-  ["MCK", "HEALTHCARE", "MEDICAL DISTRIBUTION"],
-  ["MOH", "HEALTHCARE", "HEALTHCARE PLANS"],
-  ["MTD", "HEALTHCARE", "DIAGNOSTICS & RESEARCH"],
-  ["RMD", "HEALTHCARE", "MEDICAL INSTRUMENTS"],
-  ["STE", "HEALTHCARE", "MEDICAL DEVICES"],
-  ["WAT", "HEALTHCARE", "DIAGNOSTICS & RESEARCH"],
-  ["ZBH", "HEALTHCARE", "MEDICAL DEVICES"],
-  ["ZTS", "HEALTHCARE", "DRUG MANUFACTURERS"],
-  ["ADSK", "TECHNOLOGY", "SOFTWARE - APPLICATION"],
-  ["AKAM", "TECHNOLOGY", "SOFTWARE - INFRASTRUCTURE"],
-  ["ANSS", "TECHNOLOGY", "SOFTWARE - APPLICATION"],
-  ["APH", "TECHNOLOGY", "ELECTRONIC COMPONENTS"],
-  ["CDW", "TECHNOLOGY", "IT SERVICES"],
-  ["CTSH", "TECHNOLOGY", "IT SERVICES"],
-  ["ENPH", "TECHNOLOGY", "SOLAR"],
-  ["EPAM", "TECHNOLOGY", "IT SERVICES"],
-  ["FFIV", "TECHNOLOGY", "COMMUNICATION EQUIP"],
-  ["FSLR", "TECHNOLOGY", "SOLAR"],
-  ["FTV", "TECHNOLOGY", "SCIENTIFIC INSTRUMENTS"],
-  ["GDDY", "TECHNOLOGY", "SOFTWARE - INFRASTRUCTURE"],
-  ["GEN", "TECHNOLOGY", "SOFTWARE - INFRASTRUCTURE"],
-  ["GRMN", "TECHNOLOGY", "SCIENTIFIC INSTRUMENTS"],
-  ["HPE", "TECHNOLOGY", "COMMUNICATION EQUIP"],
-  ["IT", "TECHNOLOGY", "IT SERVICES"],
-  ["KEYS", "TECHNOLOGY", "SCIENTIFIC INSTRUMENTS"],
-  ["MPWR", "TECHNOLOGY", "SEMICONDUCTORS"],
-  ["MSI", "TECHNOLOGY", "COMMUNICATION EQUIP"],
-  ["NTAP", "TECHNOLOGY", "COMPUTER HARDWARE"],
-  ["PTC", "TECHNOLOGY", "SOFTWARE - APPLICATION"],
-  ["ROP", "TECHNOLOGY", "SOFTWARE - APPLICATION"],
-  ["SMCI", "TECHNOLOGY", "COMPUTER HARDWARE"],
-  ["TEL", "TECHNOLOGY", "ELECTRONIC COMPONENTS"],
-  ["TER", "TECHNOLOGY", "SEMICONDUCTOR EQUIP"],
-  ["TRMB", "TECHNOLOGY", "SCIENTIFIC INSTRUMENTS"],
-  ["TYL", "TECHNOLOGY", "SOFTWARE - APPLICATION"],
-  ["VRSN", "TECHNOLOGY", "SOFTWARE - INFRASTRUCTURE"],
-  ["ZBRA", "TECHNOLOGY", "COMMUNICATION EQUIP"],
-  ["APTV", "CONSUMER CYCLICAL", "AUTO PARTS"],
-  ["BBY", "CONSUMER CYCLICAL", "SPECIALTY RETAIL"],
-  ["CCL", "CONSUMER CYCLICAL", "TRAVEL SERVICES"],
-  ["CMG", "CONSUMER CYCLICAL", "RESTAURANTS"],
-  ["DHI", "CONSUMER CYCLICAL", "RESIDENTIAL CONSTRUCTION"],
-  ["DRI", "CONSUMER CYCLICAL", "RESTAURANTS"],
-  ["EBAY", "CONSUMER CYCLICAL", "INTERNET RETAIL"],
-  ["EXPE", "CONSUMER CYCLICAL", "TRAVEL SERVICES"],
-  ["F", "CONSUMER CYCLICAL", "AUTO MANUFACTURERS"],
-  ["GM", "CONSUMER CYCLICAL", "AUTO MANUFACTURERS"],
-  ["GPC", "CONSUMER CYCLICAL", "AUTO PARTS"],
-  ["HLT", "CONSUMER CYCLICAL", "LODGING"],
-  ["LEN", "CONSUMER CYCLICAL", "RESIDENTIAL CONSTRUCTION"],
-  ["LULU", "CONSUMER CYCLICAL", "APPAREL RETAIL"],
-  ["LVS", "CONSUMER CYCLICAL", "RESORTS & CASINOS"],
-  ["MAR", "CONSUMER CYCLICAL", "LODGING"],
-  ["MGM", "CONSUMER CYCLICAL", "RESORTS & CASINOS"],
-  ["NVR", "CONSUMER CYCLICAL", "RESIDENTIAL CONSTRUCTION"],
-  ["PHM", "CONSUMER CYCLICAL", "RESIDENTIAL CONSTRUCTION"],
-  ["ROST", "CONSUMER CYCLICAL", "APPAREL RETAIL"],
-  ["TSCO", "CONSUMER CYCLICAL", "SPECIALTY RETAIL"],
-  ["ULTA", "CONSUMER CYCLICAL", "SPECIALTY RETAIL"],
-  ["YUM", "CONSUMER CYCLICAL", "RESTAURANTS"],
-  ["CHTR", "COMMUNICATION SERVICES", "TELECOM SERVICES"],
-  ["EA", "COMMUNICATION SERVICES", "ELECTRONIC GAMING"],
-  ["FOXA", "COMMUNICATION SERVICES", "ENTERTAINMENT"],
-  ["IPG", "COMMUNICATION SERVICES", "ADVERTISING"],
-  ["LYV", "COMMUNICATION SERVICES", "ENTERTAINMENT"],
-  ["MTCH", "COMMUNICATION SERVICES", "INTERNET CONTENT"],
-  ["OMC", "COMMUNICATION SERVICES", "ADVERTISING"],
-  ["TTWO", "COMMUNICATION SERVICES", "ELECTRONIC GAMING"],
-  ["WBD", "COMMUNICATION SERVICES", "ENTERTAINMENT"],
-  ["ADM", "CONSUMER DEFENSIVE", "FARM PRODUCTS"],
-  ["BF-B", "CONSUMER DEFENSIVE", "BEVERAGES"],
-  ["CAG", "CONSUMER DEFENSIVE", "PACKAGED FOODS"],
-  ["CHD", "CONSUMER DEFENSIVE", "HOUSEHOLD PRODUCTS"],
-  ["CLX", "CONSUMER DEFENSIVE", "HOUSEHOLD PRODUCTS"],
-  ["CPB", "CONSUMER DEFENSIVE", "PACKAGED FOODS"],
-  ["DG", "CONSUMER DEFENSIVE", "DISCOUNT STORES"],
-  ["DLTR", "CONSUMER DEFENSIVE", "DISCOUNT STORES"],
-  ["EL", "CONSUMER DEFENSIVE", "HOUSEHOLD PRODUCTS"],
-  ["GIS", "CONSUMER DEFENSIVE", "PACKAGED FOODS"],
-  ["HSY", "CONSUMER DEFENSIVE", "CONFECTIONERS"],
-  ["K", "CONSUMER DEFENSIVE", "PACKAGED FOODS"],
-  ["KDP", "CONSUMER DEFENSIVE", "BEVERAGES"],
-  ["KHC", "CONSUMER DEFENSIVE", "PACKAGED FOODS"],
-  ["KMB", "CONSUMER DEFENSIVE", "HOUSEHOLD PRODUCTS"],
-  ["KR", "CONSUMER DEFENSIVE", "GROCERY STORES"],
-  ["MKC", "CONSUMER DEFENSIVE", "PACKAGED FOODS"],
-  ["SJM", "CONSUMER DEFENSIVE", "PACKAGED FOODS"],
-  ["STZ", "CONSUMER DEFENSIVE", "BEVERAGES"],
-  ["SYY", "CONSUMER DEFENSIVE", "FOOD DISTRIBUTION"],
-  ["TSN", "CONSUMER DEFENSIVE", "FARM PRODUCTS"],
-  ["AAL", "INDUSTRIALS", "AIRLINES"],
-  ["ADP", "INDUSTRIALS", "STAFFING & EMPLOYMENT"],
-  ["AME", "INDUSTRIALS", "SPECIALTY INDUSTRIAL"],
-  ["CARR", "INDUSTRIALS", "BUILDING PRODUCTS"],
-  ["CMI", "INDUSTRIALS", "SPECIALTY INDUSTRIAL"],
-  ["CPRT", "INDUSTRIALS", "SPECIALTY BUSINESS"],
-  ["CTAS", "INDUSTRIALS", "SPECIALTY BUSINESS"],
-  ["DAL", "INDUSTRIALS", "AIRLINES"],
-  ["DOV", "INDUSTRIALS", "SPECIALTY INDUSTRIAL"],
-  ["EMR", "INDUSTRIALS", "SPECIALTY INDUSTRIAL"],
-  ["FDX", "INDUSTRIALS", "INTEGRATED FREIGHT"],
-  ["FAST", "INDUSTRIALS", "INDUSTRIAL DISTRIBUTION"],
-  ["GWW", "INDUSTRIALS", "INDUSTRIAL DISTRIBUTION"],
-  ["HUBB", "INDUSTRIALS", "ELECTRICAL EQUIPMENT"],
-  ["IR", "INDUSTRIALS", "SPECIALTY INDUSTRIAL"],
-  ["ITW", "INDUSTRIALS", "SPECIALTY INDUSTRIAL"],
-  ["JCI", "INDUSTRIALS", "BUILDING PRODUCTS"],
-  ["LHX", "INDUSTRIALS", "AEROSPACE & DEFENSE"],
-  ["LUV", "INDUSTRIALS", "AIRLINES"],
-  ["MAS", "INDUSTRIALS", "BUILDING PRODUCTS"],
-  ["MMM", "INDUSTRIALS", "CONGLOMERATES"],
-  ["NOC", "INDUSTRIALS", "AEROSPACE & DEFENSE"],
-  ["ODFL", "INDUSTRIALS", "TRUCKING"],
-  ["OTIS", "INDUSTRIALS", "SPECIALTY INDUSTRIAL"],
-  ["PAYX", "INDUSTRIALS", "STAFFING & EMPLOYMENT"],
-  ["PCAR", "INDUSTRIALS", "FARM & HEAVY MACHINERY"],
-  ["PH", "INDUSTRIALS", "SPECIALTY INDUSTRIAL"],
-  ["PWR", "INDUSTRIALS", "ENGINEERING & CONSTRUCTION"],
-  ["ROK", "INDUSTRIALS", "SPECIALTY INDUSTRIAL"],
-  ["RSG", "INDUSTRIALS", "WASTE MANAGEMENT"],
-  ["TDG", "INDUSTRIALS", "AEROSPACE & DEFENSE"],
-  ["UAL", "INDUSTRIALS", "AIRLINES"],
-  ["UPS", "INDUSTRIALS", "INTEGRATED FREIGHT"],
-  ["URI", "INDUSTRIALS", "RENTAL & LEASING"],
-  ["VRSK", "INDUSTRIALS", "CONSULTING SERVICES"],
-  ["WM", "INDUSTRIALS", "WASTE MANAGEMENT"],
-  ["XYL", "INDUSTRIALS", "SPECIALTY INDUSTRIAL"],
-  ["APA", "ENERGY", "OIL & GAS E&P"],
-  ["BKR", "ENERGY", "OIL & GAS EQUIPMENT"],
-  ["CTRA", "ENERGY", "OIL & GAS E&P"],
-  ["DVN", "ENERGY", "OIL & GAS E&P"],
-  ["EQT", "ENERGY", "OIL & GAS E&P"],
-  ["FANG", "ENERGY", "OIL & GAS E&P"],
-  ["HAL", "ENERGY", "OIL & GAS EQUIPMENT"],
-  ["HES", "ENERGY", "OIL & GAS E&P"],
-  ["KMI", "ENERGY", "OIL & GAS MIDSTREAM"],
-  ["OKE", "ENERGY", "OIL & GAS MIDSTREAM"],
-  ["OXY", "ENERGY", "OIL & GAS E&P"],
-  ["TRGP", "ENERGY", "OIL & GAS MIDSTREAM"],
-  ["VLO", "ENERGY", "OIL & GAS REFINING"],
-  ["WMB", "ENERGY", "OIL & GAS MIDSTREAM"],
-  ["AEE", "UTILITIES", "UTILITIES - REGULATED"],
-  ["AEP", "UTILITIES", "UTILITIES - REGULATED"],
-  ["AES", "UTILITIES", "UTILITIES - DIVERSIFIED"],
-  ["AWK", "UTILITIES", "UTILITIES - WATER"],
-  ["CMS", "UTILITIES", "UTILITIES - REGULATED"],
-  ["CNP", "UTILITIES", "UTILITIES - REGULATED"],
-  ["D", "UTILITIES", "UTILITIES - REGULATED"],
-  ["DTE", "UTILITIES", "UTILITIES - REGULATED"],
-  ["ED", "UTILITIES", "UTILITIES - REGULATED"],
-  ["EIX", "UTILITIES", "UTILITIES - REGULATED"],
-  ["ES", "UTILITIES", "UTILITIES - REGULATED"],
-  ["ETR", "UTILITIES", "UTILITIES - REGULATED"],
-  ["EXC", "UTILITIES", "UTILITIES - REGULATED"],
-  ["FE", "UTILITIES", "UTILITIES - REGULATED"],
-  ["PCG", "UTILITIES", "UTILITIES - REGULATED"],
-  ["PEG", "UTILITIES", "UTILITIES - REGULATED"],
-  ["PPL", "UTILITIES", "UTILITIES - REGULATED"],
-  ["SRE", "UTILITIES", "UTILITIES - REGULATED"],
-  ["WEC", "UTILITIES", "UTILITIES - REGULATED"],
-  ["XEL", "UTILITIES", "UTILITIES - REGULATED"],
-  ["ARE", "REAL ESTATE", "REIT - OFFICE"],
-  ["AVB", "REAL ESTATE", "REIT - RESIDENTIAL"],
-  ["BXP", "REAL ESTATE", "REIT - OFFICE"],
-  ["CCI", "REAL ESTATE", "REIT - SPECIALTY"],
-  ["DLR", "REAL ESTATE", "REIT - SPECIALTY"],
-  ["EQR", "REAL ESTATE", "REIT - RESIDENTIAL"],
-  ["ESS", "REAL ESTATE", "REIT - RESIDENTIAL"],
-  ["EXR", "REAL ESTATE", "REIT - INDUSTRIAL"],
-  ["INVH", "REAL ESTATE", "REIT - RESIDENTIAL"],
-  ["IRM", "REAL ESTATE", "REIT - SPECIALTY"],
-  ["KIM", "REAL ESTATE", "REIT - RETAIL"],
-  ["MAA", "REAL ESTATE", "REIT - RESIDENTIAL"],
-  ["O", "REAL ESTATE", "REIT - RETAIL"],
-  ["PSA", "REAL ESTATE", "REIT - INDUSTRIAL"],
-  ["REG", "REAL ESTATE", "REIT - RETAIL"],
-  ["SBAC", "REAL ESTATE", "REIT - SPECIALTY"],
-  ["UDR", "REAL ESTATE", "REIT - RESIDENTIAL"],
-  ["VICI", "REAL ESTATE", "REIT - DIVERSIFIED"],
-  ["VTR", "REAL ESTATE", "REIT - HEALTHCARE"],
-  ["WELL", "REAL ESTATE", "REIT - HEALTHCARE"],
-  ["WY", "REAL ESTATE", "REIT - SPECIALTY"],
-  ["ALB", "BASIC MATERIALS", "SPECIALTY CHEMICALS"],
-  ["APD", "BASIC MATERIALS", "SPECIALTY CHEMICALS"],
-  ["BALL", "BASIC MATERIALS", "PACKAGING & CONTAINERS"],
-  ["CE", "BASIC MATERIALS", "CHEMICALS"],
-  ["CF", "BASIC MATERIALS", "AGRICULTURAL INPUTS"],
-  ["CTVA", "BASIC MATERIALS", "AGRICULTURAL INPUTS"],
-  ["DD", "BASIC MATERIALS", "SPECIALTY CHEMICALS"],
-  ["DOW", "BASIC MATERIALS", "CHEMICALS"],
-  ["EMN", "BASIC MATERIALS", "SPECIALTY CHEMICALS"],
-  ["FMC", "BASIC MATERIALS", "AGRICULTURAL INPUTS"],
-  ["IFF", "BASIC MATERIALS", "SPECIALTY CHEMICALS"],
-  ["IP", "BASIC MATERIALS", "PACKAGING & CONTAINERS"],
-  ["LYB", "BASIC MATERIALS", "SPECIALTY CHEMICALS"],
-  ["MLM", "BASIC MATERIALS", "BUILDING MATERIALS"],
-  ["MOS", "BASIC MATERIALS", "AGRICULTURAL INPUTS"],
-  ["NUE", "BASIC MATERIALS", "STEEL"],
-  ["PKG", "BASIC MATERIALS", "PACKAGING & CONTAINERS"],
-  ["PPG", "BASIC MATERIALS", "SPECIALTY CHEMICALS"],
-  ["STLD", "BASIC MATERIALS", "STEEL"],
-  ["VMC", "BASIC MATERIALS", "BUILDING MATERIALS"],
-];
+const NDX_SET = new Set(["NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "TSLA", "AVGO", "COST", "AMD", "MU", "NFLX", "PLTR", "TMUS", "INTC", "CSCO", "TXN", "QCOM", "CEG"]);
+const US30_SET = new Set(["AAPL", "MSFT", "NVDA", "AMZN", "JPM", "V", "UNH", "HD", "PG", "JNJ", "WMT", "MA", "CRM", "CVX", "MRK", "KO", "CSCO", "CAT", "GS", "DIS"]);
 
-const SP500_STOCKS: StockItem[] = (() => {
-  const out: StockItem[] = [];
-  REAL_SP500_STOCKS.forEach((s, i) => {
-    out.push({
-      id: `sp-${i + 1}`,
-      symbol: s.symbol,
-      tvSymbol: s.tvSymbol,
-      name: s.name,
-      sector: s.sector,
-      industry: s.industry,
-      indexes: ["US500", "GLOBAL"],
-      price: s.price,
-      change1d: s.change1d,
-      change1w: Number((s.change1d * 1.8).toFixed(2)),
-      change1m: Number((s.change1d * 3.4).toFixed(2)),
-      rsi: Number((50 + s.change1d * 2.1).toFixed(1)),
-      weight: s.weight,
-    });
-  });
-
-  EXTRA_REAL_TICKERS.forEach(([sym, sector, industry], idx) => {
-    const n = out.length + 1;
-    const rawChg = ((((idx * 17 + 5) % 69) - 34) / 10) || 0.25;
-    const chg = Number(rawChg.toFixed(2));
-    const weight = Number((4.5 + ((idx * 3) % 7)).toFixed(1));
-    out.push({
-      id: `sp-${n}`,
-      symbol: sym,
-      tvSymbol: `NYSE:${sym}`,
-      name: `${sym} Corp`,
+const ALL_STOCKS: StockItem[] = [
+  ...US_CORE_STOCKS.map(([symbol, tvSymbol, name, sector, industry, price, change1d, weight], i) => {
+    const indexes: IndexId[] = ["US500", "GLOBAL"];
+    if (NDX_SET.has(symbol)) indexes.push("NDX100");
+    if (US30_SET.has(symbol)) indexes.push("US30");
+    return {
+      id: `us-${i + 1}`,
+      symbol,
+      tvSymbol,
+      name,
       sector,
       industry,
-      indexes: idx % 3 === 0 ? ["US500", "GLOBAL"] : ["US500"],
-      price: Number((45 + ((idx * 19.3) % 310)).toFixed(2)),
-      change1d: chg,
-      change1w: Number((chg * 1.7).toFixed(2)),
-      change1m: Number((chg * 3.2).toFixed(2)),
-      rsi: Number((50 + chg * 2.0).toFixed(1)),
+      indexes,
+      price,
+      change1d,
+      change1w: Number((change1d * 1.8).toFixed(2)),
+      change1m: Number((change1d * 3.4).toFixed(2)),
+      rsi: Number((50 + change1d * 2.1).toFixed(1)),
       weight,
-    });
-  });
+    };
+  }),
+  ...INTERNATIONAL_INDEX_STOCKS.map((s, i) => ({
+    id: `intl-${i + 1}`,
+    symbol: s.symbol,
+    tvSymbol: s.tvSymbol,
+    name: s.name,
+    sector: s.sector,
+    industry: s.industry,
+    indexes: s.indexes,
+    price: s.price,
+    change1d: s.change1d,
+    change1w: Number((s.change1d * 1.8).toFixed(2)),
+    change1m: Number((s.change1d * 3.4).toFixed(2)),
+    rsi: Number((50 + s.change1d * 2.0).toFixed(1)),
+    weight: s.weight,
+  })),
+];
 
-  return out;
-})();
-
-const EXTRA_INDEX_STOCKS: StockItem[] = INTERNATIONAL_INDEX_STOCKS.map((s, i) => ({
-  id: `intl-${i + 1}`,
-  symbol: s.symbol,
-  tvSymbol: s.tvSymbol,
-  name: s.name,
-  sector: s.sector,
-  industry: s.industry,
-  indexes: s.indexes,
-  price: s.price,
-  change1d: s.change1d,
-  change1w: Number((s.change1d * 1.8).toFixed(2)),
-  change1m: Number((s.change1d * 3.4).toFixed(2)),
-  rsi: Number((50 + s.change1d * 2.0).toFixed(1)),
-  weight: s.weight,
-}));
-
-const NDX_SYMBOLS = new Set(["NVDA","AAPL","MSFT","AVGO","AMZN","META","GOOGL","TSLA","COST","NFLX","AMD","TMUS","PEP","LIN","QCOM","TXN","INTU","AMAT","ISRG","HON","BKNG","ADBE","ADI","PANW","MU","LRCX","KLAC","MELI","CRWD","SNPS","CDNS","INTC","ORLY","MRVL","FTNT","ADP","CSCO","ABNB","NXPI","ON","MCHP","ROST","KDP","MNST","KHC","AEP","EXC","XEL","FAST","ODFL","PAYX","CPRT","CTAS"]);
-const US30_SYMBOLS = new Set(["AAPL","MSFT","NVDA","AMZN","JPM","V","UNH","HD","PG","JNJ","WMT","MA","CRM","CVX","MRK","KO","CSCO","MCD","IBM","CAT","GS","AXP","AMGN","HON","BA","TRV","DIS","NKE","SHW","VZ"]);
-
-SP500_STOCKS.forEach((st) => {
-  if (NDX_SYMBOLS.has(st.symbol) && !st.indexes.includes("NDX100")) st.indexes.push("NDX100");
-  if (US30_SYMBOLS.has(st.symbol) && !st.indexes.includes("US30")) st.indexes.push("US30");
-});
-
-const ALL_STOCKS: StockItem[] = [...SP500_STOCKS, ...EXTRA_INDEX_STOCKS];
-
-// Squarified weighted treemap packer (fills 100% of bounding box proportionally)
 function packSquarified<T>(
   entries: { item: T; weight: number }[],
   rect: Rect
@@ -680,11 +241,7 @@ function packSquarified<T>(
       let yPos = cy;
       row.forEach((entry, rIdx) => {
         const itemH =
-          rIdx === row.length - 1
-            ? cy + ch - yPos
-            : stripW > 0
-            ? entry.area / stripW
-            : 0;
+          rIdx === row.length - 1 ? cy + ch - yPos : stripW > 0 ? entry.area / stripW : 0;
         out.push({
           item: entry.item,
           rect: { x: cx, y: yPos, w: stripW, h: Math.max(itemH, 0) },
@@ -698,11 +255,7 @@ function packSquarified<T>(
       let xPos = cx;
       row.forEach((entry, rIdx) => {
         const itemW =
-          rIdx === row.length - 1
-            ? cx + cw - xPos
-            : stripH > 0
-            ? entry.area / stripH
-            : 0;
+          rIdx === row.length - 1 ? cx + cw - xPos : stripH > 0 ? entry.area / stripH : 0;
         out.push({
           item: entry.item,
           rect: { x: xPos, y: cy, w: Math.max(itemW, 0), h: stripH },
@@ -717,7 +270,6 @@ function packSquarified<T>(
   return out;
 }
 
-// Exact Finviz matte color scale
 function getFinvizColor(pct: number): string {
   if (pct >= 3.0) return "#30cc5a";
   if (pct >= 1.5) return "#2f9e4f";
@@ -728,7 +280,10 @@ function getFinvizColor(pct: number): string {
   return "#f63538";
 }
 
-const COUNTRY_CALENDAR_DATA: Record<Top10Country, CalendarRow[]> = {
+const COUNTRY_CALENDAR_DATA: Record<
+  Top10Country,
+  { date: string; time: string; event: string; impact: "High" | "Medium"; forecast: string; previous: string }[]
+> = {
   "United States": [
     { date: "Dec 04", time: "22:30 KST", event: "Non-Farm Payrolls (NFP)", impact: "High", forecast: "+185K", previous: "+162K" },
     { date: "Dec 10", time: "22:30 KST", event: "US CPI Inflation (YoY)", impact: "High", forecast: "2.7%", previous: "2.6%" },
@@ -772,7 +327,14 @@ const COUNTRY_CALENDAR_DATA: Record<Top10Country, CalendarRow[]> = {
   ],
 };
 
-const GLOBAL_NEWS_ITEMS: NewsRow[] = [
+const GLOBAL_NEWS_ITEMS: {
+  id: string;
+  country: Top10Country;
+  title: string;
+  source: string;
+  time: string;
+  summary: string;
+}[] = [
   { id: "n1", country: "United States", title: "US 500 tech, financials, and energy react ahead of payrolls and CPI", source: "Global Wire", time: "10m ago", summary: "Large-cap US equities trade across semiconductor, banking, and energy themes." },
   { id: "n2", country: "China", title: "China services PMI and stimulus headlines shape Asia-Pacific trading", source: "Asia Desk", time: "22m ago", summary: "Hong Kong and mainland indices balance domestic demand and policy signals." },
   { id: "n3", country: "Japan", title: "Nikkei 225 exporters and chip equipment stocks watch currency moves", source: "Tokyo Desk", time: "31m ago", summary: "Tokyo Electron and Toyota respond to rate and export outlooks." },
@@ -797,6 +359,7 @@ const FX_RATES_USD: Record<string, number> = {
 
 export function MarketsExplorer() {
   const { tText } = useLanguage();
+  const searchParams = useSearchParams();
 
   const [activeTab, setActiveTab] = useState<MainTab>("markets");
   const [selectedIndex, setSelectedIndex] = useState<IndexId>("US500");
@@ -804,6 +367,10 @@ export function MarketsExplorer() {
   const [perfHorizon, setPerfHorizon] = useState<"1d" | "1w" | "1m">("1d");
   const [groupBySector, setGroupBySector] = useState<boolean>(true);
   const [hoveredStock, setHoveredStock] = useState<StockItem | null>(null);
+
+  // Screener Filters
+  const [sectorFilter, setSectorFilter] = useState<string>("ALL");
+  const [perfFilter, setPerfFilter] = useState<"ALL" | "GAINERS" | "LOSERS">("ALL");
 
   const [calendarCountry, setCalendarCountry] = useState<Top10Country | null>(null);
   const [countryFilterOpen, setCountryFilterOpen] = useState<boolean>(false);
@@ -846,25 +413,54 @@ export function MarketsExplorer() {
   const [entryPrice, setEntryPrice] = useState("100");
   const [stopLoss, setStopLoss] = useState("95");
 
+  // Sync sidebar ?view= query parameter with active tab
+  useEffect(() => {
+    const view = searchParams.get("view");
+    if (!view) return;
+    if (view === "heatmap") setActiveTab("markets");
+    else if (view === "global") {
+      setSelectedIndex("GLOBAL");
+      setActiveTab("global");
+    } else if (view === "screener") setActiveTab("screener");
+    else if (view === "watchlist") setActiveTab("watchlist");
+    else if (view === "charts") setActiveTab("charts");
+    else if (view === "calendar") setActiveTab("calendar");
+    else if (view === "news") setActiveTab("news");
+  }, [searchParams]);
+
   const getPct = (s: StockItem) =>
     perfHorizon === "1d" ? s.change1d : perfHorizon === "1w" ? s.change1w : s.change1m;
 
   const filteredStocks = useMemo(() => {
     const inIndex = ALL_STOCKS.filter((s) => s.indexes.includes(selectedIndex));
-    const basePool = inIndex.length > 0 ? inIndex : SP500_STOCKS;
+    let pool = inIndex.length > 0 ? inIndex : ALL_STOCKS;
 
-    if (!searchQuery.trim()) return basePool;
+    if (sectorFilter !== "ALL") {
+      pool = pool.filter((s) => s.sector === sectorFilter);
+    }
+    if (perfFilter === "GAINERS") {
+      pool = pool.filter((s) => getPct(s) > 0);
+    } else if (perfFilter === "LOSERS") {
+      pool = pool.filter((s) => getPct(s) < 0);
+    }
+
+    if (!searchQuery.trim()) return pool;
     const q = searchQuery.toLowerCase();
-    return basePool.filter(
+    return pool.filter(
       (s) =>
         s.symbol.toLowerCase().includes(q) ||
         s.name.toLowerCase().includes(q) ||
         s.sector.toLowerCase().includes(q) ||
         s.industry.toLowerCase().includes(q)
     );
-  }, [selectedIndex, searchQuery]);
+  }, [selectedIndex, sectorFilter, perfFilter, searchQuery, perfHorizon]);
 
-  // Full-bleed proportional sector + industry + stock treemap (zero empty slots)
+  const availableSectors = useMemo(() => {
+    const set = new Set<string>();
+    ALL_STOCKS.filter((s) => s.indexes.includes(selectedIndex)).forEach((s) => set.add(s.sector));
+    return ["ALL", ...Array.from(set)];
+  }, [selectedIndex]);
+
   const packedSectorTree = useMemo(() => {
     const bySector: Record<string, StockItem[]> = {};
     for (const s of filteredStocks) {
@@ -915,9 +511,7 @@ export function MarketsExplorer() {
   const hoveredPeers = useMemo(() => {
     if (!hoveredStock) return [];
     return filteredStocks
-      .filter(
-        (s) => s.sector === hoveredStock.sector && s.industry === hoveredStock.industry
-      )
+      .filter((s) => s.sector === hoveredStock.sector && s.industry === hoveredStock.industry)
       .sort((a, b) => b.weight - a.weight)
       .slice(0, 8);
   }, [hoveredStock, filteredStocks]);
@@ -933,16 +527,32 @@ export function MarketsExplorer() {
     setActiveTab("charts");
   };
 
+  const exportScreenerCsv = () => {
+    const header = "Ticker,Company,Sector,Industry,Last,ChangePct,RSI\n";
+    const rows = filteredStocks
+      .map(
+        (s) =>
+          `${s.symbol},"${s.name}",${s.sector},"${s.industry}",${s.price},${getPct(s)},${s.rsi}`
+      )
+      .join("\n");
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `orbistone-${selectedIndex.toLowerCase()}-screener.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const navTabs: { id: MainTab; label: string }[] = [
     { id: "markets", label: "Heat Map" },
-    { id: "watchlist", label: "My Watchlist" },
-    { id: "news", label: "News" },
-    { id: "analysis", label: "Analysis" },
-    { id: "charts", label: "Charts" },
-    { id: "technical", label: "Technical" },
-    { id: "tools", label: "Tools" },
-    { id: "calendar", label: "Economic Calendar" },
+    { id: "global", label: "Global Markets" },
     { id: "screener", label: "Stock Screener" },
+    { id: "watchlist", label: "My Watchlist" },
+    { id: "charts", label: "Charts" },
+    { id: "news", label: "News" },
+    { id: "calendar", label: "Economic Calendar" },
+    { id: "tools", label: "Tools" },
   ];
 
   const toolItems: { id: ToolSubTab; label: string }[] = [
@@ -1003,9 +613,9 @@ export function MarketsExplorer() {
   const activeIndexMeta = INDEX_OPTIONS.find((x) => x.id === selectedIndex)!;
 
   return (
-    <div className="relative space-y-1.5">
-      {/* Top Tab Bar */}
-      <div className="rounded-lg border border-slate-800/90 bg-[#091227] px-2 py-1.5">
+    <div className="relative space-y-2.5">
+      {/* Horizontal Sub-Navigation Toolbar */}
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1">
             {navTabs.map((tab) => (
@@ -1016,10 +626,10 @@ export function MarketsExplorer() {
                   setIndexDropdownOpen(false);
                   setActiveTab(tab.id);
                 }}
-                className={`whitespace-nowrap rounded px-2.5 py-1 text-xs font-semibold transition ${
+                className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                   activeTab === tab.id
-                    ? "bg-[#0284c7] text-white"
-                    : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
+                    ? "bg-[#2563EB] text-white"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 {tText(tab.label)}
@@ -1031,54 +641,54 @@ export function MarketsExplorer() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={tText("Search ticker...")}
-            className="w-44 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1 text-xs text-slate-200 placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+            placeholder={tText("Filter ticker, company, or sector...")}
+            className="w-56 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[#2563EB] focus:outline-none"
           />
         </div>
       </div>
 
-      {/* Finviz-Style Full-Bleed Treemap */}
+      {/* HEATMAP VIEW */}
       {activeTab === "markets" && (
         <div className="relative space-y-1.5">
-          {/* Minimal Index & Horizon Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#1a1d26] px-2.5 py-1.5">
-            <div className="relative flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+            <div className="relative flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setIndexDropdownOpen((prev) => !prev)}
-                className="flex items-center gap-2 rounded border border-slate-700 bg-[#12151c] px-3 py-1 text-xs font-bold text-white hover:border-sky-500"
+                className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1 text-xs font-bold text-[var(--text-primary)] hover:border-[#2563EB]"
               >
                 <span>{activeIndexMeta.label}</span>
-                <span className="text-[10px] text-slate-400">
+                <span className="text-[10px] text-[var(--text-secondary)]">
                   {indexDropdownOpen ? "▲" : "▼"}
                 </span>
               </button>
 
               {indexDropdownOpen && (
-                <div className="absolute left-0 top-9 z-50 max-h-80 w-56 overflow-y-auto rounded-lg border border-slate-700 bg-[#181b24] py-1 shadow-2xl">
+                <div className="absolute left-0 top-9 z-50 max-h-80 w-60 overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 shadow-2xl">
                   {INDEX_OPTIONS.map((idx) => (
                     <button
                       key={idx.id}
                       type="button"
                       onClick={() => {
                         setSelectedIndex(idx.id);
+                        setSectorFilter("ALL");
                         setIndexDropdownOpen(false);
                       }}
                       className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-xs transition ${
                         selectedIndex === idx.id
-                          ? "bg-sky-600/25 font-bold text-sky-300"
-                          : "text-slate-200 hover:bg-slate-800"
+                          ? "bg-[#2563EB] font-bold text-white"
+                          : "text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
                       }`}
                     >
                       <span>{idx.label}</span>
-                      <span className="text-[10px] text-slate-400">{idx.region}</span>
+                      <span className="text-[10px] opacity-75">{idx.region}</span>
                     </button>
                   ))}
                 </div>
               )}
 
-              <span className="text-[11px] text-slate-400">
-                {filteredStocks.length} stocks · Size represents market cap
+              <span className="text-[11px] text-[var(--text-secondary)]">
+                {filteredStocks.length} constituents · Market cap weighted
               </span>
             </div>
 
@@ -1086,27 +696,26 @@ export function MarketsExplorer() {
               <select
                 value={perfHorizon}
                 onChange={(e) => setPerfHorizon(e.target.value as "1d" | "1w" | "1m")}
-                className="rounded border border-slate-700 bg-[#12151c] px-2 py-1 text-xs font-semibold text-slate-200"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]"
               >
-                <option value="1d">1D</option>
-                <option value="1w">1W</option>
-                <option value="1m">1M</option>
+                <option value="1d">1D Performance</option>
+                <option value="1w">1W Performance</option>
+                <option value="1m">1M Performance</option>
               </select>
 
               <button
                 type="button"
                 onClick={() => setGroupBySector(!groupBySector)}
-                className="rounded border border-slate-700 bg-[#12151c] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-sky-500"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:border-[#2563EB]"
               >
                 {groupBySector ? "Sectors ✓" : "Flat"}
               </button>
             </div>
           </div>
 
-          {/* Full-Bleed Charcoal Treemap Canvas */}
           <div
             onMouseLeave={() => setHoveredStock(null)}
-            className="relative h-[680px] w-full overflow-hidden rounded-lg border border-[#2a2e39] bg-[#1a1d26] p-1"
+            className="relative h-[680px] w-full overflow-hidden rounded-xl border border-[#2a2e39] bg-[#1a1d26] p-1"
           >
             {groupBySector ? (
               <div className="relative h-full w-full">
@@ -1125,12 +734,10 @@ export function MarketsExplorer() {
                       className="absolute box-border overflow-hidden"
                     >
                       <div className="relative h-full w-full overflow-hidden bg-[#1a1d26]">
-                        {/* Sector Title Strip */}
                         <div className="flex h-[15px] items-center bg-[#1a1d26] px-1 text-[9.5px] font-extrabold uppercase tracking-wide text-slate-200">
                           <span className="truncate">{sector}</span>
                         </div>
 
-                        {/* Nested Sub-Industries */}
                         <div className="relative h-[calc(100%-15px)] w-full">
                           {industries.map(({ industry, rect: iRect, stocks }) => {
                             const isHoveredInd =
@@ -1151,9 +758,7 @@ export function MarketsExplorer() {
                               >
                                 <div
                                   className={`relative h-full w-full overflow-hidden ${
-                                    isHoveredInd
-                                      ? "ring-2 ring-inset ring-[#facc15] z-20"
-                                      : ""
+                                    isHoveredInd ? "z-20 ring-2 ring-inset ring-[#facc15]" : ""
                                   }`}
                                 >
                                   {showIndHeader && (
@@ -1291,22 +896,19 @@ export function MarketsExplorer() {
               </div>
             )}
 
-            {/* Finviz-Style Hover Card with Industry Peers */}
             {hoveredStock && (
-              <div className="pointer-events-none absolute right-3 top-3 z-40 w-72 rounded border border-slate-600 bg-[#1a1e29]/95 p-3 text-xs text-slate-200 shadow-2xl backdrop-blur">
+              <div className="pointer-events-none absolute right-3 top-3 z-40 w-72 rounded-xl border border-slate-600 bg-[#1a1e29]/95 p-3 text-xs text-slate-200 shadow-2xl backdrop-blur">
                 <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#facc15]">
-                  {hoveredStock.sector} - {hoveredStock.industry}
+                  {hoveredStock.sector} · {hoveredStock.industry}
                 </div>
                 <div className="mb-2 flex items-baseline justify-between border-b border-slate-700 pb-2">
                   <div>
-                    <div className="text-base font-extrabold text-white">
-                      {hoveredStock.symbol}
-                    </div>
+                    <div className="text-base font-extrabold text-white">{hoveredStock.symbol}</div>
                     <div className="text-[11px] text-slate-400">{hoveredStock.name}</div>
                   </div>
                   <div className="text-right font-mono">
                     <div className="text-sm font-bold text-white">
-                      {hoveredStock.price.toFixed(2)}
+                      {hoveredStock.price.toLocaleString()}
                     </div>
                     <div
                       className={`text-xs font-bold ${
@@ -1331,7 +933,7 @@ export function MarketsExplorer() {
                         }`}
                       >
                         <span>{peer.symbol}</span>
-                        <span>{peer.price.toFixed(2)}</span>
+                        <span>{peer.price.toLocaleString()}</span>
                         <span className={pPct >= 0 ? "text-[#30cc5a]" : "text-[#f63538]"}>
                           {pPct >= 0 ? "+" : ""}
                           {pPct.toFixed(2)}%
@@ -1344,64 +946,208 @@ export function MarketsExplorer() {
             )}
           </div>
 
-          {/* Finviz Exact Bottom Color Scale */}
           <div className="flex items-center justify-end gap-0.5 text-[10px] font-bold text-white">
-            <span className="bg-[#f63538] px-2 py-0.5">-3%</span>
+            <span className="rounded-l bg-[#f63538] px-2 py-0.5">-3%</span>
             <span className="bg-[#bf4045] px-2 py-0.5">-2%</span>
             <span className="bg-[#8b444e] px-2 py-0.5">-1%</span>
             <span className="bg-[#414554] px-2 py-0.5">0%</span>
             <span className="bg-[#35764e] px-2 py-0.5">+1%</span>
             <span className="bg-[#2f9e4f] px-2 py-0.5">+2%</span>
-            <span className="bg-[#30cc5a] px-2 py-0.5">+3%</span>
+            <span className="rounded-r bg-[#30cc5a] px-2 py-0.5">+3%</span>
           </div>
         </div>
       )}
 
-      {/* News Tab */}
-      {activeTab === "news" && (
-        <Card className="border-slate-800 bg-[#091227] p-4 text-xs text-slate-200">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-white">
-                {selectedNewsCountry === "All"
-                  ? tText("Global Market News")
-                  : `${selectedNewsCountry} ${tText("News")}`}
-              </span>
-              {selectedNewsCountry !== "All" && (
+      {/* GLOBAL MARKETS OVERVIEW */}
+      {activeTab === "global" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {INDEX_OPTIONS.map((idx) => {
+              const isPos = idx.chg.startsWith("+");
+              return (
                 <button
+                  key={idx.id}
                   type="button"
-                  onClick={() => setSelectedNewsCountry("All")}
-                  className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-sky-300 hover:text-white"
+                  onClick={() => {
+                    setSelectedIndex(idx.id);
+                    setActiveTab("markets");
+                  }}
+                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left transition hover:border-[#2563EB]"
                 >
-                  All Global
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[var(--text-primary)]">{idx.label}</span>
+                    <span className="text-[11px] text-[var(--text-secondary)]">{idx.region}</span>
+                  </div>
+                  <div className="mt-2 flex items-baseline justify-between font-mono">
+                    <span className="text-lg font-extrabold text-[var(--text-primary)]">
+                      {idx.level}
+                    </span>
+                    <span
+                      className={`text-xs font-bold ${
+                        isPos ? "text-[#16A34A]" : "text-[#DC2626]"
+                      }`}
+                    >
+                      {idx.chg}
+                    </span>
+                  </div>
                 </button>
-              )}
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* STOCK SCREENER (Filter Sidebar + Results Table + CSV Export) */}
+      {activeTab === "screener" && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
+          <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-xs lg:col-span-1">
+            <h2 className="font-bold uppercase tracking-wider text-[#2563EB]">Screener Filters</h2>
+            <div>
+              <label className="text-[11px] font-medium text-[var(--text-secondary)]">
+                Benchmark Index
+              </label>
+              <select
+                value={selectedIndex}
+                onChange={(e) => {
+                  setSelectedIndex(e.target.value as IndexId);
+                  setSectorFilter("ALL");
+                }}
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-2 text-[var(--text-primary)]"
+              >
+                {INDEX_OPTIONS.map((idx) => (
+                  <option key={idx.id} value={idx.id}>
+                    {idx.label} ({idx.region})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-medium text-[var(--text-secondary)]">Sector</label>
+              <select
+                value={sectorFilter}
+                onChange={(e) => setSectorFilter(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-2 text-[var(--text-primary)]"
+              >
+                {availableSectors.map((sec) => (
+                  <option key={sec} value={sec}>
+                    {sec}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-medium text-[var(--text-secondary)]">
+                Performance Direction
+              </label>
+              <select
+                value={perfFilter}
+                onChange={(e) => setPerfFilter(e.target.value as "ALL" | "GAINERS" | "LOSERS")}
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-2 text-[var(--text-primary)]"
+              >
+                <option value="ALL">All Movers</option>
+                <option value="GAINERS">Advancers (&gt; 0%)</option>
+                <option value="LOSERS">Decliners (&lt; 0%)</option>
+              </select>
             </div>
 
             <button
               type="button"
+              onClick={exportScreenerCsv}
+              className="w-full rounded-lg bg-[#2563EB] py-2 font-semibold text-white hover:bg-blue-500"
+            >
+              Export CSV ({filteredStocks.length})
+            </button>
+          </div>
+
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 lg:col-span-3">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                {activeIndexMeta.label} Screening Results ({filteredStocks.length})
+              </h2>
+              <span className="text-xs text-[var(--text-secondary)]">
+                Click any row to launch interactive chart
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                  <tr>
+                    <th className="py-2">Ticker</th>
+                    <th className="py-2">Company</th>
+                    <th className="py-2">Sector</th>
+                    <th className="py-2">Industry</th>
+                    <th className="py-2 text-right">Last</th>
+                    <th className="py-2 text-right">Change</th>
+                    <th className="py-2 text-right">RSI (14)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)] text-[var(--text-primary)]">
+                  {filteredStocks.map((s) => {
+                    const pct = getPct(s);
+                    return (
+                      <tr
+                        key={s.id}
+                        onClick={() => openChart(s.tvSymbol)}
+                        className="cursor-pointer hover:bg-[var(--bg-muted)]"
+                      >
+                        <td className="py-2.5 font-bold text-[#2563EB]">{s.symbol}</td>
+                        <td className="py-2.5 font-medium">{s.name}</td>
+                        <td className="py-2.5 text-[var(--text-secondary)]">{s.sector}</td>
+                        <td className="py-2.5 text-[var(--text-secondary)]">{s.industry}</td>
+                        <td className="py-2.5 text-right font-mono">{s.price.toLocaleString()}</td>
+                        <td
+                          className={`py-2.5 text-right font-mono font-semibold ${
+                            pct >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"
+                          }`}
+                        >
+                          {pct >= 0 ? "+" : ""}
+                          {pct.toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 text-right font-mono">{s.rsi}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* NEWS */}
+      {activeTab === "news" && (
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-xs">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-bold text-[var(--text-primary)]">
+              {selectedNewsCountry === "All"
+                ? tText("Global Market News")
+                : `${selectedNewsCountry} ${tText("News")}`}
+            </span>
+
+            <button
+              type="button"
               onClick={() => setCountryFilterOpen((prev) => !prev)}
-              title="Filter by Top 10 Countries"
               className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                 countryFilterOpen || selectedNewsCountry !== "All"
-                  ? "border-sky-500 bg-sky-600 text-white"
-                  : "border-slate-700 bg-[#060e21] text-slate-200 hover:border-sky-500"
+                  ? "border-[#2563EB] bg-[#2563EB] text-white"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-primary)]"
               }`}
             >
-              <span>🌐</span>
-              <span>Top 10</span>
+              <span>🌐 Top 10 Economies</span>
             </button>
           </div>
 
           {countryFilterOpen && (
-            <div className="mb-4 flex flex-wrap gap-1.5 rounded-lg border border-slate-800 bg-[#060e21] p-2.5">
+            <div className="mb-4 flex flex-wrap gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-2.5">
               <button
                 type="button"
                 onClick={() => setSelectedNewsCountry("All")}
-                className={`rounded px-2.5 py-1 text-xs font-semibold ${
+                className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
                   selectedNewsCountry === "All"
-                    ? "bg-sky-600 text-white"
-                    : "bg-[#091227] text-slate-300 hover:text-white"
+                    ? "bg-[#2563EB] text-white"
+                    : "bg-[var(--bg-surface)] text-[var(--text-primary)]"
                 }`}
               >
                 Global All
@@ -1411,10 +1157,10 @@ export function MarketsExplorer() {
                   key={c}
                   type="button"
                   onClick={() => setSelectedNewsCountry(c)}
-                  className={`rounded px-2.5 py-1 text-xs font-semibold ${
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
                     selectedNewsCountry === c
-                      ? "bg-sky-600 text-white"
-                      : "bg-[#091227] text-slate-300 hover:text-white"
+                      ? "bg-[#2563EB] text-white"
+                      : "bg-[var(--bg-surface)] text-[var(--text-primary)]"
                   }`}
                 >
                   {c}
@@ -1427,27 +1173,27 @@ export function MarketsExplorer() {
             {visibleNews.map((n) => (
               <div
                 key={n.id}
-                className="rounded-lg border border-slate-800 bg-[#060e21] p-3.5"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-3.5"
               >
-                <div className="mb-1 flex items-center gap-2 text-[11px] text-slate-400">
-                  <span className="font-semibold text-sky-400">{n.country}</span>
+                <div className="mb-1 flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+                  <span className="font-semibold text-[#2563EB]">{n.country}</span>
                   <span>•</span>
                   <span>{n.source}</span>
                   <span>•</span>
                   <span>{n.time}</span>
                 </div>
-                <div className="mb-1 text-sm font-bold text-white">{n.title}</div>
-                <p className="text-slate-400">{n.summary}</p>
+                <div className="mb-1 text-sm font-bold text-[var(--text-primary)]">{n.title}</div>
+                <p className="text-[var(--text-secondary)]">{n.summary}</p>
               </div>
             ))}
           </div>
-        </Card>
+        </div>
       )}
 
-      {/* Economic Calendar */}
+      {/* ECONOMIC CALENDAR */}
       {activeTab === "calendar" && (
-        <Card className="border-slate-800 bg-[#091227] p-4 text-xs text-slate-200">
-          <div className="mb-3 text-xs font-bold text-white">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-xs">
+          <div className="mb-3 text-sm font-bold text-[var(--text-primary)]">
             {tText("Select a country to view economic calendar")}
           </div>
 
@@ -1459,8 +1205,8 @@ export function MarketsExplorer() {
                 onClick={() => setCalendarCountry(c)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   calendarCountry === c
-                    ? "bg-sky-600 text-white"
-                    : "border border-slate-800 bg-[#060e21] text-slate-300 hover:text-white"
+                    ? "bg-[#2563EB] text-white"
+                    : "border border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-primary)]"
                 }`}
               >
                 {c}
@@ -1469,13 +1215,13 @@ export function MarketsExplorer() {
           </div>
 
           {!calendarCountry ? (
-            <div className="rounded-lg border border-dashed border-slate-800 bg-[#060e21] p-6 text-center text-slate-400">
-              Choose a country above to see its upcoming economic calendar data.
+            <div className="rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-muted)] p-6 text-center text-[var(--text-secondary)]">
+              Choose a country above to inspect scheduled macroeconomic releases.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 text-slate-400">
+                <thead className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
                   <tr>
                     <th className="py-2">Date</th>
                     <th className="py-2">Time</th>
@@ -1485,47 +1231,43 @@ export function MarketsExplorer() {
                     <th className="py-2 text-right">Previous</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/80">
+                <tbody className="divide-y divide-[var(--border-subtle)]">
                   {COUNTRY_CALENDAR_DATA[calendarCountry].map((row, i) => (
                     <tr key={i}>
-                      <td className="py-2.5 font-mono text-slate-300">{row.date}</td>
-                      <td className="py-2.5 font-mono text-slate-400">{row.time}</td>
-                      <td className="py-2.5 font-semibold text-white">{row.event}</td>
+                      <td className="py-2.5 font-mono">{row.date}</td>
+                      <td className="py-2.5 font-mono text-[var(--text-secondary)]">{row.time}</td>
+                      <td className="py-2.5 font-semibold text-[var(--text-primary)]">{row.event}</td>
                       <td className="py-2.5">
-                        <span
-                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                            row.impact === "High"
-                              ? "bg-rose-500/20 text-rose-300"
-                              : "bg-amber-500/20 text-amber-300"
-                          }`}
-                        >
+                        <span className="rounded bg-[#DC2626]/15 px-2 py-0.5 text-[10px] font-bold text-[#DC2626]">
                           {row.impact}
                         </span>
                       </td>
-                      <td className="py-2.5 text-right font-mono text-sky-300">{row.forecast}</td>
-                      <td className="py-2.5 text-right font-mono text-slate-400">{row.previous}</td>
+                      <td className="py-2.5 text-right font-mono text-[#2563EB]">{row.forecast}</td>
+                      <td className="py-2.5 text-right font-mono text-[var(--text-secondary)]">
+                        {row.previous}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-        </Card>
+        </div>
       )}
 
-      {/* Tools Tab */}
+      {/* TOOLS */}
       {activeTab === "tools" && (
-        <Card className="border-slate-800 bg-[#091227] p-4 text-xs text-slate-200">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-xs">
           <div className="mb-4 flex flex-wrap gap-1.5">
             {toolItems.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTool(t.id)}
-                className={`rounded px-3 py-1.5 font-semibold ${
+                className={`rounded-lg px-3 py-1.5 font-semibold ${
                   activeTool === t.id
-                    ? "bg-sky-600 text-white"
-                    : "bg-[#060e21] text-slate-300 hover:text-white"
+                    ? "bg-[#2563EB] text-white"
+                    : "bg-[var(--bg-muted)] text-[var(--text-primary)]"
                 }`}
               >
                 {tText(t.label)}
@@ -1539,12 +1281,12 @@ export function MarketsExplorer() {
                 type="number"
                 value={fxAmount}
                 onChange={(e) => setFxAmount(e.target.value)}
-                className="w-32 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-32 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
               <select
                 value={fxFrom}
                 onChange={(e) => setFxFrom(e.target.value)}
-                className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               >
                 {Object.keys(FX_RATES_USD).map((c) => (
                   <option key={c} value={c}>
@@ -1556,7 +1298,7 @@ export function MarketsExplorer() {
               <select
                 value={fxTo}
                 onChange={(e) => setFxTo(e.target.value)}
-                className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               >
                 {Object.keys(FX_RATES_USD).map((c) => (
                   <option key={c} value={c}>
@@ -1564,7 +1306,7 @@ export function MarketsExplorer() {
                   </option>
                 ))}
               </select>
-              <span className="font-bold text-emerald-400">
+              <span className="font-mono font-bold text-[#16A34A]">
                 {convertedFx.toLocaleString(undefined, { maximumFractionDigits: 2 })} {fxTo}
               </span>
             </div>
@@ -1575,7 +1317,7 @@ export function MarketsExplorer() {
               <select
                 value={pipPair}
                 onChange={(e) => setPipPair(e.target.value)}
-                className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               >
                 <option value="EUR/USD">EUR/USD</option>
                 <option value="GBP/USD">GBP/USD</option>
@@ -1586,9 +1328,11 @@ export function MarketsExplorer() {
                 step="0.1"
                 value={pipLots}
                 onChange={(e) => setPipLots(e.target.value)}
-                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
-              <span className="font-bold text-emerald-400">${pipValueUsd.toFixed(2)} / pip</span>
+              <span className="font-mono font-bold text-[#16A34A]">
+                ${pipValueUsd.toFixed(2)} / pip
+              </span>
             </div>
           )}
 
@@ -1598,16 +1342,16 @@ export function MarketsExplorer() {
                 type="number"
                 value={marginPositionUsd}
                 onChange={(e) => setMarginPositionUsd(e.target.value)}
-                className="w-36 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-36 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
               <input
                 type="number"
                 value={marginLeverage}
                 onChange={(e) => setMarginLeverage(e.target.value)}
-                className="w-24 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
-              <span className="font-bold text-sky-400">
-                Margin: ${requiredMargin.toFixed(2)}
+              <span className="font-mono font-bold text-[#2563EB]">
+                Required Margin: ${requiredMargin.toFixed(2)}
               </span>
             </div>
           )}
@@ -1617,7 +1361,7 @@ export function MarketsExplorer() {
               <select
                 value={profitSide}
                 onChange={(e) => setProfitSide(e.target.value as "buy" | "sell")}
-                className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               >
                 <option value="buy">Buy</option>
                 <option value="sell">Sell</option>
@@ -1627,22 +1371,22 @@ export function MarketsExplorer() {
                 step="0.0001"
                 value={profitOpen}
                 onChange={(e) => setProfitOpen(e.target.value)}
-                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
               <input
                 type="number"
                 step="0.0001"
                 value={profitClose}
                 onChange={(e) => setProfitClose(e.target.value)}
-                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
               <input
                 type="number"
                 value={profitUnits}
                 onChange={(e) => setProfitUnits(e.target.value)}
-                className="w-32 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-32 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
-              <span className="font-bold text-emerald-400">
+              <span className="font-mono font-bold text-[#16A34A]">
                 P&amp;L: {tradeProfit >= 0 ? "+" : ""}${tradeProfit.toFixed(2)}
               </span>
             </div>
@@ -1655,29 +1399,29 @@ export function MarketsExplorer() {
                   type="number"
                   value={pivotHigh}
                   onChange={(e) => setPivotHigh(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                  className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
                 />
                 <input
                   type="number"
                   value={pivotLow}
                   onChange={(e) => setPivotLow(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                  className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
                 />
                 <input
                   type="number"
                   value={pivotClose}
                   onChange={(e) => setPivotClose(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                  className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
                 />
               </div>
-              <div className="grid grid-cols-7 gap-2 rounded border border-slate-800 bg-[#060e21] p-2.5 text-center font-mono">
+              <div className="grid grid-cols-7 gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-2.5 text-center font-mono">
                 <div>S3: {s3.toFixed(2)}</div>
                 <div>S2: {s2.toFixed(2)}</div>
                 <div>S1: {s1.toFixed(2)}</div>
-                <div className="text-sky-400">PP: {pp.toFixed(2)}</div>
-                <div className="text-emerald-400">R1: {r1.toFixed(2)}</div>
-                <div className="text-emerald-400">R2: {r2.toFixed(2)}</div>
-                <div className="text-emerald-400">R3: {r3.toFixed(2)}</div>
+                <div className="text-[#2563EB]">PP: {pp.toFixed(2)}</div>
+                <div className="text-[#16A34A]">R1: {r1.toFixed(2)}</div>
+                <div className="text-[#16A34A]">R2: {r2.toFixed(2)}</div>
+                <div className="text-[#16A34A]">R3: {r3.toFixed(2)}</div>
               </div>
             </div>
           )}
@@ -1689,28 +1433,28 @@ export function MarketsExplorer() {
                   type="number"
                   value={fibHigh}
                   onChange={(e) => setFibHigh(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                  className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
                 />
                 <input
                   type="number"
                   value={fibLow}
                   onChange={(e) => setFibLow(e.target.value)}
-                  className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                  className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
                 />
                 <select
                   value={fibTrend}
                   onChange={(e) => setFibTrend(e.target.value as "up" | "down")}
-                  className="rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
                 >
                   <option value="up">Uptrend</option>
                   <option value="down">Downtrend</option>
                 </select>
               </div>
-              <div className="grid grid-cols-7 gap-2 rounded border border-slate-800 bg-[#060e21] p-2.5 text-center font-mono">
+              <div className="grid grid-cols-7 gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-2.5 text-center font-mono">
                 {fibLevels.map((f) => (
                   <div key={f.pct}>
-                    <div className="text-slate-400">{f.pct}</div>
-                    <div className="text-sky-400">{f.price.toFixed(2)}</div>
+                    <div className="text-[var(--text-secondary)]">{f.pct}</div>
+                    <div className="text-[#2563EB]">{f.price.toFixed(2)}</div>
                   </div>
                 ))}
               </div>
@@ -1723,27 +1467,27 @@ export function MarketsExplorer() {
                 type="number"
                 value={compInitial}
                 onChange={(e) => setCompInitial(e.target.value)}
-                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
               <input
                 type="number"
                 value={compMonthly}
                 onChange={(e) => setCompMonthly(e.target.value)}
-                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
               <input
                 type="number"
                 value={compRate}
                 onChange={(e) => setCompRate(e.target.value)}
-                className="w-24 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
               <input
                 type="number"
                 value={compYears}
                 onChange={(e) => setCompYears(e.target.value)}
-                className="w-24 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
-              <span className="font-bold text-emerald-400">
+              <span className="font-mono font-bold text-[#16A34A]">
                 FV: ${futureValue.toLocaleString(undefined, { maximumFractionDigits: 2 })}
               </span>
             </div>
@@ -1755,118 +1499,72 @@ export function MarketsExplorer() {
                 type="number"
                 value={accountSize}
                 onChange={(e) => setAccountSize(e.target.value)}
-                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
               <input
                 type="number"
                 step="0.1"
                 value={riskPct}
                 onChange={(e) => setRiskPct(e.target.value)}
-                className="w-24 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
               <input
                 type="number"
                 value={entryPrice}
                 onChange={(e) => setEntryPrice(e.target.value)}
-                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
               <input
                 type="number"
                 value={stopLoss}
                 onChange={(e) => setStopLoss(e.target.value)}
-                className="w-28 rounded border border-slate-800 bg-[#060e21] px-2.5 py-1.5 text-white"
+                className="w-28 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5"
               />
-              <span className="font-bold text-emerald-400">
+              <span className="font-mono font-bold text-[#16A34A]">
                 Risk: ${riskDollars.toFixed(2)} · Shares: {positionShares}
               </span>
             </div>
           )}
-        </Card>
+        </div>
       )}
 
+      {/* CHARTS */}
       {activeTab === "charts" && (
-        <div className="w-full overflow-hidden rounded-xl border border-slate-800 bg-[#060d1f]">
+        <div className="w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
           <TradingViewAdvancedWidget symbol={selectedTvSymbol} height={760} />
         </div>
       )}
 
+      {/* WATCHLIST */}
       {activeTab === "watchlist" && (
-        <Card className="border-slate-800 bg-[#091227] p-4">
-          <h2 className="mb-3 text-sm font-bold text-white">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <h2 className="mb-3 text-sm font-bold text-[var(--text-primary)]">
             {tText("My Watchlist")} ({watchlist.length})
           </h2>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {watchlist.map((sym) => (
               <div
                 key={sym}
-                className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#060e21] px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-2 text-xs"
               >
                 <button
                   type="button"
                   onClick={() => openChart(sym)}
-                  className="font-bold text-sky-400 hover:underline"
+                  className="font-bold text-[#2563EB] hover:underline"
                 >
                   {sym}
                 </button>
                 <button
                   type="button"
                   onClick={() => setWatchlist((prev) => prev.filter((x) => x !== sym))}
-                  className="text-[11px] text-slate-400 hover:text-rose-400"
+                  className="text-[11px] text-[var(--text-secondary)] hover:text-[#DC2626]"
                 >
                   Remove
                 </button>
               </div>
             ))}
           </div>
-        </Card>
-      )}
-
-      {(activeTab === "technical" || activeTab === "screener" || activeTab === "analysis") && (
-        <Card className="border-slate-800 bg-[#091227] p-4">
-          <h2 className="mb-3 text-sm font-bold text-white">
-            {activeIndexMeta.label} ({filteredStocks.length})
-          </h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-800 text-slate-400">
-                <tr>
-                  <th className="py-2">Ticker</th>
-                  <th className="py-2">Company</th>
-                  <th className="py-2">Sector</th>
-                  <th className="py-2 text-right">Last</th>
-                  <th className="py-2 text-right">Change</th>
-                  <th className="py-2 text-right">RSI</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/80 text-slate-200">
-                {filteredStocks.slice(0, 120).map((s) => {
-                  const pct = getPct(s);
-                  return (
-                    <tr
-                      key={s.id}
-                      onClick={() => openChart(s.tvSymbol)}
-                      className="cursor-pointer hover:bg-slate-800/50"
-                    >
-                      <td className="py-2 font-bold text-sky-400">{s.symbol}</td>
-                      <td className="py-2">{s.name}</td>
-                      <td className="py-2 text-slate-400">{s.sector}</td>
-                      <td className="py-2 text-right font-mono">{s.price.toLocaleString()}</td>
-                      <td
-                        className={`py-2 text-right font-semibold ${
-                          pct >= 0 ? "text-emerald-400" : "text-rose-400"
-                        }`}
-                      >
-                        {pct >= 0 ? "+" : ""}
-                        {pct.toFixed(2)}%
-                      </td>
-                      <td className="py-2 text-right font-mono">{s.rsi}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        </div>
       )}
     </div>
   );

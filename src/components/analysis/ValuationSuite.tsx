@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { OrbistoneNav } from "@/components/layout/OrbistoneNav";
 import { Card } from "@/components/ui/Card";
 import { MetricTile } from "@/components/ui/MetricTile";
 import { DataSourceTag } from "@/components/ui/DataSourceTag";
@@ -168,37 +167,85 @@ export function ValuationSuite() {
     [rfPct, beta, erpPct, kdPct, taxPct, equityM, debtM]
   );
 
-  const effectiveDiscountRatePct = overrideWacc
-    ? manualWaccPct
-    : waccResult.waccPct;
+  const effectiveDiscountRatePct = overrideWacc ? manualWaccPct : waccResult.waccPct;
 
-  const dcfResult = useMemo(() => {
-    const parsedRates = growthCsv
+  const parsedRates = useMemo(() => {
+    const rates = growthCsv
       .split(",")
       .map((s) => Number(s.trim()))
       .filter((n) => Number.isFinite(n));
+    return rates.length > 0 ? rates : [5];
+  }, [growthCsv]);
 
-    return runDcfValuation({
-      baseFreeCashFlow: baseFcfM,
-      projectionYears: years,
-      growthRatesPct: parsedRates.length > 0 ? parsedRates : [5],
-      discountRateWaccPct: effectiveDiscountRatePct,
+  const dcfResult = useMemo(
+    () =>
+      runDcfValuation({
+        baseFreeCashFlow: baseFcfM,
+        projectionYears: years,
+        growthRatesPct: parsedRates,
+        discountRateWaccPct: effectiveDiscountRatePct,
+        terminalMethod,
+        terminalGrowthRatePct: termGrowthPct,
+        exitEvToEbitdaMultiple: exitMultiple,
+        terminalEbitda: terminalEbitdaM,
+        netDebt: netDebtM,
+        cashAndEquivalents: cashM,
+        sharesOutstanding: sharesM,
+        currentSharePrice: currentPrice,
+      }),
+    [
+      baseFcfM,
+      years,
+      parsedRates,
+      effectiveDiscountRatePct,
       terminalMethod,
-      terminalGrowthRatePct: termGrowthPct,
-      exitEvToEbitdaMultiple: exitMultiple,
-      terminalEbitda: terminalEbitdaM,
-      netDebt: netDebtM,
-      cashAndEquivalents: cashM,
-      sharesOutstanding: sharesM,
-      currentSharePrice: currentPrice,
-    });
+      termGrowthPct,
+      exitMultiple,
+      terminalEbitdaM,
+      netDebtM,
+      cashM,
+      sharesM,
+      currentPrice,
+    ]
+  );
+
+  const sensitivityMatrix = useMemo(() => {
+    const waccSteps = [-1.0, -0.5, 0, 0.5, 1.0].map((d) =>
+      Number((effectiveDiscountRatePct + d).toFixed(2))
+    );
+    const gSteps = [-0.5, -0.25, 0, 0.25, 0.5].map((d) =>
+      Number((termGrowthPct + d).toFixed(2))
+    );
+
+    return {
+      waccSteps,
+      gSteps,
+      grid: waccSteps.map((w) =>
+        gSteps.map((g) => {
+          const res = runDcfValuation({
+            baseFreeCashFlow: baseFcfM,
+            projectionYears: years,
+            growthRatesPct: parsedRates,
+            discountRateWaccPct: Math.max(w, g + 1.0),
+            terminalMethod: "PERPETUITY",
+            terminalGrowthRatePct: g,
+            exitEvToEbitdaMultiple: exitMultiple,
+            terminalEbitda: terminalEbitdaM,
+            netDebt: netDebtM,
+            cashAndEquivalents: cashM,
+            sharesOutstanding: sharesM,
+            currentSharePrice: currentPrice,
+          });
+          return res.impliedSharePrice;
+        })
+      ),
+    };
   }, [
+    effectiveDiscountRatePct,
+    termGrowthPct,
     baseFcfM,
     years,
-    growthCsv,
-    effectiveDiscountRatePct,
-    terminalMethod,
-    termGrowthPct,
+    parsedRates,
     exitMultiple,
     terminalEbitdaM,
     netDebtM,
@@ -211,7 +258,7 @@ export function ValuationSuite() {
     {
       key: "year",
       header: "Year",
-      render: (row) => <span className="font-semibold text-white">Y{row.year}</span>,
+      render: (row) => <span className="font-semibold">Y{row.year}</span>,
     },
     {
       key: "growth",
@@ -237,7 +284,7 @@ export function ValuationSuite() {
       header: "PV of FCF ($M)",
       align: "right",
       render: (row) => (
-        <span className="font-semibold text-white">
+        <span className="font-semibold">
           {row.presentValueFcf.toLocaleString(undefined, { maximumFractionDigits: 0 })}
         </span>
       ),
@@ -248,13 +295,13 @@ export function ValuationSuite() {
 
   return (
     <div className="space-y-6">
-<Card
+      <Card
         title="Valuation & Discount Rate Workbench"
-        subtitle="Configure WACC inputs and run multi-year DCF intrinsic value modeling"
-        action={<DataSourceTag origin="DEMO" label="Model Inputs" />}
+        subtitle="Hypothetical / forecast DCF intrinsic valuation with CAPM WACC and sensitivity matrix"
+        action={<DataSourceTag origin="DEMO" label="Model Assumptions" />}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-xs font-medium text-slate-500">Presets:</span>
+          <span className="mr-1 text-xs font-medium text-[var(--text-secondary)]">Presets:</span>
           {PRESETS.map((p) => (
             <button
               key={p.symbol}
@@ -262,8 +309,8 @@ export function ValuationSuite() {
               onClick={() => applyPreset(p.symbol)}
               className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 selectedPreset === p.symbol
-                  ? "border-blue-600 bg-blue-600 text-white"
-                  : "border-slate-800/85 bg-[#091227]/95 text-slate-200 hover:bg-[#060e21]"
+                  ? "border-[#2563EB] bg-[#2563EB] text-white"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-primary)]"
               }`}
             >
               {p.label}
@@ -305,79 +352,79 @@ export function ValuationSuite() {
         <Card title="WACC Calculator" subtitle="Weighted Average Cost of Capital">
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
-              <label className="block font-medium text-slate-200">Risk-Free Rate (%)</label>
+              <label className="block font-medium">Risk-Free Rate (%)</label>
               <input
                 type="number"
                 step="0.01"
                 value={rfPct}
                 onChange={(e) => setRfPct(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Beta (β)</label>
+              <label className="block font-medium">Beta (β)</label>
               <input
                 type="number"
                 step="0.01"
                 value={beta}
                 onChange={(e) => setBeta(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Equity Risk Premium (%)</label>
+              <label className="block font-medium">Equity Risk Premium (%)</label>
               <input
                 type="number"
                 step="0.05"
                 value={erpPct}
                 onChange={(e) => setErpPct(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Pre-Tax Cost of Debt (%)</label>
+              <label className="block font-medium">Pre-Tax Cost of Debt (%)</label>
               <input
                 type="number"
                 step="0.05"
                 value={kdPct}
                 onChange={(e) => setKdPct(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Effective Tax Rate (%)</label>
+              <label className="block font-medium">Effective Tax Rate (%)</label>
               <input
                 type="number"
                 step="0.1"
                 value={taxPct}
                 onChange={(e) => setTaxPct(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Equity Weight / Debt Weight</label>
-              <div className="tabular-nums mt-1 rounded-lg border border-slate-100 bg-[#060e21] px-3 py-1.5 font-medium text-slate-800">
+              <label className="block font-medium">Equity Weight / Debt Weight</label>
+              <div className="tabular-nums mt-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5 font-medium">
                 {waccResult.equityWeightPct.toFixed(1)}% / {waccResult.debtWeightPct.toFixed(1)}%
               </div>
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Equity Value ($M)</label>
+              <label className="block font-medium">Equity Value ($M)</label>
               <input
                 type="number"
                 step="1000"
                 value={equityM}
                 onChange={(e) => setEquityM(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Total Debt ($M)</label>
+              <label className="block font-medium">Total Debt ($M)</label>
               <input
                 type="number"
                 step="1000"
                 value={debtM}
                 onChange={(e) => setDebtM(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
           </div>
@@ -386,52 +433,52 @@ export function ValuationSuite() {
         <Card title="DCF Valuation Model" subtitle="Free cash flow discounting & terminal value">
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
-              <label className="block font-medium text-slate-200">Base FCF ($M)</label>
+              <label className="block font-medium">Base FCF ($M)</label>
               <input
                 type="number"
                 step="500"
                 value={baseFcfM}
                 onChange={(e) => setBaseFcfM(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Projection Years (1–15)</label>
+              <label className="block font-medium">Projection Years (1–15)</label>
               <input
                 type="number"
                 min={1}
                 max={15}
                 value={years}
                 onChange={(e) => setYears(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
             <div className="col-span-2">
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium">
                 Annual FCF Growth Rates (% comma-separated)
               </label>
               <input
                 type="text"
                 value={growthCsv}
                 onChange={(e) => setGrowthCsv(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Terminal Method</label>
+              <label className="block font-medium">Terminal Method</label>
               <select
                 value={terminalMethod}
                 onChange={(e) =>
                   setTerminalMethod(e.target.value as "PERPETUITY" | "EXIT_MULTIPLE")
                 }
-                className="mt-1 w-full rounded-lg border border-slate-800/85 bg-[#091227]/95 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               >
                 <option value="PERPETUITY">Perpetuity Growth</option>
                 <option value="EXIT_MULTIPLE">Exit EV/EBITDA Multiple</option>
               </select>
             </div>
             <div>
-              <label className="block font-medium text-slate-200">
+              <label className="block font-medium">
                 {terminalMethod === "PERPETUITY"
                   ? "Terminal Growth Rate (%)"
                   : "Exit EV/EBITDA Multiple (x)"}
@@ -442,7 +489,7 @@ export function ValuationSuite() {
                   step="0.1"
                   value={termGrowthPct}
                   onChange={(e) => setTermGrowthPct(Number(e.target.value))}
-                  className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                  className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
                 />
               ) : (
                 <input
@@ -450,54 +497,54 @@ export function ValuationSuite() {
                   step="0.5"
                   value={exitMultiple}
                   onChange={(e) => setExitMultiple(Number(e.target.value))}
-                  className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                  className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
                 />
               )}
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Net Debt ($M)</label>
+              <label className="block font-medium">Net Debt ($M)</label>
               <input
                 type="number"
                 step="500"
                 value={netDebtM}
                 onChange={(e) => setNetDebtM(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Cash &amp; Equiv. ($M)</label>
+              <label className="block font-medium">Cash &amp; Equiv. ($M)</label>
               <input
                 type="number"
                 step="500"
                 value={cashM}
                 onChange={(e) => setCashM(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Shares Out. (M)</label>
+              <label className="block font-medium">Shares Out. (M)</label>
               <input
                 type="number"
                 step="10"
                 value={sharesM}
                 onChange={(e) => setSharesM(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
             <div>
-              <label className="block font-medium text-slate-200">Reference Share Price ($)</label>
+              <label className="block font-medium">Reference Share Price ($)</label>
               <input
                 type="number"
                 step="0.01"
                 value={currentPrice}
                 onChange={(e) => setCurrentPrice(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-1.5"
+                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
               />
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
-            <label className="flex items-center gap-2 font-medium text-slate-200">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3 text-xs">
+            <label className="flex items-center gap-2 font-medium">
               <input
                 type="checkbox"
                 checked={overrideWacc}
@@ -511,10 +558,10 @@ export function ValuationSuite() {
                 step="0.1"
                 value={manualWaccPct}
                 onChange={(e) => setManualWaccPct(Number(e.target.value))}
-                className="w-24 rounded-lg border border-slate-800/85 px-2.5 py-1"
+                className="w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1"
               />
             ) : (
-              <span className="tabular-nums text-slate-500">
+              <span className="tabular-nums text-[var(--text-secondary)]">
                 Using WACC: {waccResult.waccPct.toFixed(2)}%
               </span>
             )}
@@ -522,9 +569,52 @@ export function ValuationSuite() {
         </Card>
       </div>
 
+      {/* WACC x Terminal Growth Sensitivity Matrix */}
+      <Card
+        title="Implied Share Price Sensitivity (WACC × Terminal Growth)"
+        subtitle="Hypothetical sensitivity grid around active discount rate and perpetuity growth assumptions"
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-left font-mono text-xs">
+            <thead className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
+              <tr>
+                <th className="py-2 pr-3">WACC \ g</th>
+                {sensitivityMatrix.gSteps.map((g) => (
+                  <th key={g} className="py-2 text-right">
+                    {g.toFixed(2)}%
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
+              {sensitivityMatrix.grid.map((row, rIdx) => (
+                <tr key={sensitivityMatrix.waccSteps[rIdx]}>
+                  <td className="py-2 pr-3 font-semibold text-[#2563EB]">
+                    {sensitivityMatrix.waccSteps[rIdx].toFixed(2)}%
+                  </td>
+                  {row.map((val, cIdx) => {
+                    const isAbove = val >= currentPrice;
+                    return (
+                      <td
+                        key={`${rIdx}-${cIdx}`}
+                        className={`py-2 text-right font-semibold ${
+                          isAbove ? "text-[#16A34A]" : "text-[#DC2626]"
+                        }`}
+                      >
+                        ${val.toFixed(2)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
       <Card
         title="Explicit Forecast Cash Flow Schedule"
-        subtitle={`Discounted at ${effectiveDiscountRatePct.toFixed(2)}%`}
+        subtitle={`Discounted at ${effectiveDiscountRatePct.toFixed(2)}% · Assumptions & limitations apply`}
         noPadding
       >
         <DataTable
