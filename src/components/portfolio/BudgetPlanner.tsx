@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import React, { useMemo, useState, useSyncExternalStore } from "react";
+import { Plus, Trash2, Download } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -17,6 +17,13 @@ import {
 } from "recharts";
 import { Card } from "@/components/ui/Card";
 import { MetricTile } from "@/components/ui/MetricTile";
+import { DataSourceTag } from "@/components/ui/DataSourceTag";
+import {
+  computePersonalPeriodTotals,
+  computeVariance,
+  formatMoney,
+  type CurrencyCode,
+} from "@/lib/finance/budgetEngine";
 
 interface BudgetCategory {
   id: string;
@@ -47,14 +54,6 @@ function makeDefaultBudget(): MonthlyBudget {
   };
 }
 
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 2,
-  }).format(value);
-}
-
 function subscribeToBudget(callback: () => void) {
   window.addEventListener("storage", callback);
   window.addEventListener("orbistone-budget-update", callback);
@@ -77,7 +76,7 @@ function parseBudgets(snapshot: string | null): Record<string, MonthlyBudget> {
   try {
     const parsed: unknown = JSON.parse(snapshot);
     return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? parsed as Record<string, MonthlyBudget>
+      ? (parsed as Record<string, MonthlyBudget>)
       : {};
   } catch {
     return {};
@@ -86,6 +85,10 @@ function parseBudgets(snapshot: string | null): Record<string, MonthlyBudget> {
 
 export function BudgetPlanner() {
   const [month, setMonth] = useState(currentMonth);
+  const [viewMode, setViewMode] = useState<"monthly" | "annual">("monthly");
+  const [currency, setCurrency] = useState<CurrencyCode>("USD");
+  const [validationMsg, setValidationMsg] = useState("");
+
   const storedBudgets = useSyncExternalStore(
     subscribeToBudget,
     getBudgetSnapshot,
@@ -95,14 +98,43 @@ export function BudgetPlanner() {
   const [newCategory, setNewCategory] = useState("");
 
   const budget = budgets[month] ?? makeDefaultBudget();
-  const totalPlanned = budget.categories.reduce((total, category) => total + category.planned, 0);
-  const totalSpent = budget.categories.reduce((total, category) => total + category.spent, 0);
-  const savings = budget.income - totalSpent;
-  const savingsRate = budget.income > 0 ? (savings / budget.income) * 100 : 0;
-  const chartData = useMemo(
-    () => budget.categories.filter((category) => category.spent > 0),
-    [budget.categories]
+  const totalPlannedMonthly = budget.categories.reduce((total, c) => total + c.planned, 0);
+  const totalSpentMonthly = budget.categories.reduce((total, c) => total + c.spent, 0);
+
+  const periodTotals = useMemo(
+    () =>
+      computePersonalPeriodTotals({
+        monthlyIncome: budget.income,
+        plannedMonthly: totalPlannedMonthly,
+        spentMonthly: totalSpentMonthly,
+        viewMode,
+      }),
+    [budget.income, totalPlannedMonthly, totalSpentMonthly, viewMode]
   );
+
+  const periodScale = viewMode === "annual" ? 12 : 1;
+
+  const chartData = useMemo(
+    () =>
+      budget.categories
+        .filter((category) => category.spent > 0)
+        .map((category) => ({
+          ...category,
+          displaySpent: category.spent * periodScale,
+        })),
+    [budget.categories, periodScale]
+  );
+
+  const historicalMonths = useMemo(() => {
+    const keys = Object.keys(budgets).sort();
+    return keys.map((mKey) => {
+      const entry = budgets[mKey];
+      const spent = entry.categories.reduce((acc, c) => acc + (c.spent || 0), 0);
+      const planned = entry.categories.reduce((acc, c) => acc + (c.planned || 0), 0);
+      const net = (entry.income || 0) - spent;
+      return { month: mKey, income: entry.income || 0, planned, spent, net };
+    });
+  }, [budgets]);
 
   function updateMonth(update: (current: MonthlyBudget) => MonthlyBudget) {
     const next = {
@@ -119,8 +151,13 @@ export function BudgetPlanner() {
       categories: current.categories.map((category) => {
         if (category.id !== id) return category;
         if (field === "name") return { ...category, name: value };
-        const amount = Math.max(0, Number(value) || 0);
-        return { ...category, [field]: amount };
+        const parsed = Number(value);
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          setValidationMsg("Amounts must be non-negative numbers.");
+          return category;
+        }
+        setValidationMsg("");
+        return { ...category, [field]: parsed };
       }),
     }));
   }
@@ -128,7 +165,11 @@ export function BudgetPlanner() {
   function addCategory(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = newCategory.trim();
-    if (!name) return;
+    if (!name) {
+      setValidationMsg("Enter a category name before adding.");
+      return;
+    }
+    setValidationMsg("");
     updateMonth((current) => ({
       ...current,
       categories: [...current.categories, { id: `custom-${Date.now()}`, name, planned: 0, spent: 0 }],
@@ -143,115 +184,285 @@ export function BudgetPlanner() {
     }));
   }
 
+  function exportCsv() {
+    const headers = [
+      "Period Mode",
+      "Selected Month",
+      "Currency",
+      "Category",
+      `Planned (${viewMode})`,
+      `Actual Spent (${viewMode})`,
+      "Variance Amount",
+      "Variance %",
+      "Budget Progress %",
+    ];
+    const rows = budget.categories.map((c) => {
+      const p = c.planned * periodScale;
+      const a = c.spent * periodScale;
+      const v = computeVariance(p, a);
+      const prog = p > 0 ? (a / p) * 100 : 0;
+      return [
+        viewMode,
+        month,
+        currency,
+        `"${c.name.replaceAll('"', '""')}"`,
+        p.toFixed(2),
+        a.toFixed(2),
+        v.amount.toFixed(2),
+        `${v.pct.toFixed(1)}%`,
+        `${prog.toFixed(1)}%`,
+      ].join(",");
+    });
+    const blob = new Blob([[headers.join(","), ...rows].join("\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `orbistone-personal-budget-${month}-${viewMode}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="min-w-0 space-y-6 overflow-x-clip">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400">Dashboard · Planning</p>
-          <h1 className="mt-1 text-2xl font-semibold text-white">Monthly Budget Planner</h1>
-          <p className="mt-1 text-sm text-slate-400">Track income, planned costs, actual spending, and monthly savings.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400">
+              Personal Budget Planner · Individual Income &amp; Expenses
+            </p>
+            <DataSourceTag origin="DEMO" label="User-Entered Data · Local Persistence" />
+          </div>
+          <h1 className="mt-1 text-2xl font-semibold text-[var(--text-primary)]">
+            Personal Budget Planner
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Track individual income, planned expenses, actual spending, variance, and savings.
+          </p>
         </div>
-        <label className="text-xs font-medium text-slate-300">
-          Month
-          <input
-            type="month"
-            value={month}
-            onChange={(event) => setMonth(event.target.value || currentMonth())}
-            className="mt-1 block rounded-md border border-slate-700 bg-[#091227] px-3 py-2 text-sm text-white"
-          />
-        </label>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-0.5 text-xs">
+            {(["monthly", "annual"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setViewMode(mode)}
+                className={`rounded-md px-2.5 py-1.5 font-semibold capitalize transition ${
+                  viewMode === mode
+                    ? "bg-[#2563EB] text-white"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+
+          <select
+            aria-label="Currency"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)]"
+          >
+            <option value="USD">USD ($)</option>
+            <option value="KRW">KRW (₩)</option>
+            <option value="EUR">EUR (€)</option>
+          </select>
+
+          <label className="text-xs font-medium text-[var(--text-secondary)]">
+            <span className="sr-only">Month</span>
+            <input
+              type="month"
+              value={month}
+              onChange={(event) => setMonth(event.target.value || currentMonth())}
+              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={exportCsv}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-semibold text-white hover:opacity-95"
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </button>
+        </div>
       </div>
 
-      <Card title="Monthly Income" subtitle="Enter your take-home income for this month.">
-        <label className="block max-w-xs text-xs font-medium text-slate-300">
-          Income (USD)
-          <div className="mt-1 flex items-center rounded-md border border-slate-700 bg-[#060e21] px-3 focus-within:border-sky-500">
-            <span className="text-slate-500">$</span>
+      <Card
+        title={`${viewMode === "annual" ? "Annualized" : "Monthly"} Income`}
+        subtitle="Enter your monthly take-home income; annual view scales by 12 months."
+      >
+        <label className="block max-w-xs text-xs font-medium text-[var(--text-secondary)]">
+          Monthly Income ({currency})
+          <div className="mt-1 flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 focus-within:border-[#2563EB]">
             <input
-              aria-label="Monthly income in USD"
+              aria-label="Monthly income"
               type="number"
               min="0"
               step="0.01"
               value={budget.income || ""}
-              onChange={(event) => updateMonth((current) => ({ ...current, income: Math.max(0, Number(event.target.value) || 0) }))}
+              onChange={(event) => {
+                const val = Number(event.target.value);
+                if (!Number.isFinite(val) || val < 0) {
+                  setValidationMsg("Income must be zero or greater.");
+                  return;
+                }
+                setValidationMsg("");
+                updateMonth((current) => ({ ...current, income: val }));
+              }}
               placeholder="0.00"
-              className="w-full bg-transparent px-2 py-2 text-sm text-white outline-none"
+              className="w-full bg-transparent py-2 text-sm font-mono text-[var(--text-primary)] outline-none"
             />
           </div>
         </label>
+        {validationMsg ? (
+          <p className="mt-2 text-xs font-medium text-[#DC2626]">{validationMsg}</p>
+        ) : null}
       </Card>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricTile label="Monthly Income" value={formatCurrency(budget.income)} subtext="Take-home income" />
-        <MetricTile label="Planned Costs" value={formatCurrency(totalPlanned)} subtext="Budgeted categories" />
-        <MetricTile label="Total Spent" value={formatCurrency(totalSpent)} subtext="Actual costs entered" />
         <MetricTile
-          label={savings >= 0 ? "Estimated Savings" : "Over Income"}
-          value={formatCurrency(Math.abs(savings))}
-          delta={`${savingsRate.toFixed(1)}% of income`}
-          trend={savings >= 0 ? "up" : "down"}
-          subtext={savings >= 0 ? "Income minus spending" : "Spending exceeds income"}
+          label={`${viewMode === "annual" ? "Annual" : "Monthly"} Income`}
+          value={formatMoney(periodTotals.income, currency)}
+          subtext={viewMode === "annual" ? "12x monthly income" : "Selected month take-home"}
+        />
+        <MetricTile
+          label="Planned Expenses"
+          value={formatMoney(periodTotals.planned, currency)}
+          subtext={`${periodTotals.utilizationPct.toFixed(1)}% of plan used`}
+        />
+        <MetricTile
+          label="Actual Expenses & Variance"
+          value={formatMoney(periodTotals.spent, currency)}
+          delta={`${periodTotals.varianceAmount >= 0 ? "+" : ""}${formatMoney(
+            periodTotals.varianceAmount,
+            currency
+          )} (${periodTotals.variancePct.toFixed(1)}%)`}
+          trend={periodTotals.varianceAmount >= 0 ? "up" : "down"}
+          subtext={periodTotals.varianceAmount >= 0 ? "Under planned budget" : "Over planned budget"}
+        />
+        <MetricTile
+          label={periodTotals.savings >= 0 ? "Estimated Savings" : "Over Income"}
+          value={formatMoney(Math.abs(periodTotals.savings), currency)}
+          delta={`${periodTotals.savingsRatePct.toFixed(1)}% savings rate`}
+          trend={periodTotals.savings >= 0 ? "up" : "down"}
+          subtext={periodTotals.savings >= 0 ? "Income minus actual spend" : "Spend exceeds income"}
         />
       </div>
 
-      <Card title="Monthly Costs" subtitle="Set a plan and update actual spending as the month progresses." noPadding>
+      <Card
+        title="Expense Categories & Plan vs. Actual"
+        subtitle="Manage categories, track progress bars, and inspect variance in amount and percentage."
+        noPadding
+      >
         <div className="overflow-x-auto">
-          <table className="w-full table-fixed text-left text-sm">
-            <thead className="border-b border-slate-800 bg-[#060e21] text-[11px] uppercase text-slate-400">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[11px] uppercase text-[var(--text-secondary)]">
               <tr>
                 <th className="px-4 py-3 font-semibold">Category</th>
-                <th className="px-4 py-3 text-right font-semibold">Planned (USD)</th>
-                <th className="px-4 py-3 text-right font-semibold">Spent (USD)</th>
-                <th className="w-12 px-3 py-3"><span className="sr-only">Remove category</span></th>
+                <th className="px-4 py-3 text-right font-semibold">Planned/mo</th>
+                <th className="px-4 py-3 text-right font-semibold">Actual/mo</th>
+                <th className="px-4 py-3 text-right font-semibold">Variance ({viewMode})</th>
+                <th className="px-4 py-3 text-right font-semibold">Progress</th>
+                <th className="w-12 px-3 py-3">
+                  <span className="sr-only">Remove category</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
-              {budget.categories.map((category) => (
-                <tr key={category.id}>
-                  <td className="px-4 py-2">
-                    <input
-                      aria-label={`${category.name} category name`}
-                      value={category.name}
-                      onChange={(event) => updateCategory(category.id, "name", event.target.value)}
-                      className="w-full max-w-xs bg-transparent py-1 text-sm text-white outline-none focus:text-sky-300"
-                    />
-                  </td>
-                  {(["planned", "spent"] as const).map((field) => (
-                    <td key={field} className="px-4 py-2 text-right">
-                      <div className="ml-auto flex max-w-36 items-center justify-end rounded border border-slate-800 bg-[#060e21] px-2 focus-within:border-sky-500">
-                        <span className="text-xs text-slate-500">$</span>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
+              {budget.categories.map((category) => {
+                const v = computeVariance(category.planned * periodScale, category.spent * periodScale);
+                const progressPct =
+                  category.planned > 0 ? (category.spent / category.planned) * 100 : 0;
+
+                return (
+                  <tr key={category.id}>
+                    <td className="px-4 py-2">
+                      <input
+                        aria-label={`${category.name} category name`}
+                        value={category.name}
+                        onChange={(event) => updateCategory(category.id, "name", event.target.value)}
+                        className="w-full max-w-xs bg-transparent py-1 text-sm font-medium text-[var(--text-primary)] outline-none focus:text-[#2563EB]"
+                      />
+                    </td>
+                    {(["planned", "spent"] as const).map((field) => (
+                      <td key={field} className="px-4 py-2 text-right">
                         <input
                           aria-label={`${category.name} ${field} amount`}
                           type="number"
                           min="0"
                           step="0.01"
                           value={category[field] || ""}
-                          onChange={(event) => updateCategory(category.id, field, event.target.value)}
+                          onChange={(event) =>
+                            updateCategory(category.id, field, event.target.value)
+                          }
                           placeholder="0.00"
-                          className="w-full bg-transparent py-1.5 pl-1 text-right text-sm tabular-nums text-white outline-none"
+                          className="w-28 rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1.5 text-right font-mono text-xs tabular-nums text-[var(--text-primary)] outline-none focus:border-[#2563EB]"
                         />
+                      </td>
+                    ))}
+                    <td
+                      className={`px-4 py-2 text-right font-mono text-xs font-semibold tabular-nums ${
+                        v.amount >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"
+                      }`}
+                    >
+                      {v.amount >= 0 ? "+" : ""}
+                      {formatMoney(v.amount, currency)} ({v.pct.toFixed(1)}%)
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      <div className="ml-auto w-24">
+                        <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                          {progressPct.toFixed(0)}%
+                        </span>
+                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                          <div
+                            className={`h-full ${
+                              progressPct > 100 ? "bg-[#DC2626]" : "bg-[#2563EB]"
+                            }`}
+                            style={{ width: `${Math.min(100, Math.max(0, progressPct))}%` }}
+                          />
+                        </div>
                       </div>
                     </td>
-                  ))}
-                  <td className="px-3 py-2 text-right">
-                    <button
-                      type="button"
-                      onClick={() => removeCategory(category.id)}
-                      aria-label={`Remove ${category.name}`}
-                      title="Remove category"
-                      className="rounded p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-300"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                    <td className="px-3 py-2 text-right">
+                      <button
+                        type="button"
+                        onClick={() => removeCategory(category.id)}
+                        aria-label={`Remove ${category.name}`}
+                        title="Remove category"
+                        className="rounded p-1.5 text-[var(--text-secondary)] hover:bg-[#DC2626]/10 hover:text-[#DC2626]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
-            <tfoot className="border-t border-slate-700 bg-[#060e21] text-sm font-semibold text-white">
+            <tfoot className="border-t border-[var(--border-subtle)] bg-[var(--bg-muted)] text-sm font-semibold text-[var(--text-primary)]">
               <tr>
-                <td className="px-4 py-3">Total</td>
-                <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(totalPlanned)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(totalSpent)}</td>
+                <td className="px-4 py-3">Total ({viewMode})</td>
+                <td className="px-4 py-3 text-right font-mono tabular-nums">
+                  {formatMoney(periodTotals.planned, currency)}
+                </td>
+                <td className="px-4 py-3 text-right font-mono tabular-nums">
+                  {formatMoney(periodTotals.spent, currency)}
+                </td>
+                <td
+                  className={`px-4 py-3 text-right font-mono tabular-nums ${
+                    periodTotals.varianceAmount >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"
+                  }`}
+                >
+                  {periodTotals.varianceAmount >= 0 ? "+" : ""}
+                  {formatMoney(periodTotals.varianceAmount, currency)} (
+                  {periodTotals.variancePct.toFixed(1)}%)
+                </td>
+                <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
+                  {periodTotals.utilizationPct.toFixed(0)}%
+                </td>
                 <td />
               </tr>
             </tfoot>
@@ -263,9 +474,12 @@ export function BudgetPlanner() {
             value={newCategory}
             onChange={(event) => setNewCategory(event.target.value)}
             placeholder="Add a category"
-            className="min-w-0 flex-1 rounded-md border border-slate-700 bg-[#060e21] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+            className="min-w-0 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[#2563EB]"
           />
-          <button type="submit" className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-500">
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-3 py-2 text-xs font-semibold text-white hover:opacity-95"
+          >
             <Plus className="h-4 w-4" /> Add
           </button>
         </form>
@@ -277,24 +491,48 @@ export function BudgetPlanner() {
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={chartData} dataKey="spent" nameKey="name" innerRadius={62} outerRadius={100} paddingAngle={3}>
-                    {chartData.map((item, index) => <Cell key={item.id} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}
+                  <Pie
+                    data={chartData}
+                    dataKey="displaySpent"
+                    nameKey="name"
+                    innerRadius={62}
+                    outerRadius={100}
+                    paddingAngle={3}
+                  >
+                    {chartData.map((item, index) => (
+                      <Cell key={item.id} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                    ))}
                   </Pie>
-                  <Tooltip formatter={(value) => formatCurrency(Number(value) || 0)} contentStyle={{ background: "#091227", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }} />
-                  <Legend formatter={(value) => <span className="text-xs text-slate-300">{value}</span>} />
+                  <Tooltip formatter={(value) => formatMoney(Number(value) || 0, currency)} />
+                  <Legend />
                 </PieChart>
               </ResponsiveContainer>
             </div>
-          ) : <p className="py-16 text-center text-sm text-slate-500">Enter spending to see your breakdown.</p>}
+          ) : (
+            <p className="py-16 text-center text-sm text-[var(--text-secondary)]">
+              Enter actual spending to view your breakdown.
+            </p>
+          )}
         </Card>
-        <Card title="Plan vs Actual" subtitle="Compare budgeted costs with spending and remaining income.">
+
+        <Card title="Plan vs Actual" subtitle="Compare planned expenses, actual spend, and savings.">
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={[{ name: "Monthly totals", Planned: totalPlanned, Spent: totalSpent, Savings: Math.max(0, savings) }]} margin={{ top: 12, right: 12, left: 8, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
-                <XAxis dataKey="name" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={{ stroke: "#334155" }} tickLine={false} />
-                <YAxis tick={{ fill: "#94a3b8", fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(value: number) => `$${value.toLocaleString()}`} />
-                <Tooltip formatter={(value) => formatCurrency(Number(value) || 0)} contentStyle={{ background: "#091227", border: "1px solid #334155", borderRadius: 6, color: "#f8fafc" }} />
+              <BarChart
+                data={[
+                  {
+                    name: `${viewMode === "annual" ? "Annual" : "Monthly"} Totals`,
+                    Planned: periodTotals.planned,
+                    Spent: periodTotals.spent,
+                    Savings: Math.max(0, periodTotals.savings),
+                  },
+                ]}
+                margin={{ top: 12, right: 12, left: 8, bottom: 8 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 10 }} />
+                <Tooltip formatter={(value) => formatMoney(Number(value) || 0, currency)} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="Planned" fill="#38bdf8" radius={[3, 3, 0, 0]} />
                 <Bar dataKey="Spent" fill="#fb7185" radius={[3, 3, 0, 0]} />
@@ -304,6 +542,49 @@ export function BudgetPlanner() {
           </div>
         </Card>
       </div>
+
+      <Card
+        title="Historical Spending & Savings (Saved Months)"
+        subtitle="Built strictly from months saved in your browser budget history."
+        noPadding
+      >
+        {historicalMonths.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-secondary)]">
+                <tr>
+                  <th className="px-4 py-2.5 font-sans">Month</th>
+                  <th className="px-4 py-2.5 text-right">Income</th>
+                  <th className="px-4 py-2.5 text-right">Planned</th>
+                  <th className="px-4 py-2.5 text-right">Actual Spent</th>
+                  <th className="px-4 py-2.5 text-right">Net Savings</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {historicalMonths.map((row) => (
+                  <tr key={row.month}>
+                    <td className="px-4 py-2 font-semibold">{row.month}</td>
+                    <td className="px-4 py-2 text-right">{formatMoney(row.income, currency)}</td>
+                    <td className="px-4 py-2 text-right">{formatMoney(row.planned, currency)}</td>
+                    <td className="px-4 py-2 text-right">{formatMoney(row.spent, currency)}</td>
+                    <td
+                      className={`px-4 py-2 text-right font-semibold ${
+                        row.net >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"
+                      }`}
+                    >
+                      {formatMoney(row.net, currency)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="p-4 text-xs text-[var(--text-secondary)]">
+            No saved historical months yet. Enter values above to persist a month automatically.
+          </p>
+        )}
+      </Card>
     </div>
   );
 }

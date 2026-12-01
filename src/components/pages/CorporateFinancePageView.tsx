@@ -41,6 +41,7 @@ const UPLOAD_STEPS = [
 ] as const;
 
 export function CorporateFinancePageView() {
+  const [showBudgetBuilder, setShowBudgetBuilder] = useState(true);
   const [caseMode, setCaseMode] = useState<"Base" | "Bull" | "Bear">("Base");
   const [activeTab, setActiveTab] = useState<"overview" | "budget" | "upload" | "statements">("overview");
 
