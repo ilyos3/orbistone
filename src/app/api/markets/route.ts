@@ -268,6 +268,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       found: Boolean(quote),
       quote,
+      dataOrigin: quote ? "DELAYED" : "DEMO",
       updatedAt: new Date().toISOString(),
     });
   }

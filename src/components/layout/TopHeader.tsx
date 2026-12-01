@@ -4,10 +4,12 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, LogIn, LogOut, Menu, Search, Sparkles, User, X } from "lucide-react";
 import { useUserProfile } from "@/context/UserProfileContext";
+import { LOCALE_OPTIONS, useLanguage } from "@/context/LanguageContext";
 
 export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
   const router = useRouter();
   const { profile, isLoading, signInModalOpen, setSignInModalOpen, signIn, signOut } = useUserProfile();
+  const { locale, setLocale, tUi } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
   const [showNotice, setShowNotice] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -46,15 +48,36 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search stocks, companies, or topics..."
+              placeholder={tUi("searchPlaceholder")}
               className="w-full rounded-xl border border-slate-700/70 bg-[#101c38]/90 py-2.5 pr-4 pl-10 text-xs text-slate-100 placeholder:text-slate-400 focus:border-sky-500/70 focus:bg-[#132244] focus:outline-none"
             />
           </form>
         </div>
 
-        <div className="relative flex items-center gap-3">
+        <div className="relative flex items-center gap-2 sm:gap-3">
+          <div
+            role="group"
+            aria-label="Language selector"
+            className="flex items-center rounded-lg border border-slate-700/80 bg-[#0d1832] p-0.5 text-[11px] font-semibold"
+          >
+            {LOCALE_OPTIONS.map((opt) => (
+              <button
+                key={opt.code}
+                type="button"
+                onClick={() => setLocale(opt.code)}
+                title={opt.nativeLabel}
+                className={`rounded-md px-2 py-1 transition ${
+                  locale === opt.code
+                    ? "bg-sky-500 text-slate-950"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           <span className="hidden rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold tracking-wider text-amber-300 uppercase sm:inline-flex">
-            Sample Data
+            {tUi("sampleData")}
           </span>
 
           <button

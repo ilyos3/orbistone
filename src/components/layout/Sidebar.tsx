@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { NAV_ITEMS, type NavItem } from "@/lib/constants/navigation";
 import { useUserProfile } from "@/context/UserProfileContext";
+import { useLanguage } from "@/context/LanguageContext";
 
 const ICONS: Record<NavItem["sectionKey"], React.ReactNode> = {
   dashboard: <Home className="h-[17px] w-[17px]" />,
@@ -44,6 +45,7 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const { profile, updateProfile } = useUserProfile();
+  const { tNav, tUi } = useLanguage();
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [roleDraft, setRoleDraft] = useState("");
@@ -105,7 +107,7 @@ export function Sidebar({
                 <span className={active ? "text-white" : "text-slate-400"}>
                   {ICONS[item.sectionKey]}
                 </span>
-                <span className="truncate">{item.label}</span>
+                <span className="truncate">{tNav(item.label)}</span>
               </span>
               <span className="text-[10px] font-semibold text-slate-500">{item.num}</span>
             </Link>
@@ -119,19 +121,17 @@ export function Sidebar({
             <TrendingUp className="h-4 w-4" />
           </div>
           <h4 className="text-[13px] font-semibold leading-snug text-white">
-            Upgrade to
-            <br />
-            Premium
+            {tUi("upgradeTitle")}
           </h4>
           <p className="mt-1 text-[11px] leading-snug text-slate-400">
-            Get advanced analytics, exclusive research and more.
+            {tUi("upgradeDesc")}
           </p>
           <Link
             href="/platform/pricing"
             onClick={onCloseMobile}
             className="mt-2.5 block w-full rounded-lg bg-gradient-to-r from-[#e5b54f] to-[#d49b35] py-1.5 text-center text-xs font-semibold text-slate-950 hover:brightness-105"
           >
-            Upgrade Now
+            {tUi("upgradeCta")}
           </Link>
         </div>
       </div>

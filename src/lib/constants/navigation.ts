@@ -78,6 +78,7 @@ export const NAV_ITEMS: NavItem[] = [
     sectionKey: "portfolio",
     subPages: [
       { label: "My Portfolios", href: "/portfolio" },
+      { label: "Budget Planner", href: "/portfolio/budget-planner" },
       { label: "Asset Allocation", href: "/portfolio/asset-allocation" },
       { label: "Portfolio Performance", href: "/portfolio/portfolio-performance" },
       { label: "Risk & Exposure", href: "/portfolio/risk-and-exposure" },

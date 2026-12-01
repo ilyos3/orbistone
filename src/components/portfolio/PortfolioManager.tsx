@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { OrbistoneNav } from "@/components/layout/OrbistoneNav";
-import { Plus } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Plus, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { MetricTile } from "@/components/ui/MetricTile";
 import { DataSourceTag } from "@/components/ui/DataSourceTag";
@@ -163,6 +162,10 @@ export function PortfolioManager() {
   const [transactions, setTransactions] =
     useState<PortfolioTransaction[]>(INITIAL_TRANSACTIONS);
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>(INITIAL_WATCHLIST);
+  const [watchQuotes, setWatchQuotes] = useState<Record<string, { price: number; pct: number }>>({});
+  const [quoteStatus, setQuoteStatus] = useState<"loading" | "updated" | "unavailable">("loading");
+  const [lastQuoteUpdate, setLastQuoteUpdate] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [symbolInput, setSymbolInput] = useState("");
   const [nameInput, setNameInput] = useState("");
@@ -174,6 +177,67 @@ export function PortfolioManager() {
 
   const [watchSymbol, setWatchSymbol] = useState("");
   const [watchNote, setWatchNote] = useState("");
+
+  const trackedSymbols = [...new Set([
+    ...positions.map((position) => position.symbol),
+    ...watchlist.map((item) => item.symbol),
+  ])].join(",");
+
+  useEffect(() => {
+    let cancelled = false;
+    const symbols = trackedSymbols.split(",").filter(Boolean);
+
+    const refreshQuotes = async () => {
+      const results = await Promise.all(symbols.map(async (symbol) => {
+        try {
+          const response = await fetch(`/api/markets?quote=${encodeURIComponent(symbol)}`, { cache: "no-store" });
+          const result = await response.json();
+          const price = result?.quote?.price;
+          if (!result?.found || typeof price !== "number" || !Number.isFinite(price)) return null;
+          return [symbol, { price, pct: typeof result.quote.pct === "number" ? result.quote.pct : 0 }] as const;
+        } catch {
+          return null;
+        }
+      }));
+
+      if (cancelled) return;
+      const quotes = Object.fromEntries(results.filter((item): item is NonNullable<typeof item> => item !== null));
+      setWatchQuotes(quotes);
+      setQuoteStatus(Object.keys(quotes).length ? "updated" : "unavailable");
+      if (Object.keys(quotes).length) setLastQuoteUpdate(new Date().toLocaleTimeString());
+
+      setPositions((current) => {
+        const repriced = current.map((position) => {
+          const quote = quotes[position.symbol];
+          if (!quote) return position;
+          const marketValue = position.quantity * quote.price;
+          const unrealizedPnl = marketValue - position.costTotal;
+          return {
+            ...position,
+            currentPrice: quote.price,
+            marketValue,
+            unrealizedPnl,
+            unrealizedPnlPct: position.costTotal > 0 ? (unrealizedPnl / position.costTotal) * 100 : 0,
+            dataOrigin: "DELAYED" as const,
+          };
+        });
+
+        return repriced.map((position) => {
+          const ledgerValue = repriced
+            .filter((item) => item.ledgerType === position.ledgerType)
+            .reduce((total, item) => total + item.marketValue, position.ledgerType === "ACTUAL" ? 6290 : 16082);
+          return { ...position, weightPct: ledgerValue > 0 ? (position.marketValue / ledgerValue) * 100 : 0 };
+        });
+      });
+    };
+
+    void refreshQuotes();
+    const timer = window.setInterval(() => void refreshQuotes(), 45_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [trackedSymbols, refreshKey]);
 
   const ledgerPositions = useMemo(
     () => positions.filter((p) => p.ledgerType === activeLedger),
@@ -188,8 +252,13 @@ export function PortfolioManager() {
   const cashBalance = activeLedger === "ACTUAL" ? 6290 : 16082;
 
   const summary = useMemo(
-    () => computePortfolioSummary(activeLedger, positions, cashBalance, "DEMO"),
-    [activeLedger, positions, cashBalance]
+    () => computePortfolioSummary(
+      activeLedger,
+      positions,
+      cashBalance,
+      ledgerPositions.some((position) => position.dataOrigin === "DELAYED") ? "DELAYED" : "DEMO"
+    ),
+    [activeLedger, positions, cashBalance, ledgerPositions]
   );
 
   const handleAddPosition = (e: React.FormEvent) => {
@@ -333,7 +402,10 @@ export function PortfolioManager() {
       key: "origin",
       header: "Provenance",
       align: "right",
-      render: (row) => <DataSourceTag origin={row.dataOrigin} label="Demo" />,
+      render: (row) => <DataSourceTag
+        origin={row.dataOrigin}
+        label={row.dataOrigin === "DELAYED" ? "Delayed Quote" : "Demo"}
+      />,
     },
   ];
 
@@ -381,6 +453,15 @@ export function PortfolioManager() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setRefreshKey((current) => current + 1)}
+              title="Refresh quotes"
+              aria-label="Refresh quotes"
+              className="rounded-md border border-slate-700 bg-[#060e21] p-2 text-slate-300 hover:border-sky-500 hover:text-white"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveLedger("ACTUAL")}
               className={`rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeLedger === "ACTUAL"
@@ -415,7 +496,16 @@ export function PortfolioManager() {
                 : "Tracks paper-traded allocations and strategy experiments without mixing actual capital."}
             </span>
           </div>
-          <DataSourceTag origin="DEMO" label="Demo Ledger" />
+          <div className="flex items-center gap-2">
+            <span className="text-slate-400">
+              {quoteStatus === "loading"
+                ? "Updating quotes..."
+                : quoteStatus === "updated"
+                  ? `Quotes updated ${lastQuoteUpdate ?? "just now"} · refreshes every 45 sec`
+                  : "Live quotes unavailable · showing saved/demo prices"}
+            </span>
+            <DataSourceTag origin={summary.dataOrigin} label={summary.dataOrigin === "DELAYED" ? "Delayed Quotes" : "Demo Ledger"} />
+          </div>
         </div>
       </Card>
 
@@ -424,7 +514,12 @@ export function PortfolioManager() {
           label="Total Portfolio Value"
           value={`$${summary.totalValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
           subtext={`Cash: $${summary.cashBalance.toLocaleString()}`}
-          badge={<DataSourceTag origin={summary.dataOrigin} label="Demo" />}
+          badge={
+            <DataSourceTag
+              origin={summary.dataOrigin}
+              label={summary.dataOrigin === "DELAYED" ? "Delayed Quote" : "Demo"}
+            />
+          }
         />
         <MetricTile
           label="Total Unrealized P&L"
@@ -614,11 +709,10 @@ export function PortfolioManager() {
                   <span className="text-xs font-bold text-white">
                     {item.symbol}
                   </span>
-                  {item.targetPrice ? (
-                    <span className="tabular-nums text-[11px] font-medium text-blue-700">
-                      Target: {item.targetPrice.toLocaleString()}
-                    </span>
-                  ) : null}
+                  <span className="text-right text-[11px] font-medium text-slate-300">
+                    {watchQuotes[item.symbol] ? `$${watchQuotes[item.symbol].price.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : "Quote unavailable"}
+                    {item.targetPrice ? <span className="block text-slate-500">Target: {item.targetPrice.toLocaleString()}</span> : null}
+                  </span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-slate-500">
                   {item.thesisNote ?? item.name}

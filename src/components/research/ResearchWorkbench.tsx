@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useLanguage } from "@/context/LanguageContext";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, Loader2, Search } from "lucide-react";
@@ -79,6 +80,7 @@ function buildDynamicProfile(sym: string, payload?: Partial<CompanyResearchProfi
 }
 
 export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
+  const { tUi } = useLanguage();
   const searchParams = useSearchParams();
   const urlQuery = searchParams?.get("q") || "";
   const [query, setQuery] = useState(urlQuery);
@@ -289,13 +291,13 @@ export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricTile
-          label="Share Price"
+          label={tUi("sharePrice")}
           value={`$${activeCompany.sharePrice.toFixed(2)}`}
           subtext={`${activeCompany.exchange} · ${activeCompany.currency}`}
           badge={<DataSourceTag origin={activeCompany.dataOrigin} label="Demo" />}
         />
         <MetricTile
-          label="Market Cap"
+          label={tUi("marketCap")}
           value={formatCap(activeCompany.marketCap)}
           subtext={`EV: ${formatCap(activeCompany.enterpriseValue)}`}
           badge={<DataSourceTag origin={activeCompany.dataOrigin} label="Demo" />}
@@ -323,13 +325,13 @@ export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
                 onClick={handleAddCurrentToWatchlist}
                 className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/25"
               >
-                {watchlistAddedMsg || "+ Add to Watchlist"}
+                {watchlistAddedMsg || tUi("addToWatchlist")}
               </button>
               <Link
                 href={`/research/${activeCompany.symbol}`}
                 className="inline-flex items-center gap-1 text-xs font-medium text-sky-400 hover:text-sky-300"
               >
-                Direct Link <ArrowUpRight className="h-3.5 w-3.5" />
+                {tUi("directLink")} <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           }
@@ -339,22 +341,22 @@ export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
 
           <div className="mt-4 rounded-lg border border-sky-500/25 bg-sky-500/10 p-3.5">
             <p className="text-xs font-semibold tracking-wider text-sky-300 uppercase">
-              Analytical Thesis Summary
+              {tUi("thesisTitle")}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-slate-100">{activeCompany.thesisSummary}</p>
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-800 pt-4 text-xs sm:grid-cols-3">
             <div>
-              <span className="block text-slate-400">Headquarters</span>
+              <span className="block text-slate-400">{tUi("headquarters")}</span>
               <span className="font-medium text-slate-100">{activeCompany.headquarters ?? "—"}</span>
             </div>
             <div>
-              <span className="block text-slate-400">Leadership</span>
+              <span className="block text-slate-400">{tUi("leadership")}</span>
               <span className="font-medium text-slate-100">{activeCompany.ceo ?? "—"}</span>
             </div>
             <div>
-              <span className="block text-slate-400">Employees</span>
+              <span className="block text-slate-400">{tUi("employees")}</span>
               <span className="tabular-nums font-medium text-slate-100">
                 {activeCompany.employees ? activeCompany.employees.toLocaleString() : "—"}
               </span>
@@ -362,10 +364,10 @@ export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
           </div>
         </Card>
 
-        <Card title="Key Risk Factors & Peer Set" subtitle="Qualitative & comparative context">
+        <Card title={tUi("risksAndPeersTitle")} subtitle={tUi("risksAndPeersSub")}>
           <div className="space-y-4">
             <div>
-              <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">Key Risks</p>
+              <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">{tUi("keyRisks")}</p>
               <ul className="mt-2 space-y-2 text-xs text-slate-200">
                 {activeCompany.keyRisks.map((risk) => (
                   <li key={risk} className="flex items-start gap-2">
@@ -398,8 +400,8 @@ export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
       </div>
 
       <Card
-        title="Financial Statements ($ Millions)"
-        subtitle="Income statement, cash flow & balance sheet line items"
+        title={tUi("statementsTitle")}
+        subtitle={tUi("statementsSub")}
         action={<Badge variant="neutral">{activeCompany.currency}</Badge>}
         noPadding
       >
@@ -407,8 +409,8 @@ export function ResearchWorkbench({ initialSymbol }: ResearchWorkbenchProps) {
       </Card>
 
       <Card
-        title="Financial Ratios & Return Metrics"
-        subtitle="Margins, capital returns, leverage & valuation multiples"
+        title={tUi("ratiosTitle")}
+        subtitle={tUi("ratiosSub")}
       >
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           <div className="rounded-xl border border-slate-800/90 bg-[#060e21]/90 p-3.5">
