@@ -7,6 +7,7 @@ import { NAV_ITEMS, EXTRA_NAV_GROUPS } from "@/lib/constants/navigation";
 
 export function HorizontalSubnav() {
   const pathname = usePathname();
+  if (pathname === "/markets" || pathname.startsWith("/markets/")) return null;
 
   const activeMain =
     NAV_ITEMS.find(
