@@ -1,5 +1,7 @@
 "use client";
 
+import { INTERNATIONAL_INDEX_STOCKS } from "@/data/globalIndexConstituents";
+
 import React, { useMemo, useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { TradingViewAdvancedWidget } from "@/components/charts/TradingViewAdvancedWidget";
@@ -597,21 +599,29 @@ const SP500_STOCKS: StockItem[] = (() => {
   return out;
 })();
 
-const EXTRA_INDEX_STOCKS: StockItem[] = [
-  { id: "kr-005930", symbol: "005930", tvSymbol: "KRX:005930", name: "Samsung Electronics", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", indexes: ["KOSPI200", "GLOBAL"], price: 58400, change1d: 2.45, change1w: 4.1, change1m: 3.8, rsi: 62.1, weight: 95 },
-  { id: "kr-000660", symbol: "000660", tvSymbol: "KRX:000660", name: "SK Hynix", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", indexes: ["KOSPI200", "GLOBAL"], price: 194500, change1d: 4.1, change1w: 7.8, change1m: 11.4, rsi: 68.9, weight: 68 },
-  { id: "tw-2330", symbol: "2330", tvSymbol: "TWSE:2330", name: "TSMC", sector: "TECHNOLOGY", industry: "SEMICONDUCTORS", indexes: ["TAIEX", "GLOBAL"], price: 1065, change1d: 3.2, change1w: 5.6, change1m: 10.2, rsi: 65.4, weight: 115 },
-  { id: "jp-8035", symbol: "8035", tvSymbol: "TSE:8035", name: "Tokyo Electron", sector: "TECHNOLOGY", industry: "SEMICONDUCTOR EQUIP", indexes: ["NI225", "GLOBAL"], price: 24650, change1d: 3.45, change1w: 6.2, change1m: 9.1, rsi: 66.8, weight: 48 },
-  { id: "jp-7203", symbol: "7203", tvSymbol: "TSE:7203", name: "Toyota Motor", sector: "CONSUMER CYCLICAL", industry: "AUTO MANUFACTURERS", indexes: ["NI225", "GLOBAL"], price: 2745, change1d: 1.65, change1w: 2.9, change1m: 4.6, rsi: 58.6, weight: 65 },
-  { id: "hk-0700", symbol: "0700", tvSymbol: "HKEX:0700", name: "Tencent Holdings", sector: "COMMUNICATION SERVICES", industry: "INTERNET CONTENT", indexes: ["HSI", "GLOBAL"], price: 418.2, change1d: -1.45, change1w: -2.2, change1m: 1.4, rsi: 45.2, weight: 76 },
-  { id: "hk-9988", symbol: "9988", tvSymbol: "HKEX:9988", name: "Alibaba Group", sector: "CONSUMER CYCLICAL", industry: "INTERNET RETAIL", indexes: ["HSI", "GLOBAL"], price: 89.4, change1d: -2.18, change1w: -3.5, change1m: -4.2, rsi: 42.6, weight: 52 },
-  { id: "uk-SHEL", symbol: "SHEL", tvSymbol: "LSE:SHEL", name: "Shell plc", sector: "ENERGY", industry: "OIL & GAS INTEGRATED", indexes: ["FTSE100", "GLOBAL"], price: 2610, change1d: 2.15, change1w: 3.8, change1m: 5.2, rsi: 60.9, weight: 54 },
-  { id: "uk-AZN", symbol: "AZN", tvSymbol: "LSE:AZN", name: "AstraZeneca", sector: "HEALTHCARE", industry: "DRUG MANUFACTURERS", indexes: ["FTSE100", "GLOBAL"], price: 10640, change1d: 0.72, change1w: 1.6, change1m: 2.9, rsi: 54.5, weight: 58 },
-  { id: "de-SAP", symbol: "SAP", tvSymbol: "XETR:SAP", name: "SAP SE", sector: "TECHNOLOGY", industry: "SOFTWARE - APPLICATION", indexes: ["DAX40", "GLOBAL"], price: 228.9, change1d: 1.74, change1w: 3.1, change1m: 6.7, rsi: 59.3, weight: 60 },
-  { id: "fr-MC", symbol: "MC", tvSymbol: "EURONEXT:MC", name: "LVMH", sector: "CONSUMER CYCLICAL", industry: "APPAREL RETAIL", indexes: ["CAC40", "GLOBAL"], price: 618.4, change1d: -0.88, change1w: -1.9, change1m: -3.1, rsi: 47.0, weight: 56 },
-  { id: "in-RELIANCE", symbol: "RELIANCE", tvSymbol: "NSE:RELIANCE", name: "Reliance Industries", sector: "ENERGY", industry: "OIL & GAS INTEGRATED", indexes: ["NIFTY50", "GLOBAL"], price: 1292.4, change1d: 1.45, change1w: 2.6, change1m: 4.9, rsi: 58.1, weight: 48 },
-  { id: "ca-RY", symbol: "RY", tvSymbol: "TSX:RY", name: "Royal Bank of Canada", sector: "FINANCIAL", industry: "BANKS - DIVERSIFIED", indexes: ["TSX60", "GLOBAL"], price: 174.2, change1d: 0.85, change1w: 1.9, change1m: 4.6, rsi: 55.4, weight: 45 },
-];
+const EXTRA_INDEX_STOCKS: StockItem[] = INTERNATIONAL_INDEX_STOCKS.map((s, i) => ({
+  id: `intl-${i + 1}`,
+  symbol: s.symbol,
+  tvSymbol: s.tvSymbol,
+  name: s.name,
+  sector: s.sector,
+  industry: s.industry,
+  indexes: s.indexes,
+  price: s.price,
+  change1d: s.change1d,
+  change1w: Number((s.change1d * 1.8).toFixed(2)),
+  change1m: Number((s.change1d * 3.4).toFixed(2)),
+  rsi: Number((50 + s.change1d * 2.0).toFixed(1)),
+  weight: s.weight,
+}));
+
+const NDX_SYMBOLS = new Set(["NVDA","AAPL","MSFT","AVGO","AMZN","META","GOOGL","TSLA","COST","NFLX","AMD","TMUS","PEP","LIN","QCOM","TXN","INTU","AMAT","ISRG","HON","BKNG","ADBE","ADI","PANW","MU","LRCX","KLAC","MELI","CRWD","SNPS","CDNS","INTC","ORLY","MRVL","FTNT","ADP","CSCO","ABNB","NXPI","ON","MCHP","ROST","KDP","MNST","KHC","AEP","EXC","XEL","FAST","ODFL","PAYX","CPRT","CTAS"]);
+const US30_SYMBOLS = new Set(["AAPL","MSFT","NVDA","AMZN","JPM","V","UNH","HD","PG","JNJ","WMT","MA","CRM","CVX","MRK","KO","CSCO","MCD","IBM","CAT","GS","AXP","AMGN","HON","BA","TRV","DIS","NKE","SHW","VZ"]);
+
+SP500_STOCKS.forEach((st) => {
+  if (NDX_SYMBOLS.has(st.symbol) && !st.indexes.includes("NDX100")) st.indexes.push("NDX100");
+  if (US30_SYMBOLS.has(st.symbol) && !st.indexes.includes("US30")) st.indexes.push("US30");
+});
 
 const ALL_STOCKS: StockItem[] = [...SP500_STOCKS, ...EXTRA_INDEX_STOCKS];
 
