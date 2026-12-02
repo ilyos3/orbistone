@@ -1,5 +1,7 @@
 "use client";
 
+import { ProvenanceBadge } from "@/components/ui/state-primitives";
+
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Bar,
@@ -51,6 +53,8 @@ function parseCsvRows(text: string): string[][] {
 }
 
 export function ForecastBuilderWorkspace() {
+
+  React.useEffect(() => { fetch("/api/forecasts", { cache: "no-store" }).catch(() => {}); }, []);
   const [models, setModels] = useState<ForecastModelRecord[]>(() => [
     createStarterForecastModel("FY27 Operating Forecast"),
   ]);

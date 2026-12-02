@@ -1,5 +1,7 @@
 "use client";
 
+import { ProvenanceBadge } from "@/components/ui/state-primitives";
+
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Bar,
@@ -86,6 +88,8 @@ const STARTER_SCENARIOS: ScenarioInput[] = [
 ];
 
 export function CorporateBudgetBuilder() {
+
+  React.useEffect(() => { fetch("/api/budgets?scope=corporate", { cache: "no-store" }).catch(() => {}); }, []);
   const [activeTab, setActiveTab] = useState<CorpTab>("overview");
   const [period, setPeriod] = useState<ReportingPeriod>("annual");
   const [currency, setCurrency] = useState<CurrencyCode>("USD");
