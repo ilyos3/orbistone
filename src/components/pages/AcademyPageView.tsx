@@ -1,5 +1,7 @@
 "use client";
 
+import { ProvenanceBadge } from "@/components/ui/state-primitives";
+
 import React, { useState } from "react";
 import { OrbistoneNav } from "@/components/layout/OrbistoneNav";
 
@@ -34,6 +36,7 @@ export function AcademyPageView() {
 <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6">
         <span className="text-xs font-semibold text-sky-400">10 · ACADEMY</span>
         <h1 className="text-2xl font-bold text-[var(--foreground)] mt-0.5">Orbistone Finance Academy</h1>
+              <ProvenanceBadge origin="DEMO" timestamp="Curriculum Catalog" />
         <p className="text-sm text-slate-400 mt-1">
           Finance Learning · Tutorials · Case Studies · Glossary
         </p>

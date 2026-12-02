@@ -1,5 +1,7 @@
 "use client";
 
+import { ProvenanceBadge } from "@/components/ui/state-primitives";
+
 import React, { useMemo, useState } from "react";
 import { OrbistoneNav } from "@/components/layout/OrbistoneNav";
 import Link from "next/link";

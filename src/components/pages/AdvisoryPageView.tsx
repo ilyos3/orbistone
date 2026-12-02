@@ -1,5 +1,7 @@
 "use client";
 
+import { ProvenanceBadge } from "@/components/ui/state-primitives";
+
 import React, { useState } from "react";
 
 const SERVICES = [
@@ -49,6 +51,7 @@ export function AdvisoryPageView() {
           <div>
             <span className="text-xs font-semibold text-sky-400">09 · ADVISORY</span>
             <h1 className="mt-0.5 text-2xl font-bold text-[var(--foreground)]">Financial &amp; Strategic Advisory</h1>
+              <ProvenanceBadge origin="DEMO" timestamp="Advisory Catalog" />
             <p className="mt-1 text-sm text-[var(--muted-foreground)]">
               Services · Valuation · Financial Modelling · Business Consulting
             </p>
