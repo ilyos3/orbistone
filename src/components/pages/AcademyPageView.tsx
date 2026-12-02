@@ -31,9 +31,9 @@ export function AcademyPageView() {
 
   return (
     <div className="space-y-5">
-<section className="rounded-2xl border border-slate-800/85 bg-[#091227]/95 p-6">
+<section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6">
         <span className="text-xs font-semibold text-sky-400">10 · ACADEMY</span>
-        <h1 className="text-2xl font-bold text-white mt-0.5">Orbistone Finance Academy</h1>
+        <h1 className="text-2xl font-bold text-[var(--foreground)] mt-0.5">Orbistone Finance Academy</h1>
         <p className="text-sm text-slate-400 mt-1">
           Finance Learning · Tutorials · Case Studies · Glossary
         </p>
@@ -47,7 +47,7 @@ export function AcademyPageView() {
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 section === k
                   ? "bg-sky-600 text-white"
-                  : "bg-[#060e21] text-slate-300 border border-slate-800 hover:text-white"
+                  : "bg-[var(--muted)] text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)]"
               }`}
             >
               {k}
@@ -59,9 +59,9 @@ export function AcademyPageView() {
           {TRACKS[section].map((item, idx) => (
             <div
               key={item}
-              className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#060e21] px-4 py-3 text-xs"
+              className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--muted)] px-4 py-3 text-xs"
             >
-              <span className="font-medium text-slate-100">
+              <span className="font-medium text-[var(--foreground)]">
                 <span className="text-sky-400 font-bold mr-2">0{idx + 1}</span>
                 {item}
               </span>

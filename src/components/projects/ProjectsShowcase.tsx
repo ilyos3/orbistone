@@ -42,8 +42,8 @@ export function ProjectsShowcase() {
               onClick={() => setSelectedCategory(cat)}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                 selectedCategory === cat
-                  ? "bg-slate-900 text-white"
-                  : "bg-slate-800/80 text-slate-200 hover:bg-slate-200/80"
+                  ? "bg-[var(--muted)] text-[var(--foreground)]"
+                  : "bg-[var(--muted)] text-[var(--foreground)] hover:bg-[var(--muted)]"
               }`}
             >
               {cat}
@@ -67,7 +67,7 @@ export function ProjectsShowcase() {
             }
           >
             <div className="space-y-4">
-              <p className="text-xs leading-relaxed text-slate-200">
+              <p className="text-xs leading-relaxed text-[var(--foreground)]">
                 {proj.summary}
               </p>
 
@@ -75,7 +75,7 @@ export function ProjectsShowcase() {
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   Key Takeaways &amp; Methodology
                 </p>
-                <ul className="mt-2 space-y-1.5 text-xs text-slate-200">
+                <ul className="mt-2 space-y-1.5 text-xs text-[var(--foreground)]">
                   {proj.keyTakeaways.map((item) => (
                     <li key={item} className="flex items-start gap-2">
                       <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" />

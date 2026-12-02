@@ -44,12 +44,12 @@ export function AdvisoryPageView() {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-slate-800/85 bg-[#091227]/95 p-6">
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-xs font-semibold text-sky-400">09 · ADVISORY</span>
-            <h1 className="mt-0.5 text-2xl font-bold text-white">Financial &amp; Strategic Advisory</h1>
-            <p className="mt-1 text-sm text-slate-300">
+            <h1 className="mt-0.5 text-2xl font-bold text-[var(--foreground)]">Financial &amp; Strategic Advisory</h1>
+            <p className="mt-1 text-sm text-[var(--muted-foreground)]">
               Services · Valuation · Financial Modelling · Business Consulting
             </p>
           </div>
@@ -71,25 +71,25 @@ export function AdvisoryPageView() {
                 }}
                 className={`rounded-xl border p-4 text-left transition ${
                   isSelected
-                    ? "border-sky-500/70 bg-[#0d1d3b]"
-                    : "border-slate-800 bg-[#060e21] hover:border-slate-700"
+                    ? "border-[var(--primary)] bg-[var(--card)]"
+                    : "border-[var(--border)] bg-[var(--muted)] hover:border-[var(--border)]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-white">{s.title}</h2>
+                  <h2 className="text-sm font-semibold text-[var(--foreground)]">{s.title}</h2>
                   <span className="text-[11px] font-medium text-sky-300">{s.estTimeline}</span>
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{s.desc}</p>
+                <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted-foreground)]">{s.desc}</p>
               </button>
             );
           })}
         </div>
 
-        <div className="mt-5 rounded-xl border border-slate-800 bg-[#060e21] p-5">
+        <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--muted)] p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="text-[11px] font-semibold text-sky-400">{active.tag}</span>
-              <h3 className="text-base font-bold text-white">{active.title} — Scope &amp; Deliverables</h3>
+              <h3 className="text-base font-bold text-[var(--foreground)]">{active.title} — Scope &amp; Deliverables</h3>
             </div>
             <button
               type="button"
@@ -99,9 +99,9 @@ export function AdvisoryPageView() {
               Request Scope Brief
             </button>
           </div>
-          <ul className="mt-3 grid grid-cols-1 gap-2 text-xs text-slate-200 sm:grid-cols-3">
+          <ul className="mt-3 grid grid-cols-1 gap-2 text-xs text-[var(--foreground)] sm:grid-cols-3">
             {active.deliverables.map((d) => (
-              <li key={d} className="rounded-lg border border-slate-800/90 bg-[#091227] px-3 py-2">
+              <li key={d} className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2">
                 ✓ {d}
               </li>
             ))}

@@ -19,13 +19,13 @@ export function Card({
 }: CardProps) {
   return (
     <section
-      className={`rounded-xl border border-slate-800/85/90 bg-[#091227]/95 shadow-xs ${className}`}
+      className={`rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-xs ${className}`}
     >
       {title || subtitle || action ? (
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
             {title ? (
-              <h2 className="text-sm font-semibold tracking-tight text-white">
+              <h2 className="text-sm font-semibold tracking-tight text-[var(--foreground)]">
                 {title}
               </h2>
             ) : null}

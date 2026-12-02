@@ -715,7 +715,7 @@ export function MarketsExplorer() {
 
           <div
             onMouseLeave={() => setHoveredStock(null)}
-            className="relative h-[680px] w-full overflow-hidden rounded-xl border border-[#2a2e39] bg-[#1a1d26] p-1"
+            className="relative h-[680px] w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--muted)] p-1"
           >
             {groupBySector ? (
               <div className="relative h-full w-full">
@@ -733,8 +733,8 @@ export function MarketsExplorer() {
                       }}
                       className="absolute box-border overflow-hidden"
                     >
-                      <div className="relative h-full w-full overflow-hidden bg-[#1a1d26]">
-                        <div className="flex h-[15px] items-center bg-[#1a1d26] px-1 text-[9.5px] font-extrabold uppercase tracking-wide text-slate-200">
+                      <div className="relative h-full w-full overflow-hidden bg-[var(--muted)]">
+                        <div className="flex h-[15px] items-center bg-[var(--muted)] px-1 text-[9.5px] font-extrabold uppercase tracking-wide text-[var(--foreground)]">
                           <span className="truncate">{sector}</span>
                         </div>
 
@@ -765,8 +765,8 @@ export function MarketsExplorer() {
                                     <div
                                       className={`flex h-[12px] items-center px-1 text-[8px] font-bold uppercase tracking-tight ${
                                         isHoveredInd
-                                          ? "bg-[#facc15] text-black"
-                                          : "bg-[#222632] text-slate-300"
+                                          ? "bg-[#facc15] text-[var(--foreground)]"
+                                          : "bg-[var(--muted)] text-[var(--muted-foreground)]"
                                       }`}
                                     >
                                       <span className="truncate">{industry}</span>
@@ -800,7 +800,7 @@ export function MarketsExplorer() {
                                             height: `${stRect.h}%`,
                                             backgroundColor: getFinvizColor(pct),
                                           }}
-                                          className="absolute flex flex-col items-center justify-center overflow-hidden border-[0.5px] border-[#1a1d26] px-0.5 text-center leading-none text-white transition hover:brightness-110"
+                                          className="absolute flex flex-col items-center justify-center overflow-hidden border-[0.5px] border-[var(--border)] px-0.5 text-center leading-none text-white transition hover:brightness-110"
                                         >
                                           {isLarge ? (
                                             <>
@@ -863,7 +863,7 @@ export function MarketsExplorer() {
                         height: `${stRect.h}%`,
                         backgroundColor: getFinvizColor(pct),
                       }}
-                      className="absolute flex flex-col items-center justify-center overflow-hidden border-[0.5px] border-[#1a1d26] px-0.5 text-center leading-none text-white hover:brightness-110"
+                      className="absolute flex flex-col items-center justify-center overflow-hidden border-[0.5px] border-[var(--border)] px-0.5 text-center leading-none text-white hover:brightness-110"
                     >
                       {isLarge ? (
                         <>
@@ -897,11 +897,11 @@ export function MarketsExplorer() {
             )}
 
             {hoveredStock && (
-              <div className="pointer-events-none absolute right-3 top-3 z-40 w-72 rounded-xl border border-slate-600 bg-[#1a1e29]/95 p-3 text-xs text-slate-200 shadow-2xl backdrop-blur">
+              <div className="pointer-events-none absolute right-3 top-3 z-40 w-72 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 text-xs text-[var(--foreground)] shadow-2xl backdrop-blur">
                 <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#facc15]">
                   {hoveredStock.sector} · {hoveredStock.industry}
                 </div>
-                <div className="mb-2 flex items-baseline justify-between border-b border-slate-700 pb-2">
+                <div className="mb-2 flex items-baseline justify-between border-b border-[var(--border)] pb-2">
                   <div>
                     <div className="text-base font-extrabold text-white">{hoveredStock.symbol}</div>
                     <div className="text-[11px] text-slate-400">{hoveredStock.name}</div>
@@ -929,7 +929,7 @@ export function MarketsExplorer() {
                       <div
                         key={peer.id}
                         className={`flex items-center justify-between rounded px-1.5 py-0.5 font-mono text-[11px] ${
-                          isSelf ? "bg-slate-700/80 font-bold text-white" : "text-slate-300"
+                          isSelf ? "bg-[var(--muted)] font-bold text-white" : "text-[var(--muted-foreground)]"
                         }`}
                       >
                         <span>{peer.symbol}</span>
@@ -950,7 +950,7 @@ export function MarketsExplorer() {
             <span className="rounded-l bg-[#f63538] px-2 py-0.5">-3%</span>
             <span className="bg-[#bf4045] px-2 py-0.5">-2%</span>
             <span className="bg-[#8b444e] px-2 py-0.5">-1%</span>
-            <span className="bg-[#414554] px-2 py-0.5">0%</span>
+            <span className="bg-[var(--muted)] px-2 py-0.5">0%</span>
             <span className="bg-[#35764e] px-2 py-0.5">+1%</span>
             <span className="bg-[#2f9e4f] px-2 py-0.5">+2%</span>
             <span className="rounded-r bg-[#30cc5a] px-2 py-0.5">+3%</span>

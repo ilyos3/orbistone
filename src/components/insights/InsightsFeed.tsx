@@ -62,7 +62,7 @@ export function InsightsFeed({ slug }: InsightsFeedProps) {
           subtitle={`${activeArticle.author} · ${activeArticle.publishedAt} · ${activeArticle.readTimeMinutes} min read`}
           action={<Badge variant="primary">{activeArticle.category}</Badge>}
         >
-          <p className="text-sm font-medium text-slate-200">
+          <p className="text-sm font-medium text-[var(--foreground)]">
             {activeArticle.subtitle}
           </p>
 
@@ -74,7 +74,7 @@ export function InsightsFeed({ slug }: InsightsFeedProps) {
             ))}
           </div>
 
-          <div className="mt-6 space-y-4 border-t border-slate-100 pt-5 text-sm leading-relaxed text-slate-200">
+          <div className="mt-6 space-y-4 border-t border-slate-100 pt-5 text-sm leading-relaxed text-[var(--foreground)]">
             {activeArticle.bodyParagraphs.map((para, idx) => (
               <p key={idx}>{para}</p>
             ))}
@@ -99,8 +99,8 @@ export function InsightsFeed({ slug }: InsightsFeedProps) {
                 onClick={() => setSelectedCategory(cat)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                   selectedCategory === cat
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-800/80 text-slate-200 hover:bg-slate-200/80"
+                    ? "bg-[var(--muted)] text-[var(--foreground)]"
+                    : "bg-[var(--muted)] text-[var(--foreground)] hover:bg-[var(--muted)]"
                 }`}
               >
                 {cat}
@@ -115,7 +115,7 @@ export function InsightsFeed({ slug }: InsightsFeedProps) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search articles or tags..."
-              className="w-full rounded-lg border border-slate-800/85 bg-[#060e21] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-slate-400 focus:border-blue-500 focus:bg-[#091227]/95 focus:outline-none"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--muted)] py-1.5 pr-3 pl-8 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-blue-500 focus:bg-[var(--card)] focus:outline-none"
             />
           </div>
         </div>
@@ -131,7 +131,7 @@ export function InsightsFeed({ slug }: InsightsFeedProps) {
             className="flex flex-col justify-between"
           >
             <div className="space-y-3">
-              <p className="text-xs leading-relaxed text-slate-300">
+              <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
                 {article.summary}
               </p>
               <div className="flex flex-wrap gap-1.5">

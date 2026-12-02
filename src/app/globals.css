@@ -1,37 +1,126 @@
 @import "tailwindcss";
 
-:root {
-  --bg-app: #F5F7FA;
-  --bg-surface: #FFFFFF;
-  --bg-muted: #F1F5F9;
-  --bg-sidebar: #101827;
-  --text-primary: #172033;
-  --text-secondary: #64748B;
-  --border-subtle: #E2E8F0;
-  --accent-primary: #2563EB;
-  --accent-secondary: #0F766E;
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+:root,
+:root[data-theme="light"],
+.light {
+  --background: #F4F7FB;
+  --foreground: #172B4D;
+  --card: #FFFFFF;
+  --card-foreground: #172B4D;
+  --secondary-surface: #EEF2F7;
+  --sidebar: #172B4D;
+  --sidebar-foreground: #F8FAFC;
+  --sidebar-muted: #CBD5E1;
+  --sidebar-selected: #EAF1FF;
+  --sidebar-selected-foreground: #172B4D;
+  --muted: #EEF2F7;
+  --muted-foreground: #64748B;
+  --subtle-foreground: #94A3B8;
+  --table-header: #F1F5F9;
+  --border: #E2E8F0;
+  --input: #FFFFFF;
+  --primary: #2457C5;
+  --primary-hover: #1D46A5;
+  --primary-foreground: #FFFFFF;
+
+  /* Semantic financial colors */
+  --positive: #15803D;
+  --negative: #DC2626;
+  --warning: #B45309;
+  --info: #2563EB;
+
+  /* Backward-compatible aliases */
+  --bg-app: var(--background);
+  --bg-surface: var(--card);
+  --bg-muted: var(--muted);
+  --text-primary: var(--foreground);
+  --text-secondary: var(--muted-foreground);
+  --border-subtle: var(--border);
+  --status-positive: var(--positive);
+  --status-negative: var(--negative);
+  --status-warning: var(--warning);
+  --status-info: var(--info);
+
+  color-scheme: light;
 }
 
-.dark,
-html.dark {
-  --bg-app: #0B1220;
-  --bg-surface: #111C2E;
-  --bg-muted: #162238;
-  --bg-sidebar: #101827;
-  --text-primary: #F1F5F9;
-  --text-secondary: #94A3B8;
-  --border-subtle: #263449;
-  --accent-primary: #2563EB;
-  --accent-secondary: #0F766E;
+:root[data-theme="dark"],
+.dark {
+  --background: #0B1220;
+  --foreground: #F8FAFC;
+  --card: #111C2E;
+  --card-foreground: #F8FAFC;
+  --secondary-surface: #1E293B;
+  --sidebar: #101827;
+  --sidebar-foreground: #F8FAFC;
+  --sidebar-muted: #94A3B8;
+  --sidebar-selected: #1E293B;
+  --sidebar-selected-foreground: #F8FAFC;
+  --muted: #1E293B;
+  --muted-foreground: #94A3B8;
+  --subtle-foreground: #64748B;
+  --table-header: #1E293B;
+  --border: #263449;
+  --input: #111C2E;
+  --primary: #3B82F6;
+  --primary-hover: #2563EB;
+  --primary-foreground: #FFFFFF;
+
+  /* Semantic financial colors */
+  --positive: #15803D;
+  --negative: #DC2626;
+  --warning: #B45309;
+  --info: #2563EB;
+
+  /* Backward-compatible aliases */
+  --bg-app: var(--background);
+  --bg-surface: var(--card);
+  --bg-muted: var(--muted);
+  --text-primary: var(--foreground);
+  --text-secondary: var(--muted-foreground);
+  --border-subtle: var(--border);
+  --status-positive: var(--positive);
+  --status-negative: var(--negative);
+  --status-warning: var(--warning);
+  --status-info: var(--info);
+
+  color-scheme: dark;
 }
 
+html,
 body {
   font-family: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: var(--bg-app);
-  color: var(--text-primary);
+  background-color: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
 }
 
 .font-mono,
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
 }

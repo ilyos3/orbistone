@@ -8,7 +8,7 @@ interface BadgeProps {
 }
 
 const VARIANT_STYLES: Record<BadgeVariant, string> = {
-  neutral: "bg-slate-800/80 text-slate-200 border-slate-800/85",
+  neutral: "bg-[var(--muted)] text-[var(--foreground)] border-[var(--border)]",
   primary: "bg-blue-50 text-blue-700 border-blue-200",
   positive: "bg-emerald-50 text-emerald-700 border-emerald-200",
   negative: "bg-rose-50 text-rose-700 border-rose-200",

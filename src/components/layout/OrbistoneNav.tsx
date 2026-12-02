@@ -33,7 +33,7 @@ export function OrbistoneNav() {
   return (
     <aside
       aria-label="Primary Vertical Navigation"
-      className="w-full shrink-0 rounded-2xl border border-slate-800/85 bg-[#091227]/95 p-3 md:w-60"
+      className="w-full shrink-0 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 md:w-60"
     >
       <div className="mb-2 flex items-center justify-between px-2 py-1">
         <span className="text-[10px] font-bold tracking-widest text-sky-400 uppercase">
@@ -53,7 +53,7 @@ export function OrbistoneNav() {
               className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
                 active
                   ? "bg-sky-600/20 text-sky-300 border border-sky-500/40"
-                  : "text-slate-300 hover:bg-slate-800/70 hover:text-white border border-transparent"
+                  : "text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] border border-transparent"
               }`}
             >
               <Icon className={`h-4 w-4 shrink-0 ${active ? "text-sky-400" : "text-slate-400"}`} />

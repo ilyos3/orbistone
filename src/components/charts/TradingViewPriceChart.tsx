@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AreaSeries,
   CandlestickSeries,
@@ -26,12 +26,32 @@ interface TradingViewPriceChartProps {
   height?: number;
 }
 
+
+function useIsDarkTheme() {
+  const [isDark, setIsDark] = useState(true);
+  useEffect(() => {
+    const read = () => {
+      const root = document.documentElement;
+      const attr = root.getAttribute("data-theme");
+      if (attr === "light") return false;
+      if (attr === "dark") return true;
+      return root.classList.contains("dark");
+    };
+    setIsDark(read());
+    const observer = new MutationObserver(() => setIsDark(read()));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+  return isDark;
+}
+
 export function TradingViewPriceChart({
   candles,
   mode = "area",
   positive = true,
   height = 290,
 }: TradingViewPriceChartProps) {
+  const isDark = useIsDarkTheme();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
 
@@ -44,13 +64,13 @@ export function TradingViewPriceChart({
       width: initialWidth,
       height,
       layout: {
-        background: { type: ColorType.Solid, color: "#060e21" },
+        background: { type: ColorType.Solid, color: isDark ? "#111C2E" : "#FFFFFF" },
         textColor: "#94a3b8",
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: "rgba(30, 41, 59, 0.55)" },
-        horzLines: { color: "rgba(30, 41, 59, 0.55)" },
+        vertLines: { color: isDark ? "rgba(38, 52, 73, 0.65)" : "rgba(226, 232, 240, 0.9)" },
+        horzLines: { color: isDark ? "rgba(38, 52, 73, 0.65)" : "rgba(226, 232, 240, 0.9)" },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -141,7 +161,7 @@ export function TradingViewPriceChart({
   return (
     <div
       ref={containerRef}
-      className="w-full overflow-hidden rounded-xl border border-slate-800/90 bg-[#060e21]"
+      className="w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--muted)]"
       style={{ minHeight: `${height}px` }}
     />
   );

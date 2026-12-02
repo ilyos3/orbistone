@@ -209,10 +209,10 @@ export function Sidebar({
 
   const navContent = (
     <div
-      className={`flex h-full ${widthClass} flex-col border-r border-[#263449] bg-[#101827] text-slate-200 transition-all duration-150 select-none`}
+      className={`flex h-full ${widthClass} flex-col border-r border-[var(--border)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] transition-all duration-150 select-none`}
     >
       {/* Brand Logo & Workspace Switcher */}
-      <div className="flex h-[68px] shrink-0 items-center justify-between border-b border-[#263449]/80 px-3.5">
+      <div className="flex h-[68px] shrink-0 items-center justify-between border-b border-[var(--border)]/80 px-3.5">
         <Link
           href="/"
           onClick={onCloseMobile}
@@ -226,10 +226,10 @@ export function Sidebar({
           />
           {!collapsed && (
             <div className="min-w-0">
-              <span className="block truncate text-[15px] font-semibold tracking-[0.12em] text-white">
+              <span className="block truncate text-[15px] font-semibold tracking-[0.12em] text-[var(--sidebar-foreground)]">
                 ORBISTONE
               </span>
-              <span className="block truncate text-[10px] text-slate-400">
+              <span className="block truncate text-[10px] text-[var(--muted-foreground)]">
                 Financial Intelligence
               </span>
             </div>
@@ -241,7 +241,7 @@ export function Sidebar({
           onClick={() => setCollapsed((c) => !c)}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="hidden rounded-lg p-1.5 text-slate-400 hover:bg-[#1a253b] hover:text-white lg:inline-flex"
+          className="hidden rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--sidebar-foreground)] lg:inline-flex"
         >
           {collapsed ? (
             <PanelLeftOpen className="h-4 w-4" />
@@ -254,7 +254,7 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Close navigation"
-          className="rounded-lg p-1.5 text-slate-400 hover:bg-[#1a253b] lg:hidden"
+          className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--muted)] lg:hidden"
         >
           <X className="h-4 w-4" />
         </button>
@@ -276,21 +276,21 @@ export function Sidebar({
                   collapsed ? "justify-center px-2 py-2" : "justify-between px-2.5 py-1.5"
                 } rounded-lg text-[11px] font-semibold tracking-wider transition ${
                   groupActive
-                    ? "bg-[#2563EB]/20 text-white"
-                    : "text-slate-400 hover:bg-[#1a253b] hover:text-slate-200"
+                    ? "bg-[var(--primary)]/15 text-[var(--primary)]"
+                    : "text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--sidebar-foreground)]"
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <span className={groupActive ? "text-[#3b82f6]" : "text-slate-400"}>
+                  <span className={groupActive ? "text-[#3b82f6]" : "text-[var(--muted-foreground)]"}>
                     {group.icon}
                   </span>
                   {!collapsed && <span className="truncate">{tNav(group.label)}</span>}
                 </span>
                 {!collapsed &&
                   (isOpen ? (
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)]" />
                   ) : (
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)]" />
                   ))}
               </button>
 
@@ -306,7 +306,7 @@ export function Sidebar({
                         className={`block truncate rounded-lg px-2.5 py-1.5 text-[12.5px] transition ${
                           active
                             ? "bg-[#2563EB] font-medium text-white"
-                            : "text-slate-300/85 hover:bg-[#1a253b] hover:text-white"
+                            : "text-[var(--sidebar-foreground)]/85 hover:bg-[var(--muted)] hover:text-[var(--sidebar-foreground)]"
                         }`}
                       >
                         {tNav(sub.label)}
@@ -321,7 +321,7 @@ export function Sidebar({
       </nav>
 
       {/* Bottom Utility Links & User Profile */}
-      <div className="shrink-0 space-y-0.5 border-t border-[#263449] px-2 py-2">
+      <div className="shrink-0 space-y-0.5 border-t border-[var(--border)] px-2 py-2">
         {BOTTOM_ITEMS.map((item) => (
           <Link
             key={item.label}
@@ -330,9 +330,9 @@ export function Sidebar({
             title={collapsed ? item.label : undefined}
             className={`flex items-center ${
               collapsed ? "justify-center px-2 py-2" : "gap-2.5 px-2.5 py-1.5"
-            } rounded-lg text-xs text-slate-300/90 hover:bg-[#1a253b] hover:text-white`}
+            } rounded-lg text-xs text-[var(--sidebar-foreground)]/90 hover:bg-[var(--muted)] hover:text-[var(--sidebar-foreground)]`}
           >
-            <span className="text-slate-400">{item.icon}</span>
+            <span className="text-[var(--muted-foreground)]">{item.icon}</span>
             {!collapsed && <span className="truncate">{item.label}</span>}
           </Link>
         ))}
@@ -348,16 +348,16 @@ export function Sidebar({
             title={collapsed ? `${profile.fullName} — ${profile.role}` : undefined}
             className={`flex w-full items-center ${
               collapsed ? "justify-center p-1.5" : "justify-between px-2 py-1.5"
-            } rounded-lg text-left hover:bg-[#1a253b]`}
+            } rounded-lg text-left hover:bg-[var(--muted)]`}
           >
             <span className="flex min-w-0 items-center gap-2">
               <UserCircle2 className="h-5 w-5 shrink-0 text-sky-400" />
               {!collapsed && (
                 <span className="min-w-0">
-                  <span className="block truncate text-xs font-medium text-white">
+                  <span className="block truncate text-xs font-medium text-[var(--sidebar-foreground)]">
                     {profile.fullName}
                   </span>
-                  <span className="block truncate text-[10px] text-slate-400">
+                  <span className="block truncate text-[10px] text-[var(--muted-foreground)]">
                     {profile.role}
                   </span>
                 </span>
@@ -368,22 +368,22 @@ export function Sidebar({
           {editing && (
             <form
               onSubmit={saveUser}
-              className="fixed bottom-20 left-4 z-50 w-60 rounded-xl border border-[#263449] bg-[#111C2E] p-3 text-xs shadow-2xl"
+              className="fixed bottom-20 left-4 z-50 w-60 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 text-xs shadow-2xl"
             >
-              <p className="font-semibold text-white">User Profile</p>
+              <p className="font-semibold text-[var(--card-foreground)]">User Profile</p>
               <input
                 type="text"
                 value={nameDraft}
                 onChange={(e) => setNameDraft(e.target.value)}
                 placeholder="Full Name"
-                className="mt-2 w-full rounded-lg border border-[#263449] bg-[#0B1220] px-2.5 py-1.5 text-white focus:border-[#2563EB] focus:outline-none"
+                className="mt-2 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-2.5 py-1.5 text-[var(--foreground)] focus:border-[var(--primary)] focus:outline-none"
               />
               <input
                 type="text"
                 value={roleDraft}
                 onChange={(e) => setRoleDraft(e.target.value)}
                 placeholder="Role"
-                className="mt-1.5 w-full rounded-lg border border-[#263449] bg-[#0B1220] px-2.5 py-1.5 text-white focus:border-[#2563EB] focus:outline-none"
+                className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-2.5 py-1.5 text-[var(--foreground)] focus:border-[var(--primary)] focus:outline-none"
               />
               <button
                 type="submit"
@@ -405,7 +405,7 @@ export function Sidebar({
       </aside>
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-slate-950/75" onClick={onCloseMobile} />
+          <div className="fixed inset-0 bg-[var(--background)]" onClick={onCloseMobile} />
           <div className="relative z-10 h-full">{navContent}</div>
         </div>
       )}

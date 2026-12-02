@@ -810,15 +810,15 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-slate-800/85 bg-[#091227]/95 p-6">
+      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
-            <span className="text-xs font-bold tracking-wider text-sky-400 uppercase">
+            <span className="text-xs font-bold tracking-wider text-[#2563EB] uppercase">
               {meta.sectionTitle}
               {meta.groupLabel ? ` · ${meta.groupLabel}` : ""}
             </span>
-            <h1 className="mt-1 text-2xl font-bold text-white">{meta.pageLabel}</h1>
-            <p className="mt-1.5 text-sm text-slate-300">{spec.summary}</p>
+            <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-[28px]">{meta.pageLabel}</h1>
+            <p className="mt-1.5 text-sm text-[var(--text-secondary)]">{spec.summary}</p>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -836,7 +836,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
             </button>
             <Link
               href="/"
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 hover:border-sky-500/60 hover:text-white"
+              className="rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-xs font-medium text-[var(--foreground)] hover:border-sky-500/60 hover:text-[var(--foreground)]"
             >
               Dashboard
             </Link>
@@ -853,10 +853,10 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
           {activeKpis.map((k) => (
             <div
               key={k.label}
-              className="rounded-xl border border-slate-800 bg-[#060e21] p-4"
+              className="rounded-xl border border-[var(--border)] bg-[var(--muted)] p-4"
             >
               <p className="text-[11px] font-medium text-slate-400 uppercase">{k.label}</p>
-              <p className="tabular-nums mt-1 text-xl font-bold text-white">{k.value}</p>
+              <p className="tabular-nums mt-1 text-xl font-bold text-[var(--foreground)]">{k.value}</p>
               <p
                 className={`tabular-nums mt-1 text-xs font-semibold ${
                   k.positive ? "text-emerald-400" : "text-rose-400"
@@ -868,9 +868,9 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
           ))}
         </div>
 
-        <div className="mt-6 rounded-xl border border-slate-800 bg-[#060e21] p-4">
+        <div className="mt-6 rounded-xl border border-[var(--border)] bg-[var(--muted)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-white">{meta.pageLabel} Data Breakdown</h2>
+            <h2 className="text-sm font-semibold text-[var(--foreground)]">{meta.pageLabel} Data Breakdown</h2>
             {isMarketScreener ? (
         <div className="mb-4 flex items-center gap-2">
           {(["ALL", "GAINERS", "DECLINERS"] as const).map((mode) => (
@@ -881,7 +881,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 screenerFilter === mode
                   ? "bg-sky-500 text-slate-950"
-                  : "border border-slate-700 bg-[#060e21] text-slate-300 hover:text-white"
+                  : "border border-[var(--border)] bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
               }`}
             >
               {mode === "ALL" ? "All Screened Assets" : mode === "GAINERS" ? "Session Gainers" : "Session Decliners"}
@@ -897,7 +897,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
                   value={watchTickerInput}
                   onChange={(e) => setWatchTickerInput(e.target.value)}
                   placeholder="Any ticker: NVDA, BTC-USD, ETH, 005930.KS, GC=F..."
-                  className="w-64 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-sky-500 focus:outline-none sm:w-72"
+                  className="w-64 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-1.5 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-sky-500 focus:outline-none sm:w-72"
                 />
                 <input
                   type="number"
@@ -905,7 +905,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
                   value={watchTargetInput}
                   onChange={(e) => setWatchTargetInput(e.target.value)}
                   placeholder="Target (opt.)"
-                  className="w-28 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
+                  className="w-28 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-1.5 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-sky-500 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -919,7 +919,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
           </div>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-800 text-slate-400">
+              <thead className="border-b border-[var(--border)] text-slate-400">
                 <tr>
                   <th className="py-2 pr-4">{isMyActivity ? "Activity Event" : isNotifications ? "Monitored Asset" : marketTabConfig ? marketTabConfig.headers[0] : isGlobalExchanges ? "Exchange Venue" : isEconomicCalendar ? "Macro Release" : spec.headers[0]}</th>
                   <th className="py-2 px-4">{isMyActivity ? "Details / Ticker" : isNotifications ? "Price vs. Target Trigger" : marketTabConfig ? marketTabConfig.headers[1] : isGlobalExchanges ? "Region & Timezone" : isEconomicCalendar ? "Country & Impact" : spec.headers[1]}</th>
@@ -930,9 +930,9 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
               <tbody className="divide-y divide-slate-800/70">
                 {activeRows.map((r) => (
                   <tr key={r.col1}>
-                    <td className="py-2.5 pr-4 font-semibold text-white">{r.col1}</td>
-                    <td className="py-2.5 px-4 text-slate-300">{r.col2}</td>
-                    <td className="tabular-nums py-2.5 px-4 text-slate-200">{r.col3}</td>
+                    <td className="py-2.5 pr-4 font-semibold text-[var(--foreground)]">{r.col1}</td>
+                    <td className="py-2.5 px-4 text-[var(--muted-foreground)]">{r.col2}</td>
+                    <td className="tabular-nums py-2.5 px-4 text-[var(--foreground)]">{r.col3}</td>
                     <td
                       className={`tabular-nums py-2.5 pl-4 text-right font-semibold ${
                         r.positive ? "text-emerald-400" : "text-rose-400"
@@ -944,7 +944,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
                           type="button"
                           onClick={() => handleRemoveWatchlistAsset(String(r.symbol))}
                           title="Remove from watchlist"
-                          className="ml-3 rounded border border-slate-700 px-1.5 py-0.5 text-[10px] font-medium text-slate-400 hover:border-rose-500/50 hover:text-rose-300"
+                          className="ml-3 rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-medium text-slate-400 hover:border-rose-500/50 hover:text-rose-300"
                         >
                           Remove
                         </button>
@@ -957,15 +957,15 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
           </div>
         </div>
 
-        <div className="mt-5 rounded-xl border border-slate-800 bg-[#060e21] p-4">
-          <h2 className="text-sm font-semibold text-white">Notes for {meta.pageLabel}</h2>
+        <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--muted)] p-4">
+          <h2 className="text-sm font-semibold text-[var(--foreground)]">Notes for {meta.pageLabel}</h2>
           <form onSubmit={handleAddNote} className="mt-3 flex gap-2">
             <input
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={`Add a note specific to ${meta.pageLabel}...`}
-              className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+              className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-sky-500 focus:outline-none"
             />
             <button
               type="submit"
@@ -979,7 +979,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
               {pageNotes.map((n, i) => (
                 <li
                   key={i}
-                  className="rounded-lg border border-slate-800/80 bg-[#091227] px-3 py-2 text-slate-200"
+                  className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-[var(--foreground)]"
                 >
                   {n}
                 </li>

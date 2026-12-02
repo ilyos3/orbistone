@@ -11,7 +11,7 @@ export function DataSourceTag({ origin, label, asOf }: DataSourceTagProps) {
   const styles: Record<DataOrigin, string> = {
     LIVE_API: "bg-emerald-50 text-emerald-700 border-emerald-200",
     DELAYED: "bg-amber-50 text-amber-800 border-amber-200",
-    DEMO: "bg-slate-800/80 text-slate-300 border-slate-800/85",
+    DEMO: "bg-[var(--muted)] text-[var(--muted-foreground)] border-[var(--border)]",
   };
 
   const defaultLabel: Record<DataOrigin, string> = {

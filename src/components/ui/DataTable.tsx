@@ -32,7 +32,7 @@ export function DataTable<T>({
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left text-sm">
         <thead>
-          <tr className="border-b border-slate-800/85 bg-[#060e21]/70 text-xs font-medium uppercase tracking-wider text-slate-500">
+          <tr className="border-b border-[var(--border)] bg-[var(--muted)] text-xs font-medium uppercase tracking-wider text-slate-500">
             {columns.map((col) => (
               <th
                 key={col.key}
@@ -53,7 +53,7 @@ export function DataTable<T>({
           {rows.map((row, idx) => (
             <tr
               key={rowKey(row, idx)}
-              className="transition-colors hover:bg-[#060e21]/80"
+              className="transition-colors hover:bg-[var(--muted)]"
             >
               {columns.map((col) => (
                 <td

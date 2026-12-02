@@ -36,18 +36,26 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
   const [roleInput, setRoleInput] = useState("Financial Analyst");
 
   useEffect(() => {
-    const saved = typeof window !== "undefined" ? localStorage.getItem("orbistone-theme") : null;
-    const isDark = saved ? saved === "dark" : true;
+    if (typeof window === "undefined") return;
+    const saved = localStorage.getItem("orbistone-theme");
+    const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
+    const isDark = saved === "dark" || (saved !== "light" && prefersDark);
     setDarkTheme(isDark);
-    document.documentElement.classList.toggle("dark", isDark);
+    const theme = isDark ? "dark" : "light";
+    document.documentElement.classList.remove("light", "dark");
+    document.documentElement.classList.add(theme);
+    document.documentElement.setAttribute("data-theme", theme);
   }, []);
 
   const toggleTheme = () => {
     const next = !darkTheme;
     setDarkTheme(next);
-    document.documentElement.classList.toggle("dark", next);
+    const theme = next ? "dark" : "light";
+    document.documentElement.classList.remove("light", "dark");
+    document.documentElement.classList.add(theme);
+    document.documentElement.setAttribute("data-theme", theme);
     if (typeof window !== "undefined") {
-      localStorage.setItem("orbistone-theme", next ? "dark" : "light");
+      localStorage.setItem("orbistone-theme", theme);
     }
   };
 
@@ -115,7 +123,7 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
           <Link
             href="/analysis?mode=ai-workspace"
             title="AI Workspace"
-            className="inline-flex items-center gap-1 rounded-lg border border-[#2563EB]/40 bg-[#2563EB]/10 px-2.5 py-1.5 text-xs font-medium text-[#2563EB] hover:bg-[#2563EB] hover:text-white"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#2563EB]/40 bg-[#2563EB]/10 px-2.5 py-1.5 text-xs font-medium text-[#2563EB] hover:bg-[#2563EB] hover:text-[var(--foreground)]"
           >
             <Sparkles className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">AI</span>
@@ -178,19 +186,14 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
             <HelpCircle className="h-4 w-4" />
           </Link>
 
-          <button
-            type="button"
-            onClick={() => {
-              setShowNotice((v) => !v);
-              setShowLangMenu(false);
-              setShowProfileMenu(false);
-            }}
+          <Link
+            href="/dashboard/notifications"
             aria-label="Notifications"
             className="relative rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
           >
             <Bell className="h-4 w-4" />
             <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#2563EB]" />
-          </button>
+          </Link>
 
           {isLoading ? (
             <div className="h-8 w-20 animate-pulse rounded-lg bg-[var(--bg-muted)]" />
@@ -263,7 +266,7 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
       </header>
 
       {signInModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--background)] p-4">
           <div className="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-[var(--text-primary)]">Sign in to ORBISTONE</h2>

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -24,13 +24,34 @@ interface PerformanceChartProps {
   height?: number;
 }
 
+
+function useIsDarkTheme() {
+  const [isDark, setIsDark] = useState(true);
+  useEffect(() => {
+    const read = () => {
+      const root = document.documentElement;
+      const attr = root.getAttribute("data-theme");
+      if (attr === "light") return false;
+      if (attr === "dark") return true;
+      return root.classList.contains("dark");
+    };
+    setIsDark(read());
+    const observer = new MutationObserver(() => setIsDark(read()));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+  return isDark;
+}
+
 export function PerformanceChart({
+
   data,
   valuePrefix = "$",
   valueSuffix = "",
   color = "#2563eb",
   height = 240,
 }: PerformanceChartProps) {
+  const isDark = useIsDarkTheme();
   const gradientId = React.useId().replace(/:/g, "");
 
   return (
@@ -64,10 +85,10 @@ export function PerformanceChart({
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: "#0f172a",
+              backgroundColor: isDark ? "#111C2E" : "#FFFFFF",
               border: "none",
               borderRadius: "8px",
-              color: "#f8fafc",
+              color: isDark ? "#F8FAFC" : "#172B4D",
               fontSize: "12px",
             }}
             formatter={(value) => {

@@ -1,16 +1,36 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 interface TradingViewAdvancedWidgetProps {
   symbol?: string;
   height?: number;
 }
 
+
+function useIsDarkTheme() {
+  const [isDark, setIsDark] = useState(true);
+  useEffect(() => {
+    const read = () => {
+      const root = document.documentElement;
+      const attr = root.getAttribute("data-theme");
+      if (attr === "light") return false;
+      if (attr === "dark") return true;
+      return root.classList.contains("dark");
+    };
+    setIsDark(read());
+    const observer = new MutationObserver(() => setIsDark(read()));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+  return isDark;
+}
+
 export function TradingViewAdvancedWidget({
   symbol = "FOREXCOM:SPXUSD",
   height = 680,
 }: TradingViewAdvancedWidgetProps) {
+  const isDark = useIsDarkTheme();
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -36,11 +56,11 @@ export function TradingViewAdvancedWidget({
       symbol,
       interval: "D",
       timezone: "Etc/UTC",
-      theme: "dark",
+      theme: isDark ? "dark" : "light",
       style: "1",
       locale: "en",
-      backgroundColor: "#060e21",
-      gridColor: "rgba(30, 41, 59, 0.55)",
+      backgroundColor: isDark ? "#111C2E" : "#FFFFFF",
+      gridColor: isDark ? "rgba(38, 52, 73, 0.65)" : "rgba(226, 232, 240, 0.9)",
       allow_symbol_change: true,
       calendar: false,
       details: false,
@@ -62,7 +82,7 @@ export function TradingViewAdvancedWidget({
   return (
     <div
       ref={containerRef}
-      className="tradingview-widget-container w-full overflow-hidden rounded-2xl border border-slate-800/90 bg-[#060e21]"
+      className="tradingview-widget-container w-full overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--muted)]"
       style={{ height: `${height}px`, minHeight: `${height}px` }}
     />
   );

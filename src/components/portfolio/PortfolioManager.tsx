@@ -350,7 +350,7 @@ export function PortfolioManager() {
       header: "Asset",
       render: (row) => (
         <div>
-          <span className="font-semibold text-white">{row.symbol}</span>
+          <span className="font-semibold text-[var(--foreground)]">{row.symbol}</span>
           <span className="block text-xs text-slate-500">{row.name}</span>
         </div>
       ),
@@ -378,7 +378,7 @@ export function PortfolioManager() {
       header: "Market Value",
       align: "right",
       render: (row) => (
-        <span className="font-semibold text-white">
+        <span className="font-semibold text-[var(--foreground)]">
           ${row.marketValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
         </span>
       ),
@@ -413,12 +413,12 @@ export function PortfolioManager() {
     {
       key: "date",
       header: "Date",
-      render: (row) => <span className="text-xs text-slate-300">{row.timestamp}</span>,
+      render: (row) => <span className="text-xs text-[var(--muted-foreground)]">{row.timestamp}</span>,
     },
     {
       key: "symbol",
       header: "Symbol",
-      render: (row) => <span className="font-semibold text-white">{row.symbol}</span>,
+      render: (row) => <span className="font-semibold text-[var(--foreground)]">{row.symbol}</span>,
     },
     {
       key: "side",
@@ -456,7 +456,7 @@ export function PortfolioManager() {
               onClick={() => setRefreshKey((current) => current + 1)}
               title="Refresh quotes"
               aria-label="Refresh quotes"
-              className="rounded-md border border-slate-700 bg-[#060e21] p-2 text-slate-300 hover:border-sky-500 hover:text-white"
+              className="rounded-md border border-[var(--border)] bg-[var(--muted)] p-2 text-[var(--muted-foreground)] hover:border-sky-500 hover:text-[var(--foreground)]"
             >
               <RefreshCw className="h-4 w-4" />
             </button>
@@ -466,7 +466,7 @@ export function PortfolioManager() {
               className={`rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeLedger === "ACTUAL"
                   ? "border-emerald-700 bg-emerald-700 text-white"
-                  : "border-slate-800/85 bg-[#091227]/95 text-slate-200 hover:bg-[#060e21]"
+                  : "border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)]"
               }`}
             >
               Actual Portfolio
@@ -477,7 +477,7 @@ export function PortfolioManager() {
               className={`rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeLedger === "SIMULATED"
                   ? "border-indigo-700 bg-indigo-700 text-white"
-                  : "border-slate-800/85 bg-[#091227]/95 text-slate-200 hover:bg-[#060e21]"
+                  : "border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)]"
               }`}
             >
               Simulated Portfolio
@@ -490,7 +490,7 @@ export function PortfolioManager() {
             <Badge variant={activeLedger === "ACTUAL" ? "positive" : "simulated"}>
               {activeLedger === "ACTUAL" ? "ACTUAL LEDGER" : "SIMULATED SANDBOX"}
             </Badge>
-            <span className="text-slate-300">
+            <span className="text-[var(--muted-foreground)]">
               {activeLedger === "ACTUAL"
                 ? "Tracks executed holdings, cost basis, and live/demo valuations."
                 : "Tracks paper-traded allocations and strategy experiments without mixing actual capital."}
@@ -554,33 +554,33 @@ export function PortfolioManager() {
         >
           <form onSubmit={handleAddPosition} className="space-y-3 text-xs">
             <div>
-              <label className="block font-medium text-slate-200">Ticker Symbol *</label>
+              <label className="block font-medium text-[var(--foreground)]">Ticker Symbol *</label>
               <input
                 type="text"
                 value={symbolInput}
                 onChange={(e) => setSymbolInput(e.target.value)}
                 placeholder="e.g. NVDA"
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-[var(--border)] px-3 py-2 text-[var(--foreground)] focus:border-blue-500 focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block font-medium text-slate-200">Asset Name</label>
+              <label className="block font-medium text-[var(--foreground)]">Asset Name</label>
               <input
                 type="text"
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 placeholder="e.g. NVIDIA Corporation"
-                className="mt-1 w-full rounded-lg border border-slate-800/85 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-[var(--border)] px-3 py-2 text-[var(--foreground)] focus:border-blue-500 focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block font-medium text-slate-200">Asset Class</label>
+              <label className="block font-medium text-[var(--foreground)]">Asset Class</label>
               <select
                 value={assetClassInput}
                 onChange={(e) => setAssetClassInput(e.target.value as AssetClass)}
-                className="mt-1 w-full rounded-lg border border-slate-800/85 bg-[#091227]/95 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-[var(--foreground)] focus:border-blue-500 focus:outline-none"
               >
                 <option value="stock">Stock</option>
                 <option value="index">Index</option>
@@ -592,36 +592,36 @@ export function PortfolioManager() {
 
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="block font-medium text-slate-200">Quantity *</label>
+                <label className="block font-medium text-[var(--foreground)]">Quantity *</label>
                 <input
                   type="number"
                   step="any"
                   value={qtyInput}
                   onChange={(e) => setQtyInput(e.target.value)}
                   placeholder="10"
-                  className="mt-1 w-full rounded-lg border border-slate-800/85 px-2.5 py-2 text-white focus:border-blue-500 focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[var(--border)] px-2.5 py-2 text-[var(--foreground)] focus:border-blue-500 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-200">Avg Cost *</label>
+                <label className="block font-medium text-[var(--foreground)]">Avg Cost *</label>
                 <input
                   type="number"
                   step="any"
                   value={costInput}
                   onChange={(e) => setCostInput(e.target.value)}
                   placeholder="120.00"
-                  className="mt-1 w-full rounded-lg border border-slate-800/85 px-2.5 py-2 text-white focus:border-blue-500 focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[var(--border)] px-2.5 py-2 text-[var(--foreground)] focus:border-blue-500 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-200">Last Price</label>
+                <label className="block font-medium text-[var(--foreground)]">Last Price</label>
                 <input
                   type="number"
                   step="any"
                   value={priceInput}
                   onChange={(e) => setPriceInput(e.target.value)}
                   placeholder="138.00"
-                  className="mt-1 w-full rounded-lg border border-slate-800/85 px-2.5 py-2 text-white focus:border-blue-500 focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[var(--border)] px-2.5 py-2 text-[var(--foreground)] focus:border-blue-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -634,7 +634,7 @@ export function PortfolioManager() {
 
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2.5 font-semibold text-white hover:bg-slate-800"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--muted)] px-4 py-2.5 font-semibold text-[var(--foreground)] hover:bg-[var(--muted)]"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Position to {activeLedger}
@@ -685,14 +685,14 @@ export function PortfolioManager() {
               value={watchSymbol}
               onChange={(e) => setWatchSymbol(e.target.value)}
               placeholder="Ticker..."
-              className="w-24 rounded-lg border border-slate-800/85 px-2.5 py-1.5 text-white focus:border-blue-500 focus:outline-none"
+              className="w-24 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[var(--foreground)] focus:border-blue-500 focus:outline-none"
             />
             <input
               type="text"
               value={watchNote}
               onChange={(e) => setWatchNote(e.target.value)}
               placeholder="Thesis note..."
-              className="min-w-0 flex-1 rounded-lg border border-slate-800/85 px-2.5 py-1.5 text-white focus:border-blue-500 focus:outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-[var(--foreground)] focus:border-blue-500 focus:outline-none"
             />
             <button
               type="submit"
@@ -706,10 +706,10 @@ export function PortfolioManager() {
             {watchlist.map((item) => (
               <div key={item.symbol} className="py-2.5 first:pt-0 last:pb-0">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">
+                  <span className="text-xs font-bold text-[var(--foreground)]">
                     {item.symbol}
                   </span>
-                  <span className="text-right text-[11px] font-medium text-slate-300">
+                  <span className="text-right text-[11px] font-medium text-[var(--muted-foreground)]">
                     {watchQuotes[item.symbol] ? `$${watchQuotes[item.symbol].price.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : "Quote unavailable"}
                     {item.targetPrice ? <span className="block text-slate-500">Target: {item.targetPrice.toLocaleString()}</span> : null}
                   </span>
