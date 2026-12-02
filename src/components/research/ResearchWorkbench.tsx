@@ -1,5 +1,8 @@
 "use client";
 
+import { ProvenanceBadge } from "@/components/ui/state-primitives";
+import { createReport } from "@/lib/client/orbistoneApi";
+
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { TradingViewAdvancedWidget } from "@/components/charts/TradingViewAdvancedWidget";
@@ -148,6 +151,15 @@ const COMPANIES: CompanyProfile[] = [
   },
 ];
 
+
+async function saveResearchReport(symbol: string, title?: string) {
+  return createReport({
+    title: title || `${symbol.toUpperCase()} Research & Valuation Note`,
+    category: "research",
+    summary: `Saved from Research Workbench for ${symbol.toUpperCase()}.`,
+  });
+}
+
 export function ResearchWorkbench({ initialTab = "overview", initialSymbol }: { initialTab?: ResearchTab; initialSymbol?: string }) {
   const matched = initialSymbol ? COMPANIES.find((c) => c.ticker.toUpperCase() === decodeURIComponent(initialSymbol).toUpperCase()) : undefined;
   const [selectedTicker, setSelectedTicker] = useState<string>(matched ? matched.ticker : "NVDA");
@@ -198,6 +210,7 @@ export function ResearchWorkbench({ initialTab = "overview", initialSymbol }: { 
             <h1 className="mt-1 text-xl font-semibold text-[var(--text-primary)]">
               {company.name}
             </h1>
+          <ProvenanceBadge origin="DELAYED" timestamp="Research & Filings" />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
