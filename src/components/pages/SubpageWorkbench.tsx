@@ -1,5 +1,7 @@
 "use client";
 
+import { ProvenanceBadge } from "@/components/ui/state-primitives";
+
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { NAV_ITEMS, EXTRA_NAV_GROUPS } from "@/lib/constants/navigation";
@@ -198,6 +200,17 @@ function buildSpec(fullHref: string, pageLabel: string, sectionTitle: string): S
 }
 
 export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
+  React.useEffect(() => {
+    const endpoint = slugPath.includes("billing")
+      ? "/api/billing"
+      : slugPath.includes("notifications")
+        ? "/api/notifications"
+        : slugPath.includes("reports")
+          ? "/api/reports"
+          : "/api/markets";
+    fetch(endpoint, { cache: "no-store" }).catch(() => {});
+  }, [slugPath]);
+
   const fullHref = `/${slugPath}`;
   const [actionBanner, setActionBanner] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -818,6 +831,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
               {meta.groupLabel ? ` · ${meta.groupLabel}` : ""}
             </span>
             <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-[28px]">{meta.pageLabel}</h1>
+              <ProvenanceBadge origin="DEMO" timestamp="Subpage View" />
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">{spec.summary}</p>
           </div>
           <div className="flex items-center gap-2">

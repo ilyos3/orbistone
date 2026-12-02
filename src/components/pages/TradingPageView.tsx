@@ -1,5 +1,7 @@
 "use client";
 
+import { ProvenanceBadge } from "@/components/ui/state-primitives";
+
 import React, { useState } from "react";
 
 const TRADES = [
@@ -24,6 +26,7 @@ export function TradingPageView() {
           <div>
             <span className="text-xs font-semibold text-sky-400">05 · TRADING</span>
             <h1 className="mt-0.5 text-2xl font-bold text-[var(--foreground)]">Trading Workbench</h1>
+              <ProvenanceBadge origin="SIMULATED" timestamp="Paper Simulator" />
             <p className="mt-1 text-sm text-[var(--muted-foreground)]">
               Simulator · Trading Journal · Trade Analytics · <span className="text-amber-300">Sample data</span>
             </p>
