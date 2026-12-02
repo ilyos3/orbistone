@@ -27,7 +27,7 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
   const { profile, isLoading, signInModalOpen, setSignInModalOpen, signIn, signOut } = useUserProfile();
   const { locale, setLocale, tUi } = useLanguage();
 
-  const [darkTheme, setDarkTheme] = useState(true);
+  const [darkTheme, setDarkTheme] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showNotice, setShowNotice] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
@@ -38,8 +38,7 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
   useEffect(() => {
     if (typeof window === "undefined") return;
     const saved = localStorage.getItem("orbistone-theme");
-    const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-    const isDark = saved === "dark" || (saved !== "light" && prefersDark);
+    const isDark = saved === "dark";
     setDarkTheme(isDark);
     const theme = isDark ? "dark" : "light";
     document.documentElement.classList.remove("light", "dark");
