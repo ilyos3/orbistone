@@ -45,13 +45,16 @@ import {
   YAxis,
 } from "recharts";
 import { useUserProfile } from "@/context/UserProfileContext";
+import { useWatchlist } from "@/lib/client/useWatchlist";
+import { fetchBudgets, fetchReports, fetchNotifications, type BudgetSummaryResponse, type ReportItem, type NotificationItem } from "@/lib/client/orbistoneApi";
+import { ProvenanceBadge } from "@/components/ui/state-primitives";
 import {
   formatCurrencyValue,
   formatSignedPercent,
   StatusBadge,
 } from "@/components/ui/design-system";
 
-type DashboardMode = "investment" | "finance";
+type DashboardMode = "overview" | "investment" | "corporate";
 
 interface WatchlistEntry {
   symbol: string;
@@ -267,16 +270,37 @@ function formatMarketPrice(value: number | undefined, currency: string) {
 
 export function DashboardOverview() {
   const { profile, isLoading } = useUserProfile();
-  const [mode, setMode] = useState<DashboardMode>("investment");
+  const { items: sharedWatchlist } = useWatchlist();
+  const [mode, setMode] = useState<DashboardMode>("overview");
   const [timeframe, setTimeframe] = useState<"1D" | "1W" | "1M" | "1Y">("1Y");
   const [entityFilter, setEntityFilter] = useState("All Entities");
+  const [budgetData, setBudgetData] = useState<BudgetSummaryResponse | null>(null);
+  const [reportsList, setReportsList] = useState<ReportItem[]>([]);
+  const [notificationsList, setNotificationsList] = useState<NotificationItem[]>([]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const saved = window.localStorage.getItem("orbistone-dashboard-mode");
-    if (saved === "investment" || saved === "finance") {
+    if (saved === "overview" || saved === "investment" || saved === "corporate") {
       setMode(saved);
+    } else if (saved === "finance") {
+      setMode("corporate");
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchBudgets("corporate"), fetchReports(), fetchNotifications()]).then(
+      ([b, r, n]) => {
+        if (!active) return;
+        setBudgetData(b);
+        setReportsList(r);
+        setNotificationsList(n);
+      }
+    );
+    return () => {
+      active = false;
+    };
   }, []);
 
   const switchMode = (next: DashboardMode) => {
@@ -349,25 +373,36 @@ export function DashboardOverview() {
       {/* Top Overview Bar with Workspace Mode Switcher Icon */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4 shadow-xs">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
-              {mode === "investment"
-                ? isLoading
-                  ? "Good Morning!"
-                  : profile.isAuthenticated
-                    ? `Good Morning, ${profile.firstName}!`
-                    : "Good Morning!"
-                : "Finance Dashboard"}
+              {isLoading
+                ? "Good Morning!"
+                : profile.isAuthenticated
+                  ? `Good Morning, ${profile.firstName}!`
+                  : mode === "corporate"
+                    ? "Corporate Finance Overview"
+                    : mode === "investment"
+                      ? "Investment & Markets Overview"
+                      : "My Overview"}
             </h1>
             <StatusBadge
-              label={mode === "investment" ? "Trading & Investments" : "Financial Services"}
+              label={
+                mode === "overview"
+                  ? "My Overview"
+                  : mode === "investment"
+                    ? "Investment"
+                    : "Corporate"
+              }
               tone="info"
             />
+            <ProvenanceBadge origin="DEMO" timestamp="Workspace Seed" />
           </div>
           <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            {mode === "investment"
-              ? `Portfolio & market intelligence · ${currentDate}`
-              : "Real-time financial performance, FP&A metrics, and executive insights"}
+            {mode === "overview"
+              ? `Workspace summary, active modules, reports, and notifications · ${currentDate}`
+              : mode === "investment"
+                ? `Portfolio value, returns, allocation, and watchlists · ${currentDate}`
+                : "Revenue, EBITDA, net profit, cash flow, and budget-vs-actual variance"}
           </p>
         </div>
 
@@ -375,52 +410,60 @@ export function DashboardOverview() {
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
-            aria-label="Switch dashboard workspace"
+            aria-label="Switch dashboard view"
             className="inline-flex items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-1"
           >
-            <button
-              type="button"
-              onClick={() => switchMode("investment")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                mode === "investment"
-                  ? "bg-[#2563EB] text-white shadow-xs"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <LineChart className="h-3.5 w-3.5" />
-              <span>Trading &amp; Investment</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => switchMode("finance")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                mode === "finance"
-                  ? "bg-[#2563EB] text-white shadow-xs"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              <Building2 className="h-3.5 w-3.5" />
-              <span>Financial Services</span>
-            </button>
+            {(
+              [
+                { id: "overview", label: "My Overview" },
+                { id: "investment", label: "Investment" },
+                { id: "corporate", label: "Corporate" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => switchMode(tab.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  mode === tab.id
+                    ? "bg-[#2563EB] text-white shadow-xs"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <span>{tab.label}</span>
+              </button>
+            ))}
           </div>
-
-          <button
-            type="button"
-            onClick={() => switchMode(mode === "investment" ? "finance" : "investment")}
-            title="Switch Dashboard Mode"
-            aria-label="Quick switch dashboard mode"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[#2563EB]/50 hover:text-[#2563EB]"
-          >
-            <ArrowLeftRight className="h-3.5 w-3.5 text-[#2563EB]" />
-            <span className="hidden sm:inline">Switch View</span>
-          </button>
         </div>
       </div>
 
       {/* =====================================================================
           VIEW 1: TRADING & INVESTMENT OVERVIEW (Screenshot 2)
          ===================================================================== */}
-      {mode === "investment" ? (
+      {mode === "overview" ? (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <p className="text-xs font-semibold uppercase text-[var(--text-secondary)]">Active Watchlist</p>
+            <p className="mt-2 text-2xl font-bold text-[var(--text-primary)]">{sharedWatchlist.length} Symbols</p>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">Synced via /api/watchlist</p>
+          </div>
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <p className="text-xs font-semibold uppercase text-[var(--text-secondary)]">Corporate Budget Variance</p>
+            <p className="mt-2 text-2xl font-bold text-[var(--text-primary)]">{budgetData ? formatCurrencyValue(budgetData.corporateBudget.varianceAmount, "USD") : "$13,800.00"}</p>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">Favorable vs monthly plan</p>
+          </div>
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <p className="text-xs font-semibold uppercase text-[var(--text-secondary)]">Saved Reports</p>
+            <p className="mt-2 text-2xl font-bold text-[var(--text-primary)]">{reportsList.length}</p>
+            <Link href="/reports" className="mt-1 inline-block text-xs font-semibold text-[#2563EB] hover:underline">Open Reports →</Link>
+          </div>
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <p className="text-xs font-semibold uppercase text-[var(--text-secondary)]">Unread Alerts</p>
+            <p className="mt-2 text-2xl font-bold text-[var(--text-primary)]">{notificationsList.filter((n) => !n.isRead).length}</p>
+            <Link href="/ai-studio" className="mt-1 inline-block text-xs font-semibold text-[#2563EB] hover:underline">Open AI Studio →</Link>
+          </div>
+        </div>
+      ) : mode === "investment" ? (
         <>
           {/* Hero Portfolio Card */}
           <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-xs">
