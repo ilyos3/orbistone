@@ -1,5 +1,8 @@
 "use client";
 
+import { ProvenanceBadge } from "@/components/ui/state-primitives";
+import { useWatchlist } from "@/lib/client/useWatchlist";
+
 import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { TradingViewAdvancedWidget } from "@/components/charts/TradingViewAdvancedWidget";
@@ -358,6 +361,7 @@ const FX_RATES_USD: Record<string, number> = {
 };
 
 export function MarketsExplorer() {
+  const { items: syncedWatchlist, addSymbol: addSyncedSymbol, removeSymbol: removeSyncedSymbol } = useWatchlist();
   const { tText } = useLanguage();
   const searchParams = useSearchParams();
 
