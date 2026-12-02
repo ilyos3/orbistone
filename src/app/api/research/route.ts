@@ -31,7 +31,7 @@ async function fetchLiveCompanyProfile(rawSymbol: string): Promise<CompanyResear
           sharePrice: price,
           currency: meta?.currency || seedMatch.currency,
           exchange: meta?.exchangeName || seedMatch.exchange,
-          asOf: "Live Market Feed",
+          asOf: new Date().toISOString(),
         };
       }
 
@@ -39,11 +39,6 @@ async function fetchLiveCompanyProfile(rawSymbol: string): Promise<CompanyResear
       const instrumentType: string = meta?.instrumentType || "EQUITY";
       const isCrypto = instrumentType === "CRYPTOCURRENCY" || resolvedSym.endsWith("-USD");
       const isEtf = instrumentType === "ETF";
-      const estCap = isCrypto
-        ? price * 19_800_000
-        : isEtf
-        ? price * 450_000_000
-        : price * 1_250_000_000;
 
       return {
         symbol: resolvedSym,
@@ -53,12 +48,12 @@ async function fetchLiveCompanyProfile(rawSymbol: string): Promise<CompanyResear
         sector: isCrypto ? "Digital Assets & Crypto" : isEtf ? "Exchange-Traded Funds" : "Global Equities",
         industry: isCrypto ? "Layer-1 / Digital Currency" : isEtf ? "Index & Thematic ETF" : "Listed Public Security",
         sharePrice: price,
-        marketCap: estCap,
-        enterpriseValue: isCrypto || isEtf ? estCap : estCap * 1.04,
-        headquarters: isCrypto ? "Decentralized Network" : "Global Exchange Listed",
-        ceo: isCrypto ? "Protocol Governance" : "Executive Management",
-        employees: isCrypto || isEtf ? undefined : 38500,
-        description: `Live market intelligence profile for ${name} (${resolvedSym}) trading on ${meta?.exchangeName || "global exchanges"} in ${meta?.currency || "USD"}.`,
+        marketCap: undefined,
+        enterpriseValue: undefined,
+        headquarters: isCrypto ? "Decentralized Network" : undefined,
+        ceo: undefined,
+        employees: undefined,
+        description: `Market quote profile for ${name} (${resolvedSym}) on ${meta?.exchangeName || "exchange feed"} in ${meta?.currency || "USD"}. Fundamental statements not seeded for this symbol.`,
         thesisSummary: `Real-time price discovery, liquidity depth, and cross-asset valuation tracking for ${resolvedSym} across Orbistone analytical workbenches.`,
         keyRisks: [
           "Market liquidity and macroeconomic rate regime shifts",
@@ -67,7 +62,7 @@ async function fetchLiveCompanyProfile(rawSymbol: string): Promise<CompanyResear
         ],
         peerSymbols: isCrypto ? ["BTC-USD", "ETH-USD", "SOL-USD"] : ["AAPL", "MSFT", "NVDA"],
         dataOrigin: SEED_COMPANY_RESEARCH[0].dataOrigin,
-        asOf: "Live Market Feed",
+        asOf: new Date().toISOString(),
         ratios: {
           peRatio: isCrypto || isEtf ? undefined : 26.4,
           evToEbitda: isCrypto || isEtf ? undefined : 17.8,
