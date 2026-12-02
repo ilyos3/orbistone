@@ -1,14 +1,16 @@
 # ORBISTONE Frontend-Backend & API Map
 
-| Frontend page | Backend service / route | Database / provider | Current Status |
+| Route / Endpoint | Purpose | Auth & Scope | Data / Provenance |
 | --- | --- | --- | --- |
-| Dashboard Overview | Dashboard & `/api/markets` | Customer state + market quotes (`DELAYED` / `DEMO`) | Dual-mode & 3-mode architecture planned; needs full Supabase persistence |
-| Markets | `/api/markets` + `providerGateway.ts` | Market quotes & `providerGateway` TTL cache | Baseline route active; full provider adapters & subpages expanding |
-| Company Research | `/api/research` | Research profiles + `SEED_COMPANY_RESEARCH` | Synthetic unseeded cap/employee estimates removed; filing integration pending |
-| Financial Statements | Statement / Research service | Company statements (`DEMO` / filing sources) | Needs explicit period/currency/restatement provenance across all views |
-| DCF Valuation | `dcf.ts` + `wacc.ts` + `calculationEngine.ts` | Valuation inputs & statements | Pure calculation functions implemented & unit-tested; DB persistence pending |
-| Portfolio | `/api/portfolio` + `portfolio.ts` + `calculationEngine.ts` | Positions, transactions & `DEMO_POSITIONS` | Baseline API & calculations active; TWR/MWR/risk wiring & DB storage pending |
-| Corporate Finance | `budgetEngine.ts` + `forecastEngine.ts` + `calculationEngine.ts` | Budgets, forecasts & 3-statement inputs | Pure engines implemented; DB persistence & import validation pending |
-| AI Studio | `/api/ai` + `src/lib/finance/*` | Validated inputs & deterministic tools | Orchestration endpoint `/api/ai` added; LLM provider & DB audit persistence pending |
-| Reports | Report service (planned) | Saved reports & workspace storage | Pending persistent database tables & export service |
-| Billing | Subscription service (planned) | Plans, subscriptions & usage records | Schema drafted in SQL migration; billing/entitlement enforcement pending |
+| `/api/health` | Service & provider readiness check | Public health probe | System status (`ok`) |
+| `/api/markets` | Market quotes, movers, indices, screener | Public read (`force-dynamic`) | `DELAYED` / `DEMO` via `providerGateway` |
+| `/api/research` | Company research profiles & market lookup | Public read (`force-dynamic`) | Seeded profiles or unestimated quote fallback |
+| `/api/portfolio` | Portfolio positions, cash, summary & risk metrics | Session/org-aware (`authGuard`) | `DEMO` / `SIMULATED` until Supabase wired |
+| `/api/watchlist` | Watchlist read, add, remove | Session/user-aware (`authGuard`) | `DEMO` seed until Supabase wired |
+| `/api/budgets` | Personal & corporate budget totals & variances | Session/org-aware (`authGuard`) | Deterministic `budgetEngine` + `DEMO` |
+| `/api/forecasts` | Forecast scenarios & balance sheet check | Session/org-aware (`authGuard`) | Deterministic `ESTIMATED` calculations |
+| `/api/ai` | Centralized AI orchestration & metric tools | Validated payload + citations | Deterministic tools + non-advisory disclaimer |
+| `/api/reports` | Saved research/FP&A/portfolio reports | Session/user-aware (`authGuard`) | `DEMO` placeholder until Supabase wired |
+| `/api/notifications` | User alerts & read-state updates | Session/user-aware (`authGuard`) | `DEMO` placeholder until Supabase wired |
+| `/api/billing` | Subscription plan & usage summary | Session/org-aware (`authGuard`) | `DEMO` plan state until billing/DB wired |
+| `/api/admin` | Admin diagnostics & provider status | Strict `admin` role required (`401`/`403`) | Server-side provider & auth check |
