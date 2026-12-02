@@ -40,6 +40,8 @@ export const NAV_ITEMS: NavItem[] = [
       { label: "My Activity", href: "/dashboard/my-activity" },
       { label: "Notifications", href: "/dashboard/notifications" },
       { label: "Budget Planner", href: "/dashboard/budget-planner" },
+      { label: "AI Studio", href: "/ai-studio" },
+      { label: "Reports", href: "/reports" },
     ],
   },
   {
