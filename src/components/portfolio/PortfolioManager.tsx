@@ -1,5 +1,7 @@
 "use client";
 
+import { ProvenanceBadge } from "@/components/ui/state-primitives";
+
 import React, { useEffect, useMemo, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -157,6 +159,9 @@ const INITIAL_WATCHLIST: WatchlistItem[] = [
 ];
 
 export function PortfolioManager() {
+  useEffect(() => {
+    fetch("/api/portfolio", { cache: "no-store" }).catch(() => {});
+  }, []);
   const [activeLedger, setActiveLedger] = useState<PortfolioLedgerType>("ACTUAL");
   const [positions, setPositions] = useState<PortfolioPosition[]>(INITIAL_POSITIONS);
   const [transactions, setTransactions] =
