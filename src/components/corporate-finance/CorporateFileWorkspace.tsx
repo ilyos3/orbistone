@@ -5,12 +5,14 @@ import { FileSpreadsheet, Trash2, Upload } from "lucide-react";
 import type { FileRecord } from "@/app/api/files/route";
 import { ProvenanceBadge } from "@/components/ui/state-primitives";
 
-const STORAGE_KEY = "orbistone_corporate_uploaded_data_v1";
+const STORAGE_KEY = "orbistone_corporate_selected_file_id_v1";
+const LEGACY_STORAGE_KEY = "orbistone_corporate_uploaded_data_v1";
 
 interface CorporateFileData {
   fileId: string;
   filename: string;
   fileType?: FileRecord["fileType"];
+  sourceMode?: FileRecord["sourceMode"];
   uploadedAt: string;
   currency: string;
   period: string;
@@ -22,17 +24,31 @@ interface CorporateFileData {
   activeSheetName?: string;
 }
 
-function isCorporateFileData(value: unknown): value is CorporateFileData {
-  if (!value || typeof value !== "object") return false;
-  const data = value as Partial<CorporateFileData>;
-  return (
-    typeof data.fileId === "string" &&
-    typeof data.filename === "string" &&
-    Array.isArray(data.headers) &&
-    Array.isArray(data.rows) &&
-    data.rows.every((row) => row !== null && typeof row === "object")
-  );
+interface CorporateActualRecord {
+  id: string;
+  file_id: string;
+  statement_type: string;
+  period_label: string;
+  line_item: string;
+  amount: string | number;
+  source_amount: string | number;
+  scale_multiplier: string | number;
+  currency: string;
+  source_row_number: number;
 }
+
+const STATEMENT_DESTINATIONS = [
+  { value: "corporate_income_statement", label: "Income Statement" },
+  { value: "corporate_balance_sheet", label: "Balance Sheet" },
+  { value: "corporate_cash_flow", label: "Cash Flow Statement" },
+] as const;
+
+const SOURCE_SCALES = [
+  { value: 1, label: "Units" },
+  { value: 1000, label: "Thousands" },
+  { value: 1000000, label: "Millions" },
+  { value: 1000000000, label: "Billions" },
+] as const;
 
 function extractFileData(file: FileRecord): CorporateFileData | null {
   const statementSheets = file.sheets.filter((candidate) => candidate.rows.length > 0);
@@ -42,6 +58,7 @@ function extractFileData(file: FileRecord): CorporateFileData | null {
     fileId: file.id,
     filename: file.originalFilename,
     fileType: file.fileType,
+    sourceMode: file.sourceMode,
     uploadedAt: file.uploadedAt,
     currency: file.detectedCurrency || "USD",
     period: file.detectedPeriod || "Unspecified",
@@ -83,7 +100,16 @@ export function CorporateFileWorkspace() {
   const [loadingFiles, setLoadingFiles] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [storageReady, setStorageReady] = useState(false);
+  const [requestedFileId, setRequestedFileId] = useState<string | null>(null);
+  const [actuals, setActuals] = useState<CorporateActualRecord[]>([]);
+  const [actualsLoading, setActualsLoading] = useState(true);
+  const [actualsNotice, setActualsNotice] = useState<string | null>(null);
+  const [importCurrency, setImportCurrency] = useState("USD");
+  const [scaleMultiplier, setScaleMultiplier] = useState<number>(1);
+  const [targetDestination, setTargetDestination] =
+    useState<(typeof STATEMENT_DESTINATIONS)[number]["value"]>("corporate_income_statement");
+  const [savingStatement, setSavingStatement] = useState(false);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   const selectFileData = useCallback((next: CorporateFileData) => {
     const statementSheets = next.statementSheets?.filter((sheet) => sheet.rows.length > 0);
@@ -107,40 +133,34 @@ export function CorporateFileWorkspace() {
           selected.headers[0] ??
           ""
     );
+    setImportCurrency(selected.currency || "USD");
+    setScaleMultiplier(1);
+    setTargetDestination(
+      selected.activeSheetName?.toLowerCase().includes("balance")
+        ? "corporate_balance_sheet"
+        : selected.activeSheetName?.toLowerCase().includes("cash")
+          ? "corporate_cash_flow"
+          : "corporate_income_statement"
+    );
+    setRequestedFileId(selected.fileId);
+    setSaveNotice(null);
     setSearch("");
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(selected));
+      window.localStorage.setItem(STORAGE_KEY, selected.fileId);
     } catch {
-      setError("The file is loaded for this visit, but could not be saved in browser storage.");
+      setError("The file is loaded for this visit, but its selection could not be saved in browser storage.");
     }
   }, []);
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (isCorporateFileData(parsed)) {
-          const legacySheet = {
-            name: "Data",
-            headers: parsed.headers,
-            rows: parsed.rows,
-            rowCount: parsed.rowCount,
-          };
-          selectFileData({
-            ...parsed,
-            statementSheets: parsed.statementSheets?.length ? parsed.statementSheets : [legacySheet],
-          });
-        } else {
-          setError("Saved corporate file data is invalid. Upload the file again to continue.");
-        }
-      }
+      const requestedId = new URLSearchParams(window.location.search).get("fileId");
+      setRequestedFileId(requestedId || window.localStorage.getItem(STORAGE_KEY));
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {
-      setError("Saved corporate file data could not be read. Upload the file again to continue.");
-    } finally {
-      setStorageReady(true);
+      setError("The previously selected file could not be restored. Choose it from your uploaded files.");
     }
-  }, [selectFileData]);
+  }, []);
 
   const loadFiles = useCallback(async () => {
     setLoadingFiles(true);
@@ -159,6 +179,58 @@ export function CorporateFileWorkspace() {
   useEffect(() => {
     void loadFiles();
   }, [loadFiles]);
+
+  useEffect(() => {
+    setRequestedFileId(new URLSearchParams(window.location.search).get("fileId"));
+  }, []);
+
+  useEffect(() => {
+    if (!requestedFileId || requestedFileId === fileData?.fileId) return;
+    const file = availableFiles.find((item) => item.id === requestedFileId);
+    if (!file) {
+      if (!loadingFiles) {
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+        } catch {
+          setError("The previous file selection is no longer available and could not be cleared.");
+        }
+        setRequestedFileId(null);
+      }
+      return;
+    }
+    const extracted = extractFileData(file);
+    if (!extracted) {
+      setError("The selected file has no structured rows available to inspect.");
+      return;
+    }
+    selectFileData(extracted);
+  }, [availableFiles, fileData?.fileId, loadingFiles, requestedFileId, selectFileData]);
+
+  const loadActuals = useCallback(async () => {
+    setActualsLoading(true);
+    try {
+      const response = await fetch("/api/corporate-actuals", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) {
+        setActuals([]);
+        setActualsNotice(data.error || "Saved corporate actuals are unavailable.");
+        return;
+      }
+      setActuals(Array.isArray(data.actuals) ? data.actuals : []);
+      setActualsNotice(null);
+    } catch (loadError) {
+      setActuals([]);
+      setActualsNotice(
+        loadError instanceof Error ? loadError.message : "Saved corporate actuals could not be loaded."
+      );
+    } finally {
+      setActualsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadActuals();
+  }, [loadActuals]);
 
   const numericRows = useMemo(
     () =>
@@ -229,8 +301,48 @@ export function CorporateFileWorkspace() {
     selectFileData({ ...fileData, activeSheetName: sheetName });
   };
 
+  const handleSaveStatement = async () => {
+    if (!fileData || !fileData.activeSheetName) return;
+    if (fileData.sourceMode !== "supabase") {
+      setSaveNotice("This file is only in temporary session memory. Configure private Supabase storage and sign in to save actuals.");
+      return;
+    }
+    if (fileData.rowCount > fileData.rows.length) {
+      setSaveNotice("Partial statement imports are disabled. The preview does not contain every source row.");
+      return;
+    }
+
+    setSavingStatement(true);
+    setError(null);
+    setSaveNotice(null);
+    try {
+      const response = await fetch("/api/imports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileId: fileData.fileId,
+          sheetName: fileData.activeSheetName,
+          targetDestination,
+          currency: importCurrency,
+          scaleMultiplier,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.batch) {
+        throw new Error(data.error || "Corporate statement could not be saved.");
+      }
+      setSaveNotice(data.message || "Corporate statement saved.");
+      await loadActuals();
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Corporate statement could not be saved.");
+    } finally {
+      setSavingStatement(false);
+    }
+  };
+
   const clearFile = () => {
     setFileData(null);
+    setRequestedFileId(null);
     setAmountColumn("");
     setSearch("");
     setError(null);
@@ -240,8 +352,6 @@ export function CorporateFileWorkspace() {
       setError("Could not clear the saved file from browser storage.");
     }
   };
-
-  if (!storageReady) return null;
 
   return (
     <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6">
@@ -262,7 +372,7 @@ export function CorporateFileWorkspace() {
             <p className="mt-1 max-w-3xl text-xs text-[var(--muted-foreground)]">
               Upload a CSV, Excel file, or text-based PDF financial statement to inspect its rows and calculate totals.
               PDF extraction is automatic but must be checked against the original. Your selected file stays available
-              across Corporate Finance pages in this browser.
+              across Corporate Finance pages in this browser. Saving actuals requires authenticated private storage.
             </p>
           </div>
         </div>
@@ -314,6 +424,80 @@ export function CorporateFileWorkspace() {
               {fileData.warnings.slice(0, 3).join(" ")}
             </div>
           ) : null}
+          <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--secondary-surface)] p-4">
+            <p className="text-[11px] text-[var(--muted-foreground)]">
+              Import mapping: the first column is saved as the line item, and each remaining column heading is saved as a reporting period. Verify the statement, currency, and source scale before saving.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="text-[11px] font-semibold text-[var(--muted-foreground)]">
+                Save as
+                <select
+                  value={targetDestination}
+                  onChange={(event) =>
+                    setTargetDestination(
+                      event.target.value as (typeof STATEMENT_DESTINATIONS)[number]["value"]
+                    )
+                  }
+                  className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
+                >
+                  {STATEMENT_DESTINATIONS.map((destination) => (
+                    <option key={destination.value} value={destination.value}>
+                      {destination.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-[11px] font-semibold text-[var(--muted-foreground)]">
+                Currency
+                <input
+                  value={importCurrency}
+                  onChange={(event) => setImportCurrency(event.target.value.toUpperCase())}
+                  maxLength={3}
+                  autoCapitalize="characters"
+                  className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
+                />
+              </label>
+              <label className="text-[11px] font-semibold text-[var(--muted-foreground)]">
+                Source amount scale
+                <select
+                  value={scaleMultiplier}
+                  onChange={(event) => setScaleMultiplier(Number(event.target.value))}
+                  className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
+                >
+                  {SOURCE_SCALES.map((scale) => (
+                    <option key={scale.value} value={scale.value}>
+                      {scale.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleSaveStatement}
+                disabled={
+                  savingStatement ||
+                  fileData.sourceMode !== "supabase" ||
+                  fileData.rowCount > fileData.rows.length
+                }
+                className="rounded-lg bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {savingStatement ? "Saving statement..." : "Save statement to Corporate Finance"}
+              </button>
+              <span className="text-[11px] text-[var(--muted-foreground)]">
+                Storage: {fileData.sourceMode === "supabase" ? "Private Supabase" : "Temporary session memory"}
+              </span>
+            </div>
+            {fileData.rowCount > fileData.rows.length ? (
+              <p className="text-xs text-amber-700 dark:text-amber-300">
+                This preview is partial ({fileData.rows.length} of {fileData.rowCount} rows); partial imports are blocked.
+              </p>
+            ) : null}
+            {saveNotice ? (
+              <p role="status" className="text-xs text-[var(--foreground)]">{saveNotice}</p>
+            ) : null}
+          </div>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-semibold text-[var(--foreground)]">{fileData.filename}</p>
@@ -430,6 +614,54 @@ export function CorporateFileWorkspace() {
           No financial file is loaded. Upload a CSV, Excel workbook, or text-based PDF statement above to replace the demo-only sample with inspectable data.
         </div>
       )}
+
+      <div className="space-y-3 rounded-xl border border-[var(--border)] p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-sm font-semibold text-[var(--foreground)]">Saved Corporate Actuals</h3>
+          <span className="text-[11px] text-[var(--muted-foreground)]">
+            {actualsLoading ? "Loading…" : `${actuals.length.toLocaleString()} values`}
+          </span>
+        </div>
+        {actualsNotice ? (
+          <p role="status" className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-[var(--muted-foreground)]">
+            {actualsNotice}
+          </p>
+        ) : actuals.length > 0 ? (
+          <div className="max-h-72 overflow-auto rounded-lg border border-[var(--border)]">
+            <table className="w-full min-w-max text-left text-xs">
+              <thead className="sticky top-0 bg-[var(--table-header)] text-[var(--muted-foreground)]">
+                <tr>
+                  <th className="px-3 py-2 font-semibold">Statement</th>
+                  <th className="px-3 py-2 font-semibold">Period</th>
+                  <th className="px-3 py-2 font-semibold">Line Item</th>
+                  <th className="px-3 py-2 text-right font-semibold">Amount</th>
+                  <th className="px-3 py-2 font-semibold">Source</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {actuals.slice(0, 100).map((actual) => (
+                  <tr key={actual.id} className="text-[var(--foreground)]">
+                    <td className="px-3 py-2">{actual.statement_type.replace("corporate_", "").replace(/_/g, " ")}</td>
+                    <td className="px-3 py-2">{actual.period_label}</td>
+                    <td className="px-3 py-2">{actual.line_item}</td>
+                    <td className="px-3 py-2 text-right font-mono">
+                      {formatCurrency(Number(actual.amount), actual.currency)}
+                    </td>
+                    <td className="px-3 py-2 font-mono">{actual.file_id.slice(0, 8)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : !actualsLoading && !actualsNotice ? (
+          <p className="text-xs text-[var(--muted-foreground)]">
+            No saved actuals yet. Review a complete statement above and save it to this workspace.
+          </p>
+        ) : null}
+        {actuals.length > 100 ? (
+          <p className="text-[11px] text-[var(--muted-foreground)]">Showing the 100 most recent values.</p>
+        ) : null}
+      </div>
     </section>
   );
 }

@@ -1,11 +1,13 @@
 # ORBISTONE Architecture
 
 ## 1. Current Stack & Baseline State
-- **Framework & Runtime**: Next.js (App Router, Turbopack), React, TypeScript, Tailwind CSS.
+- **Framework & Runtime**: Next.js 16 App Router, React 19, TypeScript, Tailwind CSS.
 - **UI & Visualization**: Lucide icons, Recharts, TradingView components, shared design-system primitives.
 - **State & Auth Context**: `UserProfileContext`, `LanguageContext`, and Supabase SSR client helpers (`src/lib/supabase/client.ts`, `src/lib/supabase/server.ts`).
 - **Existing Calculation Modules**: `src/lib/finance/budgetEngine.ts`, `dcf.ts`, `forecastEngine.ts`, `portfolio.ts`, `ratios.ts`, `wacc.ts`.
-- **Existing API Routes**: `/api/health`, `/api/markets`, `/api/portfolio`, `/api/research`.
+- **Existing API Routes**: `/api/health`, `/api/markets`, `/api/portfolio`, `/api/research`, `/api/watchlist`, `/api/budgets`, `/api/forecasts`, `/api/ai`, `/api/reports`, `/api/notifications`, `/api/billing`, `/api/admin`, `/api/files`, `/api/imports`, and `/api/exports`. See `ORBISTONE_API_MAP.md` for current behavior and limitations.
+- **Persistence Status**: Supabase is currently reported unconfigured. Some file workflows fall back to temporary process memory; several financial APIs remain demo-backed.
+- **Route Coverage**: Pages without dedicated implementations can render the generic `SubpageWorkbench` catch-all. Navigation coverage is not equivalent to functional workflow coverage.
 - **Existing Seed & Type Modules**: `src/types/*.ts` and `src/data/*.ts`.
 
 ## 2. Target 12-Section SaaS Architecture

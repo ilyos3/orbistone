@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerAuthContext } from "@/lib/server/authGuard";
+import { attachGuestSessionCookie, getRequestActor } from "@/lib/server/requestActor";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { FileRecord } from "@/app/api/files/route";
 
@@ -14,12 +15,13 @@ function getStores() {
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
   const auth = await getServerAuthContext();
-  const actorKey = auth.authenticated && auth.userId ? auth.userId : "guest_session";
+  const actor = getRequestActor(request, auth);
+  const actorKey = actor.actorKey;
   const { files, blobs } = getStores();
 
   const memFile = files.get(id);
@@ -30,14 +32,17 @@ export async function GET(
       return NextResponse.json({ error: "Access denied: file belongs to another user." }, { status: 403 });
     }
     if (memBlob) {
-      return new NextResponse(new Uint8Array(memBlob), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/octet-stream",
-          "Content-Disposition": `attachment; filename="${memFile.originalFilename.replace(/"/g, "")}"`,
-          "Cache-Control": "private, no-store",
-        },
-      });
+      return attachGuestSessionCookie(
+        new NextResponse(new Uint8Array(memBlob), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/octet-stream",
+            "Content-Disposition": `attachment; filename="${memFile.originalFilename.replace(/"/g, "")}"`,
+            "Cache-Control": "private, no-store",
+          },
+        }),
+        actor
+      );
     }
   }
 

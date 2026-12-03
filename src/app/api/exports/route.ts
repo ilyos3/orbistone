@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerAuthContext } from "@/lib/server/authGuard";
+import { attachGuestSessionCookie, getRequestActor } from "@/lib/server/requestActor";
 import type { ImportedBatchSummary } from "@/app/api/imports/route";
+import type { FileRecord } from "@/app/api/files/route";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function escapeCsvCell(v: unknown): string {
   const s = v === null || v === undefined ? "" : String(v);
@@ -10,18 +13,74 @@ function escapeCsvCell(v: unknown): string {
   return s;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 export async function GET(request: NextRequest) {
   const auth = await getServerAuthContext();
-  const actorKey = auth.authenticated && auth.userId ? auth.userId : "guest_session";
+  const actor = getRequestActor(request, auth);
   const { searchParams } = new URL(request.url);
   const format = (searchParams.get("format") || "csv").toLowerCase();
   const reportType = (searchParams.get("type") || "financial_summary").toLowerCase();
 
-  const g = globalThis as unknown as { __orbistoneImports?: ImportedBatchSummary[] };
-  const batches = (g.__orbistoneImports || []).slice(0, 25);
+  let batches: ImportedBatchSummary[];
+  if (auth.authenticated && auth.userId) {
+    const supabase = await createSupabaseServerClient();
+    if (!supabase) {
+      return NextResponse.json(
+        { error: "Supabase is not configured.", code: "SUPABASE_NOT_CONFIGURED" },
+        { status: 503 }
+      );
+    }
+
+    const { data, error } = await supabase
+      .from("import_batches")
+      .select("id, file_id, target_destination, currency, fiscal_period, rows_imported, rows_skipped, summary_json, created_at")
+      .order("created_at", { ascending: false })
+      .limit(25);
+    if (error) {
+      return NextResponse.json(
+        { error: `Could not load import history: ${error.message}` },
+        { status: 500 }
+      );
+    }
+
+    batches = (data ?? []).map((row) => {
+      const summary = isRecord(row.summary_json) ? row.summary_json : {};
+      return {
+        batchId: String(row.id),
+        fileId: String(row.file_id),
+        originalFilename: String(summary.sourceFilename ?? "Uploaded file"),
+        targetDestination: String(row.target_destination),
+        currency: String(row.currency),
+        fiscalPeriod: String(row.fiscal_period ?? ""),
+        rowsImported: Number(row.rows_imported),
+        rowsSkipped: Number(row.rows_skipped),
+        metrics: {
+          sheetName: String(summary.sheetName ?? ""),
+          scaleMultiplier: String(summary.scaleMultiplier ?? "1"),
+        },
+        importedAt: String(row.created_at),
+      };
+    });
+  } else {
+    const g = globalThis as unknown as {
+      __orbistoneFiles?: Map<string, FileRecord>;
+      __orbistoneImports?: ImportedBatchSummary[];
+    };
+    const ownedFileIds = new Set(
+      Array.from(g.__orbistoneFiles?.values() || [])
+        .filter((file) => file.ownerUserId === actor.actorKey)
+        .map((file) => file.id)
+    );
+    batches = (g.__orbistoneImports || [])
+      .filter((batch) => ownedFileIds.has(batch.fileId))
+      .slice(0, 25);
+  }
 
   const lines: string[] = [
-    ["ORBISTONE Export", reportType, `Owner:${actorKey}`, `Generated:${new Date().toISOString()}`].map(escapeCsvCell).join(","),
+    ["ORBISTONE Export", reportType, `Owner:${actor.actorKey}`, `Generated:${new Date().toISOString()}`].map(escapeCsvCell).join(","),
     ["Batch ID", "Source File", "Destination", "Period", "Currency", "Rows Imported", "Rows Skipped", "Metrics"].map(escapeCsvCell).join(","),
   ];
 
@@ -51,12 +110,15 @@ export async function GET(request: NextRequest) {
   const ext = format === "xlsx" || format === "xls" ? "csv" : "csv";
   const filename = `orbistone-${reportType}-${new Date().toISOString().slice(0, 10)}.${ext}`;
 
-  return new NextResponse(lines.join("\n"), {
-    status: 200,
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${filename}"`,
-      "Cache-Control": "no-store",
-    },
-  });
+  return attachGuestSessionCookie(
+    new NextResponse(lines.join("\n"), {
+      status: 200,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store",
+      },
+    }),
+    actor
+  );
 }

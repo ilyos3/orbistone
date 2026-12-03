@@ -1,28 +1,36 @@
 # ORBISTONE Database Map
 
-## 1. Current State
-- No committed SQL migrations or ORM schema files exist yet in the repository.
-- Supabase client helpers exist in `src/lib/supabase/client.ts` and `src/lib/supabase/server.ts` and remain inactive until `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are configured in `.env.local` / Vercel.
-- Client-side persistence currently uses browser storage keys (such as `orbistone_user_profile_v2` and `orbistone_watchlist_v1`) alongside server-side seed/API responses.
+## Current state
 
-## 2. Target Relational Schema & Precision Rules
-All monetary, balance, quantity, price, and financial statement amounts in SQL migrations use fixed-precision `NUMERIC` types rather than floating-point types:
-- Quantities / share counts / units: `NUMERIC(20, 8)`
-- Prices / FX rates / unit amounts: `NUMERIC(20, 6)`
-- Monetary totals / balances / statement lines: `NUMERIC(20, 4)`
-- Ratios / percentages / weights / rates: `NUMERIC(12, 6)`
+Four SQL migrations are present in `supabase/migrations/`:
 
-### Logical Domain Groups
-1. **Identity & Organisation**: `profiles`, `organisations`, `organisation_members`, `user_preferences`.
-2. **Subscriptions & Billing**: `plans`, `subscriptions`, `usage_records`, `invoices`.
-3. **Companies & Public Filings**: `companies`, `company_financial_periods`, `company_financial_statements`, `company_ratios`, `company_filings`.
-4. **Markets & Reference Data**: `securities`, `market_prices`, `historical_prices`, `exchange_rates`, `economic_events`, `market_news`, `data_provider_sources`.
-5. **Research & Valuation**: `research_projects`, `saved_companies`, `valuation_models`, `valuation_results`, `research_reports`.
-6. **Portfolio**: `portfolios`, `portfolio_holdings`, `portfolio_transactions`, `portfolio_cash_balances`, `portfolio_dividends`, `portfolio_snapshots`.
-7. **Corporate Finance (FP&A)**: `corporate_financial_periods`, `corporate_actuals`, `budgets`, `budget_lines`, `forecasts`, `scenarios`, `variance_analysis`, `corporate_kpis`.
-8. **AI Studio**: `ai_conversations`, `ai_messages`, `ai_tool_calls`, `ai_usage`, `ai_reports`.
-9. **Workspace, Notifications & Audit**: `uploaded_documents`, `saved_insights`, `notifications`, `user_activity`, `audit_logs`.
+1. `20261202000000_orbistone_core_schema.sql` — identity, organisations, billing, public companies/market data, portfolios, watchlists, budgets, forecasts, valuation models, AI conversations, notifications, and audit-log schema.
+2. `20261202010000_orbistone_rls_and_extensions.sql` — reports/system events, Row-Level Security, and policies for the tables listed in that migration.
+3. `20261203000000_orbistone_file_management_and_imports.sql` — uploaded file metadata, import batch metadata, RLS, and a private Supabase Storage bucket.
+4. `20261203020000_corporate_statement_imports.sql` — auth-profile provisioning, tenant-scoped corporate actuals, import RLS, source-retention constraints, and an atomic corporate statement import function.
 
-## 3. Data Isolation & Provenance Controls
-- Every customer-owned record links to `user_id` and/or `organisation_id` with indexes and Row-Level Security (RLS) policies.
-- Demo records are explicitly flagged (`is_demo BOOLEAN NOT NULL DEFAULT FALSE` / `data_origin`) so demo datasets are never mixed into real customer accounts or presented as live market/filing data.
+The local `/api/health` response reports `supabaseConfigured: false`. Migration application status is unknown; the presence of SQL files is not evidence that a database has been migrated. Do not apply these migrations to a production project without review and explicit approval.
+
+## Important implementation gaps
+
+- The new migration defines customer-owned `corporate_actuals`; it has not been applied or tested against a Supabase project.
+- Authenticated three-statement imports now have a database RPC path that writes the batch and actuals in one transaction, preserves source amounts/scale, prevents duplicate re-imports, and marks the file imported only on commit. This path remains unavailable until Supabase is configured and the migration is reviewed/applied.
+- Other destinations (budgets, portfolio transactions, forecasts) are still not implemented.
+- File uploads use Supabase Storage and metadata only when a configured authenticated Supabase session is available. Otherwise, they use process memory and are temporary.
+- The new migration adds an auth-user profile provisioning trigger and safe backfill for auth users. It has not been applied or tested against a Supabase project.
+- The database map previously described multiple target tables as if they were all available. Some remain target architecture rather than implemented storage.
+
+## Precision and tenant-isolation rules
+
+Use fixed-precision PostgreSQL types for financial data:
+
+- Quantities and share counts: `NUMERIC(20, 8)`
+- Prices and FX rates: `NUMERIC(20, 6)`
+- Monetary amounts: `NUMERIC(20, 4)`
+- Ratios, percentages, weights, and rates: `NUMERIC(12, 6)`
+
+Every customer-owned record must have a clear `user_id` and/or `organisation_id`, matching indexes and RLS policies. Public-company data must remain distinct from private customer actuals. Preserve source-file lineage and import status in any future destination schema.
+
+## Logical target domains
+
+Identity and organisations; subscriptions and usage; public companies and filings; market reference data; research and valuation; portfolios; corporate FP&A; AI conversations and usage; workspace files; reports; notifications; and audit logs. The presence of a target domain here does not imply that its tables, policies, or application workflows are complete.

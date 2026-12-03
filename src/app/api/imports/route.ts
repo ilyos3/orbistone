@@ -1,24 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getServerAuthContext } from "@/lib/server/authGuard";
-import { parseFinancialNumber } from "@/lib/server/fileProcessor";
+import { attachGuestSessionCookie, getRequestActor } from "@/lib/server/requestActor";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { FileRecord } from "@/app/api/files/route";
 
 const ImportRequestSchema = z.object({
-  fileId: z.string().min(1),
-  sheetName: z.string().optional(),
+  fileId: z.string().uuid(),
+  sheetName: z.string().min(1).max(100),
   targetDestination: z.enum([
     "corporate_income_statement",
     "corporate_balance_sheet",
     "corporate_cash_flow",
-    "personal_budget",
-    "corporate_budget",
-    "portfolio_transactions",
-    "forecast_assumptions",
   ]),
-  columnMapping: z.record(z.string(), z.string()).default({}),
-  currency: z.string().min(3).max(6).default("USD"),
-  fiscalPeriod: z.string().min(1).default("FY2026"),
+  currency: z.string().regex(/^[A-Za-z]{3}$/),
+  scaleMultiplier: z.union([
+    z.literal(1),
+    z.literal(1000),
+    z.literal(1000000),
+    z.literal(1000000000),
+  ]),
 });
 
 export interface ImportedBatchSummary {
@@ -32,6 +33,7 @@ export interface ImportedBatchSummary {
   rowsSkipped: number;
   metrics: Record<string, number | string>;
   importedAt: string;
+  alreadyImported?: boolean;
 }
 
 function getStores() {
@@ -44,26 +46,153 @@ function getStores() {
   return { files: g.__orbistoneFiles, imports: g.__orbistoneImports };
 }
 
-export async function GET() {
-  const auth = await getServerAuthContext();
-  const actorKey = auth.authenticated && auth.userId ? auth.userId : "guest_session";
-  const { files, imports } = getStores();
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 
+interface ImportedSheet {
+  name: string;
+  headers: string[];
+  rows: Record<string, unknown>[];
+  rowCount: number;
+}
+
+function isImportedSheet(value: unknown): value is ImportedSheet {
+  return (
+    isRecord(value) &&
+    typeof value.name === "string" &&
+    Array.isArray(value.headers) &&
+    value.headers.every((header) => typeof header === "string") &&
+    Array.isArray(value.rows) &&
+    value.rows.every(isRecord) &&
+    typeof value.rowCount === "number" &&
+    Number.isInteger(value.rowCount) &&
+    value.rowCount >= 0
+  );
+}
+
+function readSheets(preview: unknown): ImportedSheet[] {
+  if (!isRecord(preview) || !Array.isArray(preview.sheets)) return [];
+  return preview.sheets.filter(isImportedSheet);
+}
+
+function parseAmountAsDecimal(raw: unknown): string | null {
+  if (typeof raw !== "string" && typeof raw !== "number") return null;
+  const original = String(raw).trim();
+  if (!original || original === "-" || original === "—" || original.toLowerCase() === "n/a") {
+    return null;
+  }
+
+  const isParentheticalNegative = /^\(.*\)$/.test(original);
+  const cleaned = original
+    .replace(/^\(|\)$/g, "")
+    .replace(/\b(?:KRW|USD|EUR|GBP|JPY|CAD|AUD)\b/gi, "")
+    .replace(/[$€£¥₩,\s]/g, "");
+  const signless = cleaned.replace(/^[+-]/, "");
+  const decimalPart = signless.split(".")[1] ?? "";
+  if (!/^[+-]?\d+(?:\.\d{1,4})?$/.test(cleaned) || decimalPart.length > 4) return null;
+
+  const numeric = Number(cleaned);
+  if (!Number.isFinite(numeric)) return null;
+  if (isParentheticalNegative) return `-${signless}`;
+  return cleaned.startsWith("+") ? cleaned.slice(1) : cleaned;
+}
+
+function isBlankFinancialValue(raw: unknown): boolean {
+  if (raw === null || raw === undefined) return true;
+  if (typeof raw !== "string") return false;
+  const value = raw.trim().toLowerCase();
+  return value === "" || value === "-" || value === "—" || value === "n/a";
+}
+
+export async function GET(request: NextRequest) {
+  const auth = await getServerAuthContext();
+  const actor = getRequestActor(request, auth);
+
+  if (auth.authenticated && auth.userId) {
+    const supabase = await createSupabaseServerClient();
+    if (!supabase) {
+      return NextResponse.json(
+        { error: "Supabase is not configured.", code: "SUPABASE_NOT_CONFIGURED" },
+        { status: 503 }
+      );
+    }
+
+    const { data, error } = await supabase
+      .from("import_batches")
+      .select("id, file_id, target_destination, currency, fiscal_period, rows_imported, rows_skipped, summary_json, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (error) {
+      return NextResponse.json(
+        { error: `Could not load import history: ${error.message}` },
+        { status: 500 }
+      );
+    }
+
+    const imports: ImportedBatchSummary[] = (data ?? []).map((row) => {
+      const summary = isRecord(row.summary_json) ? row.summary_json : {};
+      return {
+        batchId: String(row.id),
+        fileId: String(row.file_id),
+        originalFilename: String(summary.sourceFilename ?? "Uploaded file"),
+        targetDestination: String(row.target_destination),
+        currency: String(row.currency),
+        fiscalPeriod: String(row.fiscal_period ?? ""),
+        rowsImported: Number(row.rows_imported),
+        rowsSkipped: Number(row.rows_skipped),
+        metrics: {
+          sheetName: String(summary.sheetName ?? ""),
+          scaleMultiplier: String(summary.scaleMultiplier ?? "1"),
+        },
+        importedAt: String(row.created_at),
+      };
+    });
+
+    return NextResponse.json(
+      { ok: true, imports, dataOrigin: "UPLOADED_FILE" },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
+  }
+
+  const { files, imports } = getStores();
   const ownedFileIds = new Set(
     Array.from(files.values())
-      .filter((f) => f.ownerUserId === actorKey)
-      .map((f) => f.id)
+      .filter((file) => file.ownerUserId === actor.actorKey)
+      .map((file) => file.id)
   );
 
-  return NextResponse.json({
-    ok: true,
-    imports: imports.filter((imp) => ownedFileIds.has(imp.fileId)),
-  });
+  return attachGuestSessionCookie(
+    NextResponse.json(
+      {
+        ok: true,
+        imports: imports.filter((batch) => ownedFileIds.has(batch.fileId)),
+        dataOrigin: "SESSION_MEMORY",
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    ),
+    actor
+  );
 }
 
 export async function POST(request: NextRequest) {
   const auth = await getServerAuthContext();
-  const actorKey = auth.authenticated && auth.userId ? auth.userId : "guest_session";
+  if (!auth.supabaseConfigured) {
+    return NextResponse.json(
+      {
+        error: "Persistent corporate imports require configured Supabase authentication and storage.",
+        code: "SUPABASE_NOT_CONFIGURED",
+      },
+      { status: 503 }
+    );
+  }
+  if (!auth.authenticated || !auth.userId) {
+    return NextResponse.json(
+      { error: "Sign in before saving corporate financial statements.", code: "AUTHENTICATION_REQUIRED" },
+      { status: 401 }
+    );
+  }
 
   let rawBody: unknown;
   try {
@@ -75,140 +204,174 @@ export async function POST(request: NextRequest) {
   const parsedBody = ImportRequestSchema.safeParse(rawBody);
   if (!parsedBody.success) {
     return NextResponse.json(
-      { error: "Invalid import payload.", details: parsedBody.error.flatten() },
+      { error: "Invalid statement import payload.", details: parsedBody.error.flatten() },
       { status: 400 }
     );
   }
 
-  const { fileId, sheetName, targetDestination, columnMapping, currency, fiscalPeriod } = parsedBody.data;
-  const { files, imports } = getStores();
-  const fileRec = files.get(fileId);
-
-  if (!fileRec) {
-    return NextResponse.json({ error: "Uploaded file record not found." }, { status: 404 });
-  }
-  if (fileRec.ownerUserId !== actorKey) {
-    return NextResponse.json({ error: "Access denied: file belongs to another user." }, { status: 403 });
-  }
-  if (fileRec.processingStatus === "Failed") {
+  const { fileId, sheetName, targetDestination, currency, scaleMultiplier } = parsedBody.data;
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
     return NextResponse.json(
-      { error: fileRec.errorMessage || "Cannot import a file whose parsing failed." },
+      { error: "Supabase is not configured.", code: "SUPABASE_NOT_CONFIGURED" },
+      { status: 503 }
+    );
+  }
+
+  const { data: file, error: fileError } = await supabase
+    .from("uploaded_files")
+    .select("id, owner_user_id, original_filename, processing_status, preview_json")
+    .eq("id", fileId)
+    .eq("owner_user_id", auth.userId)
+    .maybeSingle();
+
+  if (fileError) {
+    return NextResponse.json(
+      { error: `Could not retrieve the uploaded file: ${fileError.message}` },
+      { status: 500 }
+    );
+  }
+  if (!file) {
+    return NextResponse.json({ error: "Uploaded file not found for this account." }, { status: 404 });
+  }
+  if (file.processing_status === "Failed") {
+    return NextResponse.json({ error: "A file with failed parsing cannot be imported." }, { status: 422 });
+  }
+
+  const sheets = readSheets(file.preview_json);
+  const sheet = sheets.find((item) => item.name === sheetName);
+  if (!sheet || sheet.headers.length < 2 || sheet.rows.length === 0) {
+    return NextResponse.json(
+      { error: "The selected statement does not contain a line-item column and numeric values." },
+      { status: 422 }
+    );
+  }
+  if (sheet.rowCount > sheet.rows.length) {
+    return NextResponse.json(
+      { error: "Partial statement imports are disabled. The parsed preview does not contain every source row." },
       { status: 422 }
     );
   }
 
-  const selectedSheet =
-    fileRec.sheets.find((s) => s.name === sheetName) || fileRec.sheets[0];
-
-  if (!selectedSheet || selectedSheet.rows.length === 0) {
+  const labelHeader = sheet.headers[0];
+  const valueHeaders = sheet.headers.slice(1);
+  const periodLabels = valueHeaders.map((header) => header.trim());
+  if (
+    periodLabels.some((label) => !label || label.length > 80) ||
+    new Set(periodLabels).size !== periodLabels.length
+  ) {
     return NextResponse.json(
-      { error: "No extracted data rows available to import." },
+      { error: "Statement period columns must have unique, non-empty headings no longer than 80 characters." },
       { status: 422 }
     );
   }
 
-  const fieldToCol: Record<string, string> = {};
-  for (const [srcCol, targetField] of Object.entries(columnMapping)) {
-    if (targetField && targetField !== "ignore") {
-      fieldToCol[targetField] = srcCol;
-    }
-  }
-
-  let rowsImported = 0;
+  const entries: {
+    line_item: string;
+    period_label: string;
+    amount: string;
+    source_row_number: number;
+  }[] = [];
   let rowsSkipped = 0;
-  const metrics: Record<string, number | string> = {
-    sourceFile: fileRec.originalFilename,
-    period: fiscalPeriod,
-    currency,
-  };
 
-  if (targetDestination === "corporate_budget" || targetDestination === "personal_budget") {
-    let totalPlanned = 0;
-    let totalActual = 0;
-    for (let idx = 0; idx < selectedSheet.rows.length; idx++) {
-      const r = selectedSheet.rows[idx];
-      const cat = String((fieldToCol.category ? r[fieldToCol.category] : Object.values(r)[0]) || "").trim();
-      if (!cat) {
-        rowsSkipped++;
-        continue;
-      }
-      const planned = parseFinancialNumber(fieldToCol.planned_amount ? r[fieldToCol.planned_amount] : Object.values(r)[1]) ?? 0;
-      const actual = parseFinancialNumber(fieldToCol.actual_amount ? r[fieldToCol.actual_amount] : Object.values(r)[2]) ?? 0;
-      totalPlanned += planned;
-      totalActual += actual;
-      rowsImported++;
+  for (let rowIndex = 0; rowIndex < sheet.rows.length; rowIndex += 1) {
+    const row = sheet.rows[rowIndex];
+    const lineItem = String(row[labelHeader] ?? "").trim();
+    if (!lineItem || lineItem.length > 250) {
+      rowsSkipped += 1;
+      continue;
     }
-    metrics.totalPlanned = Number(totalPlanned.toFixed(2));
-    metrics.totalActual = Number(totalActual.toFixed(2));
-    metrics.variance = Number((totalPlanned - totalActual).toFixed(2));
-  } else if (targetDestination === "portfolio_transactions") {
-    let totalNotional = 0;
-    for (const r of selectedSheet.rows) {
-      const sym = String((fieldToCol.symbol ? r[fieldToCol.symbol] : Object.values(r)[0]) || "").trim().toUpperCase();
-      const qty = parseFinancialNumber(fieldToCol.quantity ? r[fieldToCol.quantity] : Object.values(r)[2]);
-      const px = parseFinancialNumber(fieldToCol.price ? r[fieldToCol.price] : Object.values(r)[3]);
-      if (!sym || qty === null || px === null) {
-        rowsSkipped++;
-        continue;
+
+    const entriesBeforeRow = entries.length;
+    for (let columnIndex = 0; columnIndex < valueHeaders.length; columnIndex += 1) {
+      const header = valueHeaders[columnIndex];
+      const rawAmount = row[header];
+      if (isBlankFinancialValue(rawAmount)) continue;
+      const amount = parseAmountAsDecimal(rawAmount);
+      const periodLabel = header.trim();
+      if (amount === null) {
+        return NextResponse.json(
+          { error: `Invalid financial value at source row ${rowIndex + 1}, period "${periodLabel}".` },
+          { status: 422 }
+        );
       }
-      rowsImported++;
-      totalNotional += Math.abs(qty * px);
+
+      entries.push({
+        line_item: lineItem,
+        period_label: periodLabel,
+        amount,
+        source_row_number: rowIndex + 1,
+      });
     }
-    metrics.totalNotional = Number(totalNotional.toFixed(2));
-  } else {
-    let sumPrimary = 0;
-    let sumSecondary = 0;
-    for (const r of selectedSheet.rows) {
-      const v1 = parseFinancialNumber(fieldToCol.revenue ? r[fieldToCol.revenue] : Object.values(r)[1]);
-      const v2 = parseFinancialNumber(
-        fieldToCol.net_income
-          ? r[fieldToCol.net_income]
-          : fieldToCol.operating_expenses
-            ? r[fieldToCol.operating_expenses]
-            : Object.values(r)[2]
-      );
-      if (v1 === null && v2 === null) {
-        rowsSkipped++;
-        continue;
-      }
-      rowsImported++;
-      sumPrimary += v1 ?? 0;
-      sumSecondary += v2 ?? 0;
-    }
-    metrics.primaryTotal = Number(sumPrimary.toFixed(2));
-    metrics.secondaryTotal = Number(sumSecondary.toFixed(2));
+    if (entries.length === entriesBeforeRow) rowsSkipped += 1;
   }
 
-  if (rowsImported === 0) {
+  if (entries.length === 0) {
     return NextResponse.json(
-      { error: "No valid rows could be imported with the selected column mapping." },
+      { error: "No valid statement values were found. Check the line-item and period columns." },
+      { status: 422 }
+    );
+  }
+  if (entries.length > 2000) {
+    return NextResponse.json(
+      { error: "This statement contains more than 2,000 values; split it into smaller imports." },
       { status: 422 }
     );
   }
 
-  fileRec.processingStatus = "Imported";
-  fileRec.detectedCurrency = currency;
-  fileRec.detectedPeriod = fiscalPeriod;
-  files.set(fileId, fileRec);
+  const { data: importResult, error: importError } = await supabase.rpc(
+    "import_corporate_statement",
+    {
+      p_file_id: fileId,
+      p_statement_type: targetDestination,
+      p_sheet_name: sheetName,
+      p_currency: currency.toUpperCase(),
+      p_scale_multiplier: scaleMultiplier,
+      p_rows_skipped: rowsSkipped,
+      p_entries: entries,
+    }
+  );
 
+  if (importError) {
+    const status = importError.code === "22023" ? 422 : importError.code === "P0002" ? 404 : 500;
+    return NextResponse.json(
+      { error: `Could not save corporate statement: ${importError.message}` },
+      { status }
+    );
+  }
+  if (!isRecord(importResult) || typeof importResult.batch_id !== "string") {
+    return NextResponse.json(
+      { error: "The database returned an invalid import result." },
+      { status: 502 }
+    );
+  }
+
+  const rowsImported = Number(importResult.rows_imported);
+  const alreadyImported = importResult.already_imported === true;
+  const fiscalPeriod = Array.from(new Set(entries.map((entry) => entry.period_label))).join(", ");
   const batch: ImportedBatchSummary = {
-    batchId: crypto.randomUUID(),
+    batchId: importResult.batch_id,
     fileId,
-    originalFilename: fileRec.originalFilename,
+    originalFilename: file.original_filename,
     targetDestination,
-    currency,
+    currency: currency.toUpperCase(),
     fiscalPeriod,
     rowsImported,
-    rowsSkipped,
-    metrics,
+    rowsSkipped: Number(importResult.rows_skipped),
+    metrics: {
+      sheetName,
+      scaleMultiplier: String(scaleMultiplier),
+    },
     importedAt: new Date().toISOString(),
+    alreadyImported,
   };
-
-  imports.unshift(batch);
 
   return NextResponse.json({
     ok: true,
     batch,
-    file: fileRec,
+    alreadyImported,
+    message: alreadyImported
+      ? "This statement was already imported; existing saved data was left unchanged."
+      : `Saved ${rowsImported} statement values to Corporate Finance.`,
   });
 }

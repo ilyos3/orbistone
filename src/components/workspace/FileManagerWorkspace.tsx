@@ -12,33 +12,6 @@ import {
 import type { FileRecord } from "@/app/api/files/route";
 import type { ImportedBatchSummary } from "@/app/api/imports/route";
 
-const TARGET_FIELDS = [
-  { value: "", label: "Do not map" },
-  { value: "revenue", label: "Revenue" },
-  { value: "cogs", label: "COGS / Cost of Revenue" },
-  { value: "operating_expenses", label: "Operating Expenses" },
-  { value: "net_income", label: "Net Income" },
-  { value: "cash_and_equivalents", label: "Cash & Cash Equivalents" },
-  { value: "accounts_receivable", label: "Accounts Receivable" },
-  { value: "symbol", label: "Ticker / Symbol" },
-  { value: "side", label: "Side (BUY/SELL)" },
-  { value: "quantity", label: "Quantity / Shares" },
-  { value: "price", label: "Price" },
-  { value: "category", label: "Budget Category" },
-  { value: "planned_amount", label: "Planned / Budget Amount" },
-  { value: "actual_amount", label: "Actual / Amount" },
-];
-
-const DESTINATIONS = [
-  { value: "corporate_income_statement", label: "Corporate Income Statement" },
-  { value: "corporate_balance_sheet", label: "Corporate Balance Sheet" },
-  { value: "corporate_cash_flow", label: "Corporate Cash Flow" },
-  { value: "corporate_budget", label: "Corporate Budget Builder" },
-  { value: "personal_budget", label: "Personal Budget" },
-  { value: "portfolio_transactions", label: "Portfolio Transactions" },
-  { value: "forecast_assumptions", label: "Forecast Assumptions" },
-] as const;
-
 export function FileManagerWorkspace() {
   const [files, setFiles] = useState<FileRecord[]>([]);
   const [imports, setImports] = useState<ImportedBatchSummary[]>([]);
@@ -48,35 +21,28 @@ export function FileManagerWorkspace() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [uploading, setUploading] = useState(false);
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
-  const [destination, setDestination] = useState<(typeof DESTINATIONS)[number]["value"]>("corporate_income_statement");
-  const [currency, setCurrency] = useState("USD");
-  const [fiscalPeriod, setFiscalPeriod] = useState("FY2026");
-  const [columnMapping, setColumnMapping] = useState<Record<string, string>>({});
-  const [importing, setImporting] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const loadWorkspaceData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [fRes, iRes] = await Promise.all([
-        fetch("/api/files", { cache: "no-store" }),
-        fetch("/api/imports", { cache: "no-store" }),
-      ]);
+      const fRes = await fetch("/api/files", { cache: "no-store" });
       if (!fRes.ok) {
         const errData = await fRes.json().catch(() => ({}));
         throw new Error(errData.error || "Failed to load uploaded files.");
       }
       const fJson = await fRes.json();
-      const iJson = iRes.ok ? await iRes.json() : { imports: [] };
+      const iRes = await fetch("/api/imports", { cache: "no-store" });
+      const iJson = await iRes.json();
+      if (!iRes.ok) {
+        throw new Error(iJson.error || "Failed to load import history.");
+      }
       const list: FileRecord[] = Array.isArray(fJson.files) ? fJson.files : [];
       setFiles(list);
       setImports(Array.isArray(iJson.imports) ? iJson.imports : []);
       if (list.length > 0 && !selectedFileId) {
         setSelectedFileId(list[0].id);
-        setCurrency(list[0].detectedCurrency || "USD");
-        setFiscalPeriod(list[0].detectedPeriod || "FY2026");
-        setColumnMapping(list[0].suggestedMapping || {});
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load File Management workspace.");
@@ -96,9 +62,6 @@ export function FileManagerWorkspace() {
 
   const selectFileForReview = (file: FileRecord) => {
     setSelectedFileId(file.id);
-    setCurrency(file.detectedCurrency || "USD");
-    setFiscalPeriod(file.detectedPeriod || "FY2026");
-    setColumnMapping(file.suggestedMapping || {});
     setActionNotice(null);
   };
 
@@ -129,42 +92,6 @@ export function FileManagerWorkspace() {
     } finally {
       setUploading(false);
       e.target.value = "";
-    }
-  };
-
-  const handleConfirmImport = async () => {
-    if (!selectedFile) return;
-    setImporting(true);
-    setError(null);
-    setActionNotice(null);
-    try {
-      const res = await fetch("/api/imports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fileId: selectedFile.id,
-          sheetName: selectedFile.sheets[0]?.name,
-          targetDestination: destination,
-          columnMapping,
-          currency,
-          fiscalPeriod,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.batch) {
-        throw new Error(data.error || "Import failed.");
-      }
-      setImports((prev) => [data.batch, ...prev]);
-      if (data.file) {
-        setFiles((prev) => prev.map((f) => (f.id === data.file.id ? data.file : f)));
-      }
-      setActionNotice(
-        `Imported ${data.batch.rowsImported} rows from ${selectedFile.originalFilename} into ${destination.replace(/_/g, " ")}.`
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Import failed.");
-    } finally {
-      setImporting(false);
     }
   };
 
@@ -208,10 +135,10 @@ export function FileManagerWorkspace() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold text-[var(--foreground)]">My Workspace · File Management &amp; Import</h1>
-            <ProvenanceBadge origin="LIVE_API" timestamp="Private Storage & Parser" />
+            <ProvenanceBadge origin="LIVE_API" timestamp="File Parser" />
           </div>
           <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-            Upload CSV, XLSX, XLS, or PDF documents, inspect extracted rows and validation warnings, map fields, and import into ORBISTONE modules.
+            Upload and inspect CSV, XLSX, XLS, or PDF files. Save supported corporate statements from the Corporate Finance page; other import destinations are not yet available.
           </p>
         </div>
 
@@ -307,7 +234,8 @@ export function FileManagerWorkspace() {
                             {f.fileType.toUpperCase()} · {(f.fileSizeBytes / 1024).toFixed(1)} KB · {f.detectedPeriod} · {f.detectedCurrency}
                           </p>
                           <p className="mt-0.5 text-[11px] font-medium text-[var(--foreground)]">
-                            Status: {f.processingStatus}
+                            Status: {f.processingStatus} · Storage:{" "}
+                            {f.sourceMode === "supabase" ? "Private Storage" : "Temporary Session Memory"}
                           </p>
                           {f.errorMessage ? (
                             <p className="mt-1 text-[11px] text-[var(--negative)]">{f.errorMessage}</p>
@@ -342,15 +270,15 @@ export function FileManagerWorkspace() {
           <div className="space-y-5 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 lg:col-span-7">
             {!selectedFile ? (
               <EmptyPanel
-                title="Select a file to inspect and import"
-                description="Choose an uploaded file from the left panel to view parsed rows, map columns, and import into ORBISTONE."
+                title="Select a file to inspect"
+                description="Choose an uploaded file to review its extracted rows and validation warnings."
               />
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
                   <div>
                     <h2 className="text-base font-bold text-[var(--foreground)]">
-                      Preview &amp; Column Mapping · {selectedFile.originalFilename}
+                      File Preview · {selectedFile.originalFilename}
                     </h2>
                     <p className="text-xs text-[var(--muted-foreground)]">
                       Detected Type: {selectedFile.detectedDataType} · Status: {selectedFile.processingStatus}
@@ -376,78 +304,8 @@ export function FileManagerWorkspace() {
                   </div>
                 ) : null}
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-[var(--muted-foreground)]">
-                      Import Destination
-                    </label>
-                    <select
-                      value={destination}
-                      onChange={(e) => setDestination(e.target.value as (typeof DESTINATIONS)[number]["value"])}
-                      className="w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
-                    >
-                      {DESTINATIONS.map((d) => (
-                        <option key={d.value} value={d.value}>
-                          {d.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-[var(--muted-foreground)]">
-                      Currency
-                    </label>
-                    <input
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                      className="w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-[var(--muted-foreground)]">
-                      Financial Period
-                    </label>
-                    <input
-                      value={fiscalPeriod}
-                      onChange={(e) => setFiscalPeriod(e.target.value)}
-                      className="w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
-                    />
-                  </div>
-                </div>
-
                 {primarySheet && primarySheet.headers.length > 0 ? (
                   <>
-                    <div>
-                      <h3 className="mb-2 text-xs font-semibold text-[var(--foreground)]">
-                        Column Mapping ({primarySheet.name} · {primarySheet.rowCount} rows)
-                      </h3>
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {primarySheet.headers.map((col) => (
-                          <div
-                            key={col}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)]/50 px-3 py-2"
-                          >
-                            <span className="truncate text-xs font-medium text-[var(--foreground)]" title={col}>
-                              {col}
-                            </span>
-                            <select
-                              value={columnMapping[col] || ""}
-                              onChange={(e) =>
-                                setColumnMapping((prev) => ({ ...prev, [col]: e.target.value }))
-                              }
-                              className="rounded border border-[var(--border)] bg-[var(--input)] px-2 py-1 text-[11px] text-[var(--foreground)]"
-                            >
-                              {TARGET_FIELDS.map((tf) => (
-                                <option key={tf.value} value={tf.value}>
-                                  {tf.label}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
                     <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
                       <table className="w-full text-left text-xs">
                         <thead className="bg-[var(--table-header)] text-[11px] font-semibold text-[var(--muted-foreground)]">
@@ -474,14 +332,15 @@ export function FileManagerWorkspace() {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                      <button
-                        type="button"
-                        onClick={handleConfirmImport}
-                        disabled={importing || selectedFile.processingStatus === "Failed"}
-                        className="rounded-xl bg-[var(--primary)] px-4 py-2.5 text-xs font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] disabled:opacity-50"
+                      <Link
+                        href={`/corporate-finance?fileId=${encodeURIComponent(selectedFile.id)}`}
+                        className="rounded-xl bg-[var(--primary)] px-4 py-2.5 text-xs font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)]"
                       >
-                        {importing ? "Importing Data..." : "Confirm & Import Data"}
-                      </button>
+                        Review &amp; Save in Corporate Finance
+                      </Link>
+                      <p className="basis-full text-xs text-[var(--muted-foreground)]">
+                        Destination imports are available only for corporate statements and require authenticated private Supabase storage. Other destinations are not yet supported.
+                      </p>
 
                       <div className="flex gap-3 text-xs font-semibold text-[var(--primary)]">
                         <Link href="/corporate-finance" className="hover:underline">

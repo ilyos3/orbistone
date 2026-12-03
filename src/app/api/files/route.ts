@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerAuthContext } from "@/lib/server/authGuard";
+import { attachGuestSessionCookie, getRequestActor } from "@/lib/server/requestActor";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   computeSha256,
@@ -43,22 +44,35 @@ function getMemoryStore() {
 
 export async function GET(request: NextRequest) {
   const auth = await getServerAuthContext();
+  const actor = getRequestActor(request, auth);
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") || "").trim().toLowerCase();
   const fileType = (searchParams.get("type") || "all").trim().toLowerCase();
 
-  const actorKey = auth.authenticated && auth.userId ? auth.userId : "guest_session";
   let files: FileRecord[] = [];
 
   const supabase = await createSupabaseServerClient();
-  if (supabase && auth.authenticated && auth.userId) {
+  if (auth.authenticated && auth.userId) {
+    if (!supabase) {
+      return NextResponse.json(
+        { error: "Authenticated file storage is not configured.", code: "SUPABASE_NOT_CONFIGURED" },
+        { status: 503 }
+      );
+    }
+
     const { data, error } = await supabase
       .from("uploaded_files")
       .select("*")
       .eq("owner_user_id", auth.userId)
       .order("uploaded_at", { ascending: false });
 
-    if (!error && Array.isArray(data)) {
+    if (error) {
+      return NextResponse.json(
+        { error: `Could not load uploaded files: ${error.message}` },
+        { status: 500 }
+      );
+    }
+    if (Array.isArray(data)) {
       files = data.map((row) => ({
         id: String(row.id),
         ownerUserId: String(row.owner_user_id),
@@ -82,10 +96,8 @@ export async function GET(request: NextRequest) {
         sourceMode: "supabase",
       }));
     }
-  }
-
-  if (files.length === 0) {
-    files = Array.from(getMemoryStore().values()).filter((f) => f.ownerUserId === actorKey);
+  } else {
+    files = Array.from(getMemoryStore().values()).filter((file) => file.ownerUserId === actor.actorKey);
   }
 
   if (fileType && fileType !== "all") {
@@ -100,17 +112,24 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  return NextResponse.json({
-    ok: true,
-    authenticated: auth.authenticated,
-    supabaseConfigured: auth.supabaseConfigured,
-    files,
-  });
+  return attachGuestSessionCookie(
+    NextResponse.json(
+      {
+        ok: true,
+        authenticated: auth.authenticated,
+        supabaseConfigured: auth.supabaseConfigured,
+        files,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    ),
+    actor
+  );
 }
 
 export async function POST(request: NextRequest) {
   const auth = await getServerAuthContext();
-  const actorKey = auth.authenticated && auth.userId ? auth.userId : "guest_session";
+  const actor = getRequestActor(request, auth);
+  const actorKey = actor.actorKey;
 
   let formData: FormData;
   try {
@@ -175,52 +194,77 @@ export async function POST(request: NextRequest) {
     sourceMode: "session_memory",
   };
 
-  const globalForBlobs = globalThis as unknown as { __orbistoneFileBlobs?: Map<string, Buffer> };
-  if (!globalForBlobs.__orbistoneFileBlobs) {
-    globalForBlobs.__orbistoneFileBlobs = new Map<string, Buffer>();
-  }
-  globalForBlobs.__orbistoneFileBlobs.set(fileId, buffer);
-
   const supabase = await createSupabaseServerClient();
-  if (supabase && auth.authenticated && auth.userId) {
+  if (auth.authenticated && auth.userId) {
+    if (!supabase) {
+      return NextResponse.json(
+        { error: "Authenticated file storage is not configured.", code: "SUPABASE_NOT_CONFIGURED" },
+        { status: 503 }
+      );
+    }
+
     const uploadRes = await supabase.storage.from(storageBucket).upload(storagePath, buffer, {
       contentType: mimeType,
       upsert: false,
     });
-    if (!uploadRes.error) {
-      const insertRes = await supabase.from("uploaded_files").insert({
-        id: fileId,
-        owner_user_id: auth.userId,
-        organisation_id: auth.organisationId,
-        original_filename: filename,
-        storage_bucket: storageBucket,
-        storage_path: storagePath,
-        file_type: parsed.fileType,
-        mime_type: mimeType,
-        file_size_bytes: buffer.byteLength,
-        sha256_checksum: sha256Checksum,
-        processing_status: parsed.status,
-        detected_data_type: parsed.detectedDataType,
-        detected_currency: parsed.detectedCurrency,
-        detected_period: parsed.detectedPeriod,
-        sheet_names_json: parsed.sheets.map((s) => s.name),
-        preview_json: {
-          sheets: parsed.sheets,
-          suggestedMapping: parsed.suggestedMapping,
-        },
-        validation_warnings_json: parsed.warnings,
-        error_message: parsed.errorMessage,
-      });
-      if (!insertRes.error) {
-        record.sourceMode = "supabase";
-      }
+    if (uploadRes.error) {
+      return NextResponse.json(
+        { error: `Private file storage failed: ${uploadRes.error.message}` },
+        { status: 502 }
+      );
     }
+
+    const insertRes = await supabase.from("uploaded_files").insert({
+      id: fileId,
+      owner_user_id: auth.userId,
+      organisation_id: auth.organisationId,
+      original_filename: filename,
+      storage_bucket: storageBucket,
+      storage_path: storagePath,
+      file_type: parsed.fileType,
+      mime_type: mimeType,
+      file_size_bytes: buffer.byteLength,
+      sha256_checksum: sha256Checksum,
+      processing_status: parsed.status,
+      detected_data_type: parsed.detectedDataType,
+      detected_currency: parsed.detectedCurrency,
+      detected_period: parsed.detectedPeriod,
+      sheet_names_json: parsed.sheets.map((s) => s.name),
+      preview_json: {
+        sheets: parsed.sheets,
+        suggestedMapping: parsed.suggestedMapping,
+      },
+      validation_warnings_json: parsed.warnings,
+      error_message: parsed.errorMessage,
+    });
+
+    if (insertRes.error) {
+      const cleanup = await supabase.storage.from(storageBucket).remove([storagePath]);
+      return NextResponse.json(
+        {
+          error: cleanup.error
+            ? `File metadata could not be saved (${insertRes.error.message}); uploaded storage cleanup also failed (${cleanup.error.message}).`
+            : `File metadata could not be saved: ${insertRes.error.message}`,
+        },
+        { status: 502 }
+      );
+    }
+
+    record.sourceMode = "supabase";
+  } else {
+    const globalForBlobs = globalThis as unknown as { __orbistoneFileBlobs?: Map<string, Buffer> };
+    if (!globalForBlobs.__orbistoneFileBlobs) {
+      globalForBlobs.__orbistoneFileBlobs = new Map<string, Buffer>();
+    }
+    globalForBlobs.__orbistoneFileBlobs.set(fileId, buffer);
+    getMemoryStore().set(fileId, record);
   }
 
-  getMemoryStore().set(fileId, record);
-
-  return NextResponse.json({
-    ok: true,
-    file: record,
-  });
+  return attachGuestSessionCookie(
+    NextResponse.json({
+      ok: true,
+      file: record,
+    }),
+    actor
+  );
 }
