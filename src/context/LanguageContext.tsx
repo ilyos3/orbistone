@@ -22,6 +22,11 @@ const TICKER_ALLOWLIST = new Set([
 ]);
 
 const PHRASES: Record<string, [string, string, string]> = {
+  searchPlaceholder: [
+    "Qidirish...",
+    "Поиск...",
+    "검색...",
+  ],
   // Primary Navigation
   Dashboard: ["Boshqaruv paneli", "Дашборд", "대시보드"],
   Markets: ["Bozorlar", "Рынки", "마켓"],

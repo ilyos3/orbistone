@@ -17,6 +17,7 @@ import { Card } from "@/components/ui/Card";
 import { MetricTile } from "@/components/ui/MetricTile";
 import { DataSourceTag } from "@/components/ui/DataSourceTag";
 import { Badge } from "@/components/ui/Badge";
+import { CorporateFileWorkspace } from "@/components/corporate-finance/CorporateFileWorkspace";
 import {
   buildDeterministicAiAnalystNotes,
   compareForecastScenarios,
@@ -386,6 +387,7 @@ export function ForecastBuilderWorkspace() {
 
   return (
     <div className="space-y-6">
+      <CorporateFileWorkspace />
       <Card
         title="Forecast Builder"
         subtitle="Build, manage and analyse financial forecasts using historical financial data, business assumptions and scenario analysis."

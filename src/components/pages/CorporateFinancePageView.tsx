@@ -6,6 +6,7 @@ import { MetricTile } from "@/components/ui/MetricTile";
 import { DataSourceTag } from "@/components/ui/DataSourceTag";
 import { Badge } from "@/components/ui/Badge";
 import { DataTable, type TableColumn } from "@/components/ui/DataTable";
+import { CorporateFileWorkspace } from "@/components/corporate-finance/CorporateFileWorkspace";
 
 interface BudgetDeptRow {
   id: string;
@@ -17,13 +18,6 @@ interface BudgetDeptRow {
   actualYtdM: number;
 }
 
-interface ParsedUploadRow {
-  account: string;
-  category: string;
-  amount: number;
-  status: "Valid" | "Check";
-}
-
 const INITIAL_BUDGET: BudgetDeptRow[] = [
   { id: "eng", department: "Engineering & R&D", q1BudgetM: 3.4, q2BudgetM: 3.6, q3BudgetM: 3.8, q4BudgetM: 4.0, actualYtdM: 10.6 },
   { id: "gtm", department: "Sales & Marketing", q1BudgetM: 2.5, q2BudgetM: 2.7, q3BudgetM: 2.9, q4BudgetM: 3.1, actualYtdM: 8.2 },
@@ -31,19 +25,9 @@ const INITIAL_BUDGET: BudgetDeptRow[] = [
   { id: "infra", department: "Cloud & Infrastructure", q1BudgetM: 1.2, q2BudgetM: 1.3, q3BudgetM: 1.4, q4BudgetM: 1.5, actualYtdM: 3.8 },
 ];
 
-const UPLOAD_STEPS = [
-  "1. Upload Document",
-  "2. Identify File Type",
-  "3. Map Accounts",
-  "4. Validate Data",
-  "5. Confirm Import",
-  "6. View Dashboard",
-] as const;
-
 export function CorporateFinancePageView() {
-  const [showBudgetBuilder, setShowBudgetBuilder] = useState(true);
   const [caseMode, setCaseMode] = useState<"Base" | "Bull" | "Bear">("Base");
-  const [activeTab, setActiveTab] = useState<"overview" | "budget" | "upload" | "statements">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "budget" | "statements">("overview");
 
   // Forecast & 3-statement drivers (hypothetical/forecast inputs)
   const [revGrowthPct, setRevGrowthPct] = useState<number>(14.5);
@@ -54,18 +38,6 @@ export function CorporateFinancePageView() {
 
   // Editable budget rows
   const [budgetRows, setBudgetRows] = useState<BudgetDeptRow[]>(INITIAL_BUDGET);
-
-  // 6-step upload workflow state
-  const [stepIdx, setStepIdx] = useState<number>(0);
-  const [fileName, setFileName] = useState<string>("q3_gl_trial_balance_sample.csv");
-  const [detectedType, setDetectedType] = useState<string>("General Ledger / Trial Balance (.csv)");
-  const [mappedCol, setMappedCol] = useState<string>("Amount_USD -> Net Balance ($M)");
-  const [importedRows, setImportedRows] = useState<ParsedUploadRow[]>([
-    { account: "4010 - Enterprise Subscriptions", category: "Revenue", amount: 12.8, status: "Valid" },
-    { account: "5020 - Hosting & COGS", category: "COGS", amount: -4.4, status: "Valid" },
-    { account: "6100 - Product & Engineering", category: "OpEx", amount: -3.7, status: "Valid" },
-    { account: "1010 - Operating Cash", category: "Asset", amount: 18.4, status: "Valid" },
-  ]);
 
   const caseFactor = caseMode === "Bull" ? 1.12 : caseMode === "Bear" ? 0.88 : 1.0;
 
@@ -167,43 +139,6 @@ export function CorporateFinancePageView() {
     URL.revokeObjectURL(url);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setFileName(file.name);
-    const lower = file.name.toLowerCase();
-    if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
-      setDetectedType("Spreadsheet Financial Workbook (.xlsx)");
-    } else if (lower.endsWith(".json")) {
-      setDetectedType("Structured Ledger JSON (.json)");
-    } else {
-      setDetectedType("Delimited Financial Statement / GL (.csv)");
-    }
-
-    if (lower.endsWith(".csv")) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const text = String(reader.result || "");
-        const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-        if (lines.length > 1) {
-          const parsed: ParsedUploadRow[] = lines.slice(1, 7).map((line, i) => {
-            const cols = line.split(",");
-            const amt = Number(cols[cols.length - 1]?.replace(/[^0-9.-]/g, ""));
-            return {
-              account: (cols[0] || `Account ${i + 1}`).replaceAll('"', "").trim(),
-              category: (cols[1] || "General").replaceAll('"', "").trim(),
-              amount: Number.isFinite(amt) ? amt : 0,
-              status: Number.isFinite(amt) ? "Valid" : "Check",
-            };
-          });
-          if (parsed.length > 0) setImportedRows(parsed);
-        }
-      };
-      reader.readAsText(file);
-    }
-    setStepIdx(1);
-  };
-
   const statementColumns: TableColumn<{
     line: string;
     incomeStmtM: number;
@@ -235,10 +170,10 @@ export function CorporateFinancePageView() {
     <div className="space-y-6">
       <Card
         title="08 · Corporate Finance & FP&A Suite"
-        subtitle="Budgeting, variance analysis, cash flow planning, 3-statement forecast model, and 6-step data upload"
+        subtitle="Corporate budgeting, variance analysis, cash flow planning, forecast models, and upload-based financial data analysis"
         action={
           <div className="flex items-center gap-2">
-            <DataSourceTag origin="DEMO" label="Forecast & Sample Inputs" />
+            <DataSourceTag origin="DEMO" label="Forecast assumptions only" />
             <div className="flex gap-1 rounded-lg bg-[var(--bg-muted)] p-1 text-xs">
               {(["Base", "Bull", "Bear"] as const).map((mode) => (
                 <button
@@ -263,7 +198,6 @@ export function CorporateFinancePageView() {
             { id: "overview", label: "Finance & Cash Flow Overview" },
             { id: "budget", label: "Budget Builder & Variance" },
             { id: "statements", label: "3-Statement Forecast Model" },
-            { id: "upload", label: "6-Step Data Upload" },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -280,6 +214,8 @@ export function CorporateFinancePageView() {
           ))}
         </div>
       </Card>
+
+      <CorporateFileWorkspace />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricTile
@@ -453,134 +389,6 @@ export function CorporateFinancePageView() {
         </Card>
       )}
 
-      {activeTab === "upload" && (
-        <Card
-          title="Guided 6-Step Financial Data Upload Workflow"
-          subtitle="Upload .csv, .xlsx, or .json files, detect structure, map accounts, validate rows, and confirm import"
-        >
-          <div className="mb-4 flex flex-wrap gap-2">
-            {UPLOAD_STEPS.map((label, idx) => (
-              <button
-                key={label}
-                type="button"
-                onClick={() => setStepIdx(idx)}
-                className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
-                  stepIdx === idx
-                    ? "border-[#2563EB] bg-[#2563EB] text-white"
-                    : idx < stepIdx
-                      ? "border-[#16A34A]/40 bg-[#16A34A]/10 text-[#16A34A]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-secondary)]"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-muted)] p-4 text-xs space-y-3">
-            {stepIdx === 0 && (
-              <div>
-                <p className="font-semibold">Step 1: Upload Document</p>
-                <p className="mt-1 text-[var(--text-secondary)]">
-                  Select a CSV, XLSX, or JSON statement or use the sample file ({fileName}).
-                </p>
-                <input
-                  type="file"
-                  accept=".csv,.xlsx,.xls,.json"
-                  onChange={handleFileUpload}
-                  className="mt-2 block text-xs"
-                />
-              </div>
-            )}
-            {stepIdx === 1 && (
-              <div>
-                <p className="font-semibold">Step 2: Identify File Type</p>
-                <p className="mt-1">File: <span className="font-mono font-semibold">{fileName}</span></p>
-                <p className="mt-1">Detected Format: <span className="font-semibold text-[#2563EB]">{detectedType}</span></p>
-              </div>
-            )}
-            {stepIdx === 2 && (
-              <div>
-                <p className="font-semibold">Step 3: Map Accounts</p>
-                <label className="mt-2 block font-medium">Column Mapping Profile</label>
-                <select
-                  value={mappedCol}
-                  onChange={(e) => setMappedCol(e.target.value)}
-                  className="mt-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5"
-                >
-                  <option value="Amount_USD -> Net Balance ($M)">Amount_USD -&gt; Net Balance ($M)</option>
-                  <option value="Debit_Credit -> Net Balance ($M)">Debit_Credit -&gt; Net Balance ($M)</option>
-                  <option value="Actual_MTD -> Monthly Actual ($M)">Actual_MTD -&gt; Monthly Actual ($M)</option>
-                </select>
-              </div>
-            )}
-            {stepIdx === 3 && (
-              <div>
-                <p className="font-semibold">Step 4: Validate Data</p>
-                <p className="mt-1 text-[var(--text-secondary)]">
-                  Checked {importedRows.length} rows using mapping <span className="font-mono">{mappedCol}</span>.
-                </p>
-                <div className="mt-2 overflow-x-auto">
-                  <table className="w-full text-left font-mono text-xs">
-                    <thead>
-                      <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
-                        <th className="py-1.5 font-sans">Account</th>
-                        <th className="py-1.5 font-sans">Category</th>
-                        <th className="py-1.5 text-right">Amount</th>
-                        <th className="py-1.5 text-right font-sans">Check</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[var(--border-subtle)]">
-                      {importedRows.map((r, i) => (
-                        <tr key={`${r.account}-${i}`}>
-                          <td className="py-1.5 font-sans">{r.account}</td>
-                          <td className="py-1.5 font-sans">{r.category}</td>
-                          <td className="py-1.5 text-right">{r.amount.toFixed(2)}</td>
-                          <td className="py-1.5 text-right font-sans font-semibold text-[#16A34A]">{r.status}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-            {stepIdx === 4 && (
-              <div>
-                <p className="font-semibold">Step 5: Confirm Import</p>
-                <p className="mt-1 text-[var(--text-secondary)]">
-                  Ready to commit {importedRows.length} validated lines from <span className="font-mono">{fileName}</span> into your working session.
-                </p>
-              </div>
-            )}
-            {stepIdx === 5 && (
-              <div>
-                <p className="font-semibold text-[#16A34A]">Step 6: View Dashboard</p>
-                <p className="mt-1 text-[var(--text-secondary)]">
-                  Import confirmed for <span className="font-mono">{fileName}</span>. Switch to Finance &amp; Cash Flow Overview or Budget Builder to review metrics.
-                </p>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between pt-2">
-              <button
-                type="button"
-                disabled={stepIdx === 0}
-                onClick={() => setStepIdx((s) => Math.max(0, s - 1))}
-                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-semibold disabled:opacity-40"
-              >
-                Previous Step
-              </button>
-              <button
-                type="button"
-                onClick={() => setStepIdx((s) => Math.min(UPLOAD_STEPS.length - 1, s + 1))}
-                className="rounded-lg bg-[#2563EB] px-3 py-1.5 font-semibold text-white hover:opacity-95"
-              >
-                {stepIdx === UPLOAD_STEPS.length - 1 ? "Completed" : "Next Step"}
-              </button>
-            </div>
-          </div>
-        </Card>
-      )}
     </div>
   );
 }

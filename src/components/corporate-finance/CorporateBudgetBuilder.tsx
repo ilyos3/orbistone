@@ -17,6 +17,7 @@ import { Card } from "@/components/ui/Card";
 import { MetricTile } from "@/components/ui/MetricTile";
 import { DataSourceTag } from "@/components/ui/DataSourceTag";
 import { Badge } from "@/components/ui/Badge";
+import { CorporateFileWorkspace } from "@/components/corporate-finance/CorporateFileWorkspace";
 import {
   computeCorporateScenario,
   computeVariance,
@@ -362,6 +363,7 @@ export function CorporateBudgetBuilder() {
 
   return (
     <div className="space-y-6">
+      <CorporateFileWorkspace />
       <Card
         title="Corporate Budget Builder (FP&A)"
         subtitle="Company revenue drivers, fixed/variable expenses, department limits, and scenario modeling."
