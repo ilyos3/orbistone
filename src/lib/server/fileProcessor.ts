@@ -317,7 +317,138 @@ function parseXlsxBuffer(buf: Buffer, filename: string): FileParseResult {
   };
 }
 
-function parsePdfBuffer(buf: Buffer, filename: string): FileParseResult {
+interface PdfTextLine {
+  y: number;
+  fragments: { x: number; text: string }[];
+}
+
+interface PdfStatementLine {
+  text: string;
+  values: (number | null)[];
+}
+
+const PDF_MAX_PAGES = 300;
+const PDF_VALUE_PATTERN =
+  /(?:\(\s*[$€£¥₩]?\s*-?\d[\d,]*(?:\.\d+)?\s*\)|-?\s*[$€£¥₩]?\s*\d[\d,]*(?:\.\d+)?|[—–-])/g;
+
+function getPdfStatementName(text: string): string | null {
+  const heading = text.replace(/\s+/g, " ").trim();
+  if (
+    /^(?:(?:consolidated|historical|forecast|projected)\s+)?(?:balance sheets?|statement of financial position)(?:\s+(?:as of|at|for)\b.*)?(?:\s*\([^)]*\))?$/i.test(
+      heading
+    )
+  ) {
+    return "Balance Sheet";
+  }
+  if (
+    /^(?:(?:consolidated|historical|forecast|projected)\s+)?(?:cash flow statement|statement of cash flows?)(?:\s+(?:as of|at|for)\b.*)?(?:\s*\([^)]*\))?$/i.test(
+      heading
+    )
+  ) {
+    return "Cash Flow Statement";
+  }
+  if (
+    /^(?:(?:consolidated|historical|forecast|projected)\s+)?(?:income statement|statement of (?:income|operations|earnings)|profit and loss(?: statement)?|p&l)(?:\s+(?:as of|at|for)\b.*)?(?:\s*\([^)]*\))?$/i.test(
+      heading
+    )
+  ) {
+    return "Income Statement";
+  }
+  return null;
+}
+
+function parsePdfStatementLines(lines: string[]): {
+  sheets: ParsedSheetPreview[];
+} {
+  const sections = new Map<
+    string,
+    { rows: PdfStatementLine[]; periods: Map<string, string> }
+  >();
+  let activeSection: string | null = null;
+  let sawStatementHeading = false;
+
+  const getSection = (name: string) => {
+    let section = sections.get(name);
+    if (!section) {
+      section = { rows: [], periods: new Map() };
+      sections.set(name, section);
+    }
+    return section;
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/\s+/g, " ").trim();
+    if (!line) continue;
+
+    const sectionName = getPdfStatementName(line);
+    if (sectionName) {
+      activeSection = sectionName;
+      sawStatementHeading = true;
+      getSection(sectionName);
+      continue;
+    }
+
+    if (!sawStatementHeading) activeSection = "Financial Statements";
+    if (!activeSection) continue;
+
+    const periodMatches = Array.from(
+      line.matchAll(/\b(?:(?:FY|Q[1-4])\s*)?(?:19|20)\d{2}(?:\s*(?:A|E|F))?\b/gi),
+      (match) => match[0].replace(/\s+/g, "").toUpperCase()
+    );
+    const valueMatches = Array.from(line.matchAll(PDF_VALUE_PATTERN));
+    const label = valueMatches.length
+      ? line.slice(0, valueMatches[0].index).replace(/[\s:|,;]+$/g, "").trim()
+      : line;
+
+    if (
+      periodMatches.length > 0 &&
+      (!label ||
+        /^(?:FY|FYE|actuals?|forecasts?|historicals?|periods?|year ended|fiscal year|all figures in .{1,60}|(?:amounts? )?(?:in )?(?:USD|EUR|GBP|JPY|KRW)(?: (?:thousands|millions))?)$/i.test(
+          label
+        ))
+    ) {
+      for (const period of periodMatches) getSection(activeSection).periods.set(period, period);
+      continue;
+    }
+
+    if (!valueMatches.length || !label || label.length > 160) continue;
+    const values = valueMatches.map((match) => parseFinancialNumber(match[0]));
+    if (!values.some((value) => value !== null)) continue;
+
+    getSection(activeSection).rows.push({ text: label, values });
+  }
+
+  const sheets = Array.from(sections, ([name, section]) => {
+    if (sawStatementHeading && name === "Financial Statements") return null;
+    const { rows } = section;
+    const valueColumnCount = Math.max(0, ...rows.map((row) => row.values.length));
+    const detectedPeriods = Array.from(section.periods.values());
+    const valueHeaders =
+      detectedPeriods.length <= valueColumnCount
+        ? [
+            ...detectedPeriods,
+            ...Array.from(
+              { length: valueColumnCount - detectedPeriods.length },
+              (_, index) => `Value ${detectedPeriods.length + index + 1}`
+            ),
+          ]
+        : Array.from({ length: valueColumnCount }, (_, index) => `Value ${index + 1}`);
+    const headers = ["Line Item", ...valueHeaders];
+    const previewRows = rows.slice(0, 200).map((row) => {
+      const result: Record<string, string | number | null> = { "Line Item": row.text };
+      valueHeaders.forEach((header, index) => {
+        result[header] = row.values[index] ?? null;
+      });
+      return result;
+    });
+
+    return { name, headers, rows: previewRows, rowCount: rows.length };
+  }).filter((sheet): sheet is ParsedSheetPreview => sheet !== null && sheet.rowCount > 0);
+
+  return { sheets };
+}
+
+async function parsePdfBuffer(buf: Buffer, filename: string): Promise<FileParseResult> {
   const header = buf.subarray(0, 8).toString("ascii");
   if (!header.startsWith("%PDF-")) {
     return {
@@ -333,23 +464,131 @@ function parsePdfBuffer(buf: Buffer, filename: string): FileParseResult {
     };
   }
 
-  // Extract readable literal text blocks from uncompressed PDF content streams
-  const latin = buf.toString("latin1");
-  const textFragments: string[] = [];
-  const tjMatches = latin.matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj/g);
-  for (const m of tjMatches) {
-    const cleaned = m[1]
-      .replace(/\\n/g, " ")
-      .replace(/\\r/g, " ")
-      .replace(/\\t/g, " ")
-      .replace(/\\\(/g, "(")
-      .replace(/\\\)/g, ")")
-      .trim();
-    if (cleaned) textFragments.push(cleaned);
-  }
+  try {
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const loadingTask = pdfjs.getDocument({
+      data: new Uint8Array(buf),
+      useSystemFonts: true,
+    });
+    const document = await loadingTask.promise;
 
-  const combinedText = textFragments.join(" ").replace(/\s+/g, " ").trim();
-  if (combinedText.length < 15) {
+    if (document.numPages > PDF_MAX_PAGES) {
+      await loadingTask.destroy();
+      return {
+        status: "Failed",
+        fileType: "pdf",
+        detectedDataType: "unknown",
+        detectedCurrency: "USD",
+        detectedPeriod: "Unspecified",
+        sheets: [],
+        suggestedMapping: {},
+        warnings: [],
+        errorMessage: `PDF has ${document.numPages} pages; the maximum supported for extraction is ${PDF_MAX_PAGES}.`,
+      };
+    }
+
+    const lines: string[] = [];
+    for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const pageLines: PdfTextLine[] = [];
+
+      for (const item of content.items) {
+        if (!("str" in item) || !("transform" in item)) continue;
+        const text = typeof item.str === "string" ? item.str.trim() : "";
+        const transform = item.transform;
+        if (!text || !Array.isArray(transform)) continue;
+        const x = Number(transform[4]);
+        const y = Number(transform[5]);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+
+        let line = pageLines.find((candidate) => Math.abs(candidate.y - y) <= 2.5);
+        if (!line) {
+          line = { y, fragments: [] };
+          pageLines.push(line);
+        }
+        line.fragments.push({ x, text });
+      }
+
+      lines.push(
+        ...pageLines
+          .filter((line) => line.y > 24)
+          .sort((a, b) => b.y - a.y)
+          .map((line) =>
+            line.fragments
+              .sort((a, b) => a.x - b.x)
+              .map((fragment) => fragment.text)
+              .join(" ")
+              .replace(/\s+/g, " ")
+              .trim()
+          )
+          .filter(Boolean)
+      );
+      page.cleanup();
+    }
+    await loadingTask.destroy();
+
+    const combinedText = lines.join("\n");
+    if (combinedText.length < 15) {
+      return {
+        status: "Failed",
+        fileType: "pdf",
+        detectedDataType: "unknown",
+        detectedCurrency: "USD",
+        detectedPeriod: "Unspecified",
+        sheets: [],
+        suggestedMapping: {},
+        warnings: [
+          "PDF has no usable text layer. Scanned/image PDFs require OCR before statement extraction.",
+        ],
+        errorMessage:
+          "No extractable text found in PDF. Use a text-based PDF or export the statement to CSV/Excel.",
+      };
+    }
+
+    const parsedStatements = parsePdfStatementLines(lines);
+    if (parsedStatements.sheets.length === 0) {
+      return {
+        status: "Failed",
+        fileType: "pdf",
+        detectedDataType: "unknown",
+        detectedCurrency: "USD",
+        detectedPeriod: "Unspecified",
+        sheets: [],
+        suggestedMapping: {},
+        warnings: [
+          "Text was extracted, but no statement rows with readable numeric values were detected. Review the document layout or use CSV/Excel.",
+        ],
+        errorMessage: "Could not identify structured statement rows in this PDF.",
+        rawTextExcerpt: combinedText.slice(0, 2000),
+      };
+    }
+
+    const allHeaders = parsedStatements.sheets.flatMap((sheet) => sheet.headers);
+    const inferred = inferStructure(allHeaders, [], filename, combinedText);
+    const firstPeriod = parsedStatements.sheets
+      .flatMap((sheet) => sheet.headers.slice(1))
+      .find((header) => !/^Value \d+$/.test(header));
+    return {
+      ...inferred,
+      detectedPeriod: firstPeriod ?? "Unspecified",
+      status: "Awaiting Review",
+      fileType: "pdf",
+      sheets: parsedStatements.sheets,
+      warnings: [
+        "PDF statement rows and amounts are automatically extracted and may be misaligned. Verify every period and value against the original before using them.",
+        "Scanned/image-only pages are not OCR-processed; monetary values are not automatically rescaled from thousands or millions.",
+        "Column sums are raw arithmetic only, not statement totals; subtotals may be double-counted.",
+      ],
+      errorMessage: null,
+      rawTextExcerpt: combinedText.slice(0, 2000),
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown PDF parsing error.";
+    const detail = error instanceof Error ? error.name : "Unknown parser error";
+    const reason = /password/i.test(message)
+      ? "This PDF is password-protected. Remove the password and upload it again."
+      : `PDF could not be decoded (${detail}). Confirm it opens correctly, then export a text-based PDF or CSV/Excel file.`;
     return {
       status: "Failed",
       fileType: "pdf",
@@ -358,33 +597,10 @@ function parsePdfBuffer(buf: Buffer, filename: string): FileParseResult {
       detectedPeriod: "Unspecified",
       sheets: [],
       suggestedMapping: {},
-      warnings: [
-        "PDF appears to be scanned/image-based or uses compressed/encoded text streams without an OCR engine configured.",
-      ],
-      errorMessage:
-        "No extractable text found in PDF. Scanned/image PDFs require OCR before tabular import.",
+      warnings: [],
+      errorMessage: reason,
     };
   }
-
-  const inferred = inferStructure(["Line Item", "Amount", "Notes"], [], filename, combinedText);
-  return {
-    ...inferred,
-    status: "Awaiting Review",
-    fileType: "pdf",
-    sheets: [
-      {
-        name: "Extracted Text",
-        headers: ["Excerpt"],
-        rows: [{ Excerpt: combinedText.slice(0, 2000) }],
-        rowCount: 1,
-      },
-    ],
-    warnings: [
-      "PDF text extracted directly from document stream; verify financial line items and numbers in preview before importing.",
-    ],
-    errorMessage: null,
-    rawTextExcerpt: combinedText.slice(0, 2000),
-  };
 }
 
 function inferStructure(
@@ -442,11 +658,11 @@ function inferStructure(
   };
 }
 
-export function processUploadedFileBuffer(params: {
+export async function processUploadedFileBuffer(params: {
   buffer: Buffer;
   filename: string;
   mimeType: string;
-}): FileParseResult {
+}): Promise<FileParseResult> {
   const { buffer, filename, mimeType } = params;
 
   if (!buffer || buffer.byteLength === 0) {

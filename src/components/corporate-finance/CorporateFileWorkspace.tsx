@@ -10,6 +10,7 @@ const STORAGE_KEY = "orbistone_corporate_uploaded_data_v1";
 interface CorporateFileData {
   fileId: string;
   filename: string;
+  fileType?: FileRecord["fileType"];
   uploadedAt: string;
   currency: string;
   period: string;
@@ -17,6 +18,8 @@ interface CorporateFileData {
   rows: Record<string, string | number | null>[];
   rowCount: number;
   warnings: string[];
+  statementSheets?: FileRecord["sheets"];
+  activeSheetName?: string;
 }
 
 function isCorporateFileData(value: unknown): value is CorporateFileData {
@@ -32,11 +35,13 @@ function isCorporateFileData(value: unknown): value is CorporateFileData {
 }
 
 function extractFileData(file: FileRecord): CorporateFileData | null {
-  const sheet = file.sheets.find((candidate) => candidate.rows.length > 0);
+  const statementSheets = file.sheets.filter((candidate) => candidate.rows.length > 0);
+  const sheet = statementSheets[0];
   if (!sheet) return null;
   return {
     fileId: file.id,
     filename: file.originalFilename,
+    fileType: file.fileType,
     uploadedAt: file.uploadedAt,
     currency: file.detectedCurrency || "USD",
     period: file.detectedPeriod || "Unspecified",
@@ -44,6 +49,8 @@ function extractFileData(file: FileRecord): CorporateFileData | null {
     rows: sheet.rows,
     rowCount: sheet.rowCount,
     warnings: file.warnings,
+    statementSheets,
+    activeSheetName: sheet.name,
   };
 }
 
@@ -79,17 +86,30 @@ export function CorporateFileWorkspace() {
   const [storageReady, setStorageReady] = useState(false);
 
   const selectFileData = useCallback((next: CorporateFileData) => {
-    setFileData(next);
+    const statementSheets = next.statementSheets?.filter((sheet) => sheet.rows.length > 0);
+    const selectedSheet =
+      statementSheets?.find((sheet) => sheet.name === next.activeSheetName) ?? statementSheets?.[0];
+    const selected = selectedSheet
+      ? {
+          ...next,
+          headers: selectedSheet.headers,
+          rows: selectedSheet.rows,
+          rowCount: selectedSheet.rowCount,
+          statementSheets,
+          activeSheetName: selectedSheet.name,
+        }
+      : next;
+    setFileData(selected);
     setAmountColumn((current) =>
-      next.headers.includes(current)
+      selected.headers.includes(current)
         ? current
-        : next.headers.find((header) => next.rows.some((row) => numericValue(row[header]) !== null)) ??
-          next.headers[0] ??
+        : selected.headers.find((header) => selected.rows.some((row) => numericValue(row[header]) !== null)) ??
+          selected.headers[0] ??
           ""
     );
     setSearch("");
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(selected));
     } catch {
       setError("The file is loaded for this visit, but could not be saved in browser storage.");
     }
@@ -101,12 +121,16 @@ export function CorporateFileWorkspace() {
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
         if (isCorporateFileData(parsed)) {
-          setFileData(parsed);
-          setAmountColumn(
-            parsed.headers.find((header) =>
-              parsed.rows.some((row) => numericValue(row[header]) !== null)
-            ) ?? parsed.headers[0] ?? ""
-          );
+          const legacySheet = {
+            name: "Data",
+            headers: parsed.headers,
+            rows: parsed.rows,
+            rowCount: parsed.rowCount,
+          };
+          selectFileData({
+            ...parsed,
+            statementSheets: parsed.statementSheets?.length ? parsed.statementSheets : [legacySheet],
+          });
         } else {
           setError("Saved corporate file data is invalid. Upload the file again to continue.");
         }
@@ -116,7 +140,7 @@ export function CorporateFileWorkspace() {
     } finally {
       setStorageReady(true);
     }
-  }, []);
+  }, [selectFileData]);
 
   const loadFiles = useCallback(async () => {
     setLoadingFiles(true);
@@ -176,7 +200,7 @@ export function CorporateFileWorkspace() {
       const extracted = extractFileData(uploadedFile);
       if (!extracted) {
         throw new Error(
-          "The file was uploaded, but no structured rows were detected. Use a CSV or Excel file with a header row."
+          "The file was uploaded, but no structured rows were detected. For PDFs, use a text-based statement PDF; scanned PDFs need OCR. CSV or Excel files should include a header row."
         );
       }
       selectFileData(extracted);
@@ -193,11 +217,16 @@ export function CorporateFileWorkspace() {
     if (!file) return;
     const extracted = extractFileData(file);
     if (!extracted) {
-      setError("This file has no structured rows to analyze. Choose a CSV or Excel file with a header row.");
+      setError("This file has no structured rows to analyze. Use a text-based PDF statement or a CSV/Excel file with a header row.");
       return;
     }
     setError(null);
     selectFileData(extracted);
+  };
+
+  const handleSelectStatement = (sheetName: string) => {
+    if (!fileData?.statementSheets) return;
+    selectFileData({ ...fileData, activeSheetName: sheetName });
   };
 
   const clearFile = () => {
@@ -231,8 +260,9 @@ export function CorporateFileWorkspace() {
               )}
             </div>
             <p className="mt-1 max-w-3xl text-xs text-[var(--muted-foreground)]">
-              Upload a CSV or Excel ledger, budget, or financial statement to inspect its rows and calculate totals here.
-              Your selected file stays available across Corporate Finance pages in this browser.
+              Upload a CSV, Excel file, or text-based PDF financial statement to inspect its rows and calculate totals.
+              PDF extraction is automatic but must be checked against the original. Your selected file stays available
+              across Corporate Finance pages in this browser.
             </p>
           </div>
         </div>
@@ -241,7 +271,7 @@ export function CorporateFileWorkspace() {
           {uploading ? "Uploading..." : "Upload financial file"}
           <input
             type="file"
-            accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+            accept=".csv,.xlsx,.xls,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
             onChange={handleUpload}
             disabled={uploading}
             className="sr-only"
@@ -292,6 +322,20 @@ export function CorporateFileWorkspace() {
                 {fileData.rowCount > fileData.rows.length ? " (preview is limited to 200 rows)" : ""}
               </p>
             </div>
+            {fileData.statementSheets && fileData.statementSheets.length > 1 ? (
+              <label className="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
+                Statement
+                <select
+                  value={fileData.activeSheetName ?? ""}
+                  onChange={(event) => handleSelectStatement(event.target.value)}
+                  className="max-w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
+                >
+                  {fileData.statementSheets.map((sheet) => (
+                    <option key={sheet.name} value={sheet.name}>{sheet.name}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             <button
               type="button"
               onClick={clearFile}
@@ -309,9 +353,11 @@ export function CorporateFileWorkspace() {
             </div>
             <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary-surface)] p-3">
               <label htmlFor="corporate-amount-column" className="text-[11px] text-[var(--muted-foreground)]">
-                {fileData.rowCount > fileData.rows.length
-                  ? `Preview total (${fileData.rows.length} rows)`
-                  : "Total this numeric column"}
+                {fileData.fileType === "pdf"
+                  ? "Raw column sum (not a statement metric)"
+                  : fileData.rowCount > fileData.rows.length
+                    ? `Preview total (${fileData.rows.length} rows)`
+                    : "Total this numeric column"}
               </label>
               <select
                 id="corporate-amount-column"
@@ -381,7 +427,7 @@ export function CorporateFileWorkspace() {
         </>
       ) : (
         <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--secondary-surface)] px-4 py-5 text-xs text-[var(--muted-foreground)]">
-          No financial file is loaded. Upload your CSV or Excel data above to replace the demo-only sample with a real, inspectable file.
+          No financial file is loaded. Upload a CSV, Excel workbook, or text-based PDF statement above to replace the demo-only sample with inspectable data.
         </div>
       )}
     </section>

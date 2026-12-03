@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
   const sha256Checksum = computeSha256(buffer);
-  const parsed = processUploadedFileBuffer({ buffer, filename, mimeType });
+  const parsed = await processUploadedFileBuffer({ buffer, filename, mimeType });
 
   const fileId = crypto.randomUUID();
   const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
