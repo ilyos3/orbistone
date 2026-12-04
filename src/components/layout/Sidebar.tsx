@@ -119,6 +119,15 @@ const SIDEBAR_GROUPS: SidebarGroup[] = [
     ],
   },
   {
+    id: "corporate-services",
+    label: "CORPORATE SERVICES",
+    icon: <Building2 className="h-4 w-4" />,
+    items: [
+      { label: "Services Overview", href: "/corporate-services" },
+      { label: "Restaurants & Hospitality", href: "/corporate-services/restaurants" },
+    ],
+  },
+  {
     id: "ai-studio",
     label: "AI STUDIO",
     icon: <Sparkles className="h-4 w-4" />,
@@ -170,7 +179,7 @@ export function Sidebar({
   onCloseMobile: () => void;
 }) {
   const pathname = usePathname();
-  const { profile, updateProfile } = useUserProfile();
+  const { profile, updateProfile, setSignInModalOpen } = useUserProfile();
   const { tNav } = useLanguage();
 
   const [collapsed, setCollapsed] = useState(false);
@@ -181,6 +190,7 @@ export function Sidebar({
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [roleDraft, setRoleDraft] = useState("");
+  const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
 
   const toggleGroup = (id: string) => {
     if (collapsed) {
@@ -197,10 +207,20 @@ export function Sidebar({
     return pathname === baseHref || pathname.startsWith(`${baseHref}/`);
   };
 
-  const saveUser = (e: React.FormEvent) => {
+  const saveUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (nameDraft.trim()) {
-      updateProfile(nameDraft.trim(), roleDraft.trim() || "Analyst");
+    if (!profile.isAuthenticated) {
+      setEditing(false);
+      setSignInModalOpen(true);
+      return;
+    }
+    if (!nameDraft.trim()) return;
+
+    setProfileSaveError(null);
+    const result = await updateProfile(nameDraft.trim(), roleDraft.trim() || "Financial Analyst");
+    if (result.error) {
+      setProfileSaveError(result.error);
+      return;
     }
     setEditing(false);
   };
@@ -341,6 +361,11 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => {
+              if (!profile.isAuthenticated) {
+                setSignInModalOpen(true);
+                return;
+              }
+              setProfileSaveError(null);
               setNameDraft(profile.fullName);
               setRoleDraft(profile.role);
               setEditing((v) => !v);
@@ -385,6 +410,11 @@ export function Sidebar({
                 placeholder="Role"
                 className="mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-2.5 py-1.5 text-[var(--foreground)] focus:border-[var(--primary)] focus:outline-none"
               />
+              {profileSaveError && (
+                <p role="alert" className="mt-2 text-[11px] text-red-500">
+                  {profileSaveError}
+                </p>
+              )}
               <button
                 type="submit"
                 className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-lg bg-[#2563EB] py-1.5 font-semibold text-white hover:bg-blue-500"

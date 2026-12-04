@@ -24,7 +24,8 @@ export const SIDEBAR_PAGES = [
   { num: "06", label: "Analysis", href: "/analysis", icon: Calculator },
   { num: "07", label: "Insights", href: "/insights", icon: Newspaper },
   { num: "08", label: "Corporate Finance", href: "/corporate-finance", icon: Building2 },
-  { num: "09", label: "Academy", href: "/academy", icon: GraduationCap },
+  { num: "09", label: "Corporate Services", href: "/corporate-services", icon: Building2 },
+  { num: "10", label: "Academy", href: "/academy", icon: GraduationCap },
 ];
 
 export function OrbistoneNav() {

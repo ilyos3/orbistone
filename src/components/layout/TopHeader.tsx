@@ -24,7 +24,16 @@ import { LOCALE_OPTIONS, useLanguage } from "@/context/LanguageContext";
 export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { profile, isLoading, signInModalOpen, setSignInModalOpen, signIn, signOut } = useUserProfile();
+  const {
+    profile,
+    isLoading,
+    signInModalOpen,
+    setSignInModalOpen,
+    signIn,
+    signUp,
+    signOut,
+    updateProfile,
+  } = useUserProfile();
   const { locale, setLocale, tUi } = useLanguage();
 
   const [darkTheme, setDarkTheme] = useState(false);
@@ -32,8 +41,13 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
   const [showNotice, setShowNotice] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [authMode, setAuthMode] = useState<"signIn" | "signUp" | "editProfile">("signIn");
+  const [emailInput, setEmailInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
   const [nameInput, setNameInput] = useState("");
   const [roleInput, setRoleInput] = useState("Financial Analyst");
+  const [authFeedback, setAuthFeedback] = useState<{ type: "error" | "success"; text: string } | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -45,6 +59,24 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
     document.documentElement.classList.add(theme);
     document.documentElement.setAttribute("data-theme", theme);
   }, []);
+
+  useEffect(() => {
+    const authResult = new URLSearchParams(window.location.search).get("auth");
+    if (!authResult) return;
+
+    setAuthMode("signIn");
+    setAuthFeedback(
+      authResult === "confirmed"
+        ? { type: "success", text: "Email confirmed. You can now sign in." }
+        : { type: "error", text: "Email confirmation failed. Please try the link again or request a new one." },
+    );
+    setSignInModalOpen(true);
+    router.replace(pathname, { scroll: false });
+  }, [pathname, router, setSignInModalOpen]);
+
+  useEffect(() => {
+    if (!profile.isAuthenticated && authMode === "editProfile") setAuthMode("signIn");
+  }, [authMode, profile.isAuthenticated]);
 
   const toggleTheme = () => {
     const next = !darkTheme;
@@ -75,11 +107,50 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
     router.push(`/research?q=${encodeURIComponent(q)}`);
   };
 
-  const handleSignInSubmit = (e: React.FormEvent) => {
+  const handleSignInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nameInput.trim()) return;
-    signIn(nameInput, roleInput);
-    setNameInput("");
+    setAuthBusy(true);
+    setAuthFeedback(null);
+
+    const result =
+      authMode === "editProfile"
+        ? await updateProfile(nameInput, roleInput)
+        : authMode === "signUp"
+          ? await signUp(emailInput, passwordInput, nameInput)
+          : await signIn(emailInput, passwordInput);
+
+    setAuthBusy(false);
+    if (result.error) {
+      setAuthFeedback({ type: "error", text: result.error });
+      return;
+    }
+
+    if (authMode === "signUp" && result.requiresEmailConfirmation) {
+      setAuthMode("signIn");
+      setPasswordInput("");
+      setAuthFeedback({ type: "success", text: result.message ?? "Check your email to confirm your account." });
+      return;
+    }
+
+    setSignInModalOpen(false);
+    setAuthMode("signIn");
+    setPasswordInput("");
+    setAuthFeedback(null);
+    router.refresh();
+  };
+
+  const handleSignOut = async () => {
+    const result = await signOut();
+    if (result.error) {
+      setAuthMode("signIn");
+      setAuthFeedback({ type: "error", text: result.error });
+      setSignInModalOpen(true);
+      return;
+    }
+    setAuthMode("signIn");
+    setAuthFeedback(null);
+    setShowProfileMenu(false);
+    router.refresh();
   };
 
   return (
@@ -216,6 +287,8 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
                     type="button"
                     onClick={() => {
                       setShowProfileMenu(false);
+                      setAuthMode("editProfile");
+                      setAuthFeedback(null);
                       setNameInput(profile.fullName);
                       setRoleInput(profile.role);
                       setSignInModalOpen(true);
@@ -227,8 +300,7 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
                   <button
                     type="button"
                     onClick={() => {
-                      setShowProfileMenu(false);
-                      signOut();
+                      void handleSignOut();
                     }}
                     className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[#DC2626] hover:bg-[var(--bg-muted)]"
                   >
@@ -240,7 +312,11 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
           ) : (
             <button
               type="button"
-              onClick={() => setSignInModalOpen(true)}
+              onClick={() => {
+                setAuthMode("signIn");
+                setAuthFeedback(null);
+                setSignInModalOpen(true);
+              }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
             >
               <LogIn className="h-3.5 w-3.5" />
@@ -268,51 +344,150 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--background)] p-4">
           <div className="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[var(--text-primary)]">Sign in to ORBISTONE</h2>
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                {authMode === "editProfile"
+                  ? "Edit your profile"
+                  : authMode === "signUp"
+                    ? "Create your ORBISTONE account"
+                    : "Sign in to ORBISTONE"}
+              </h2>
               <button
                 type="button"
-                onClick={() => setSignInModalOpen(false)}
+                onClick={() => {
+                  setSignInModalOpen(false);
+                  setAuthFeedback(null);
+                }}
                 className="rounded-lg p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-muted)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <form onSubmit={handleSignInSubmit} className="mt-4 space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)]">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  placeholder="e.g., Ilyosbek Musaboev"
-                  className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#2563EB] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)]">Role</label>
-                <input
-                  type="text"
-                  value={roleInput}
-                  onChange={(e) => setRoleInput(e.target.value)}
-                  placeholder="Financial Analyst"
-                  className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#2563EB] focus:outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
+              {authMode !== "editProfile" && (
+                <>
+                  {authMode === "signUp" && (
+                    <div>
+                      <label htmlFor="auth-full-name" className="block text-xs font-medium text-[var(--text-secondary)]">
+                        Full Name
+                      </label>
+                      <input
+                        id="auth-full-name"
+                        type="text"
+                        autoComplete="name"
+                        required
+                        value={nameInput}
+                        onChange={(e) => setNameInput(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#2563EB] focus:outline-none"
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <label htmlFor="auth-email" className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Email
+                    </label>
+                    <input
+                      id="auth-email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="auth-password" className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Password
+                    </label>
+                    <input
+                      id="auth-password"
+                      type="password"
+                      autoComplete={authMode === "signUp" ? "new-password" : "current-password"}
+                      required
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+                </>
+              )}
+              {authMode === "editProfile" && (
+                <>
+                  <div>
+                    <label htmlFor="profile-full-name" className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Full Name
+                    </label>
+                    <input
+                      id="profile-full-name"
+                      type="text"
+                      autoComplete="name"
+                      required
+                      value={nameInput}
+                      onChange={(e) => setNameInput(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="profile-job-title" className="block text-xs font-medium text-[var(--text-secondary)]">
+                      Job Title
+                    </label>
+                    <input
+                      id="profile-job-title"
+                      type="text"
+                      value={roleInput}
+                      onChange={(e) => setRoleInput(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#2563EB] focus:outline-none"
+                    />
+                  </div>
+                </>
+              )}
+              {authFeedback && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className={`text-xs ${authFeedback.type === "error" ? "text-red-500" : "text-emerald-500"}`}
+                >
+                  {authFeedback.text}
+                </p>
+              )}
+              <div className="flex items-center justify-between gap-2 pt-2">
+                {authMode !== "editProfile" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode(authMode === "signIn" ? "signUp" : "signIn");
+                      setAuthFeedback(null);
+                    }}
+                    className="text-xs font-medium text-[#2563EB] hover:underline"
+                  >
+                    {authMode === "signIn" ? "Create an account" : "Already have an account? Sign in"}
+                  </button>
+                ) : <span />}
+                <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setSignInModalOpen(false)}
+                  onClick={() => {
+                    setSignInModalOpen(false);
+                    setAuthFeedback(null);
+                  }}
                   className="rounded-lg border border-[var(--border-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+                  disabled={authBusy}
+                  className="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Continue
+                  {authBusy
+                    ? "Please wait..."
+                    : authMode === "editProfile"
+                      ? "Save profile"
+                      : authMode === "signUp"
+                        ? "Create account"
+                        : "Sign in"}
                 </button>
+                </div>
               </div>
             </form>
           </div>
