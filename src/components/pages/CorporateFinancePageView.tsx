@@ -1,394 +1,778 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { MetricTile } from "@/components/ui/MetricTile";
-import { DataSourceTag } from "@/components/ui/DataSourceTag";
 import { Badge } from "@/components/ui/Badge";
-import { DataTable, type TableColumn } from "@/components/ui/DataTable";
-import { CorporateFileWorkspace } from "@/components/corporate-finance/CorporateFileWorkspace";
+import {
+  ACTIVE_DATASET_STORAGE_KEY,
+  analyzeDatasetIntelligence,
+  applyAiCommandToRows,
+  autoDetectMapping,
+  buildIndustrySampleRows,
+  classifyWorkbookSheet,
+  extractLinesFromPdfText,
+  normalizeMessyMatrixToRows,
+  parseCsvText,
+  runValidationAndReconciliation,
+  transformMappedRows,
+  type CurrencyCode,
+  type DataSourceKind,
+  type FinancialRow,
+  type IndustryKind,
+  type SavedDatasetRecord,
+  type SheetClassification,
+  type UnitScale,
+} from "@/lib/corporate-finance/financialDataEngine";
 
-interface BudgetDeptRow {
-  id: string;
-  department: string;
-  q1BudgetM: number;
-  q2BudgetM: number;
-  q3BudgetM: number;
-  q4BudgetM: number;
-  actualYtdM: number;
+const CURRENCY_SYMBOL: Record<CurrencyCode, string> = {
+  USD: "$",
+  KRW: "₩",
+  EUR: "€",
+  GBP: "£",
+};
+
+function formatCompactAmount(amount: number, currency: CurrencyCode, unit: UnitScale): string {
+  const sym = CURRENCY_SYMBOL[currency] ?? "$";
+  const multiplier = unit === "millions" ? 1_000_000 : unit === "thousands" ? 1_000 : 1;
+  const full = amount * multiplier;
+  const abs = Math.abs(full);
+  const sign = full < 0 ? "-" : "";
+  if (abs >= 1_000_000_000) return `${sign}${sym}${(abs / 1_000_000_000).toFixed(2)}B`;
+  if (abs >= 1_000_000) return `${sign}${sym}${(abs / 1_000_000).toFixed(2)}M`;
+  if (abs >= 1_000) return `${sign}${sym}${(abs / 1_000).toFixed(1)}K`;
+  return `${sign}${sym}${abs.toFixed(0)}`;
 }
 
-const INITIAL_BUDGET: BudgetDeptRow[] = [
-  { id: "eng", department: "Engineering & R&D", q1BudgetM: 3.4, q2BudgetM: 3.6, q3BudgetM: 3.8, q4BudgetM: 4.0, actualYtdM: 10.6 },
-  { id: "gtm", department: "Sales & Marketing", q1BudgetM: 2.5, q2BudgetM: 2.7, q3BudgetM: 2.9, q4BudgetM: 3.1, actualYtdM: 8.2 },
-  { id: "ga", department: "General & Administrative", q1BudgetM: 1.4, q2BudgetM: 1.45, q3BudgetM: 1.5, q4BudgetM: 1.55, actualYtdM: 4.3 },
-  { id: "infra", department: "Cloud & Infrastructure", q1BudgetM: 1.2, q2BudgetM: 1.3, q3BudgetM: 1.4, q4BudgetM: 1.5, actualYtdM: 3.8 },
-];
+/**
+ * Zero-dependency browser XLSX parser: reads ZIP local file headers & inflates XML worksheets
+ * so .xlsx workbooks work on Vercel/browser without requiring external npm binaries.
+ */
+async function extractSheetsFromXlsxBuffer(
+  buffer: ArrayBuffer
+): Promise<{ name: string; matrix: unknown[][] }[]> {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  const entries = new Map<string, Uint8Array>();
+
+  let offset = 0;
+  while (offset + 30 <= bytes.length) {
+    const sig = view.getUint32(offset, true);
+    if (sig !== 0x04034b50) break;
+    const method = view.getUint16(offset + 8, true);
+    const compSize = view.getUint32(offset + 18, true);
+    const nameLen = view.getUint16(offset + 26, true);
+    const extraLen = view.getUint16(offset + 28, true);
+    const nameBytes = bytes.slice(offset + 30, offset + 30 + nameLen);
+    const fileName = new TextDecoder().decode(nameBytes);
+    const dataStart = offset + 30 + nameLen + extraLen;
+    const compData = bytes.slice(dataStart, dataStart + compSize);
+
+    if (method === 0) {
+      entries.set(fileName, compData);
+    } else if (method === 8 && typeof DecompressionStream !== "undefined") {
+      try {
+        const ds = new DecompressionStream("deflate-raw");
+        const writer = ds.writable.getWriter();
+        void writer.write(compData);
+        void writer.close();
+        const outBuf = await new Response(ds.readable).arrayBuffer();
+        entries.set(fileName, new Uint8Array(outBuf));
+      } catch {
+        // Skip unreadable entry
+      }
+    }
+    offset = dataStart + compSize;
+  }
+
+  const decoder = new TextDecoder();
+  const parser = new DOMParser();
+
+  // Shared strings lookup
+  const sharedStrings: string[] = [];
+  const ssBytes = entries.get("xl/sharedStrings.xml");
+  if (ssBytes) {
+    const ssDoc = parser.parseFromString(decoder.decode(ssBytes), "application/xml");
+    ssDoc.querySelectorAll("si").forEach((si) => {
+      const parts = Array.from(si.querySelectorAll("t")).map((t) => t.textContent ?? "");
+      sharedStrings.push(parts.join(""));
+    });
+  }
+
+  // Sheet names from workbook.xml
+  const sheetNames: string[] = [];
+  const wbBytes = entries.get("xl/workbook.xml");
+  if (wbBytes) {
+    const wbDoc = parser.parseFromString(decoder.decode(wbBytes), "application/xml");
+    wbDoc.querySelectorAll("sheet").forEach((el) => {
+      const n = el.getAttribute("name");
+      if (n) sheetNames.push(n);
+    });
+  }
+
+  const colLettersToIndex = (ref: string): number => {
+    const letters = ref.replace(/[^A-Z]/gi, "").toUpperCase();
+    let idx = 0;
+    for (let i = 0; i < letters.length; i++) {
+      idx = idx * 26 + (letters.charCodeAt(i) - 64);
+    }
+    return Math.max(0, idx - 1);
+  };
+
+  const results: { name: string; matrix: unknown[][] }[] = [];
+  const sheetKeys = Array.from(entries.keys())
+    .filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k))
+    .sort((a, b) => {
+      const na = Number(a.match(/(\d+)/)?.[1] ?? 0);
+      const nb = Number(b.match(/(\d+)/)?.[1] ?? 0);
+      return na - nb;
+    });
+
+  sheetKeys.forEach((key, sIdx) => {
+    const xmlBytes = entries.get(key);
+    if (!xmlBytes) return;
+    const doc = parser.parseFromString(decoder.decode(xmlBytes), "application/xml");
+    const matrix: unknown[][] = [];
+
+    doc.querySelectorAll("sheetData > row").forEach((rowEl) => {
+      const rowArr: unknown[] = [];
+      rowEl.querySelectorAll("c").forEach((cEl) => {
+        const ref = cEl.getAttribute("r") ?? "";
+        const cIdx = ref ? colLettersToIndex(ref) : rowArr.length;
+        const type = cEl.getAttribute("t") ?? "";
+        const vText = cEl.querySelector("v")?.textContent ?? "";
+        const inlineText = cEl.querySelector("is > t")?.textContent ?? "";
+
+        let val: string | number = "";
+        if (type === "s") {
+          val = sharedStrings[Number(vText)] ?? "";
+        } else if (type === "inlineStr") {
+          val = inlineText;
+        } else if (type === "str") {
+          val = vText;
+        } else if (vText !== "") {
+          const num = Number(vText);
+          val = Number.isFinite(num) ? num : vText;
+        }
+        rowArr[cIdx] = val;
+      });
+      matrix.push(rowArr);
+    });
+
+    results.push({
+      name: sheetNames[sIdx] || `Sheet_${sIdx + 1}`,
+      matrix,
+    });
+  });
+
+  return results;
+}
 
 export function CorporateFinancePageView() {
-  const [caseMode, setCaseMode] = useState<"Base" | "Bull" | "Bear">("Base");
-  const [activeTab, setActiveTab] = useState<"overview" | "budget" | "statements">("overview");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [rows, setRows] = useState<FinancialRow[]>([]);
+  const [datasetName, setDatasetName] = useState<string>("");
+  const [sourceKind, setSourceKind] = useState<DataSourceKind>("none");
+  const [currency, setCurrency] = useState<CurrencyCode>("USD");
+  const [unit, setUnit] = useState<UnitScale>("thousands");
+  const [sheetSections, setSheetSections] = useState<SheetClassification[]>([]);
+  const [statusMessage, setStatusMessage] = useState<string>("");
+  const [isDragging, setIsDragging] = useState<boolean>(false);
 
-  // Forecast & 3-statement drivers (hypothetical/forecast inputs)
-  const [revGrowthPct, setRevGrowthPct] = useState<number>(14.5);
-  const [grossMarginPct, setGrossMarginPct] = useState<number>(64.5);
-  const [opexRatioPct, setOpexRatioPct] = useState<number>(38.0);
-  const [baseRevenueM, setBaseRevenueM] = useState<number>(48.0);
-  const [startingCashM, setStartingCashM] = useState<number>(18.4);
+  const [aiPrompt, setAiPrompt] = useState<string>("");
+  const [aiHistory, setAiHistory] = useState<{ role: "user" | "assistant"; text: string; updated?: boolean }[]>([]);
 
-  // Editable budget rows
-  const [budgetRows, setBudgetRows] = useState<BudgetDeptRow[]>(INITIAL_BUDGET);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(ACTIVE_DATASET_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as SavedDatasetRecord;
+      if (parsed && Array.isArray(parsed.rows) && parsed.rows.length > 0 && parsed.sourceKind !== "none") {
+        setRows(parsed.rows);
+        setDatasetName(parsed.name || "Uploaded Financial Dataset");
+        setSourceKind(parsed.sourceKind || "uploaded");
+        setCurrency(parsed.currency || "USD");
+        setUnit(parsed.unit || "thousands");
+      }
+    } catch {
+      // Ignore storage parse issues
+    }
+  }, []);
 
-  const caseFactor = caseMode === "Bull" ? 1.12 : caseMode === "Bear" ? 0.88 : 1.0;
-
-  const modelSummary = useMemo(() => {
-    const projectedRevenue = baseRevenueM * (1 + (revGrowthPct / 100) * caseFactor);
-    const grossProfit = projectedRevenue * (grossMarginPct / 100);
-    const opex = projectedRevenue * (opexRatioPct / 100);
-    const ebitda = grossProfit - opex + projectedRevenue * 0.04;
-    const netIncome = ebitda * 0.72;
-    const operatingCashFlow = netIncome + projectedRevenue * 0.04 - projectedRevenue * 0.03;
-    const endingCash = startingCashM + operatingCashFlow;
-    const monthlyBurn = Math.max(0.5, (opex - grossProfit) / 12);
-    const runwayMonths = operatingCashFlow >= 0 ? 36 : Number((endingCash / monthlyBurn).toFixed(1));
-
-    const threeStatementRows = [
-      {
-        line: "Revenue (Forecast)",
-        incomeStmtM: projectedRevenue,
-        balanceSheetM: projectedRevenue * 0.14,
-        cashFlowM: projectedRevenue,
-      },
-      {
-        line: "Gross Profit / Working Capital",
-        incomeStmtM: grossProfit,
-        balanceSheetM: -(projectedRevenue * 0.03),
-        cashFlowM: -(projectedRevenue * 0.03),
-      },
-      {
-        line: "Operating Expenses (OpEx)",
-        incomeStmtM: -opex,
-        balanceSheetM: startingCashM,
-        cashFlowM: -opex,
-      },
-      {
-        line: "EBITDA",
-        incomeStmtM: ebitda,
-        balanceSheetM: endingCash,
-        cashFlowM: operatingCashFlow,
-      },
-      {
-        line: "Net Income / Ending Cash",
-        incomeStmtM: netIncome,
-        balanceSheetM: endingCash,
-        cashFlowM: endingCash,
-      },
-    ];
-
-    return {
-      projectedRevenue,
-      grossProfit,
-      opex,
-      ebitda,
-      netIncome,
-      operatingCashFlow,
-      endingCash,
-      runwayMonths,
-      threeStatementRows,
-    };
-  }, [baseRevenueM, revGrowthPct, grossMarginPct, opexRatioPct, startingCashM, caseFactor]);
-
-  const budgetTotals = useMemo(() => {
-    const totalBudget = budgetRows.reduce(
-      (acc, r) => acc + r.q1BudgetM + r.q2BudgetM + r.q3BudgetM + r.q4BudgetM,
-      0
-    );
-    const q1ToQ3Budget = budgetRows.reduce(
-      (acc, r) => acc + r.q1BudgetM + r.q2BudgetM + r.q3BudgetM,
-      0
-    );
-    const totalActualYtd = budgetRows.reduce((acc, r) => acc + r.actualYtdM, 0);
-    const varianceM = q1ToQ3Budget - totalActualYtd;
-    return { totalBudget, q1ToQ3Budget, totalActualYtd, varianceM };
-  }, [budgetRows]);
-
-  const updateBudgetCell = (
-    id: string,
-    field: "q1BudgetM" | "q2BudgetM" | "q3BudgetM" | "q4BudgetM" | "actualYtdM",
-    val: number
+  const persistActiveDataset = (
+    nextRows: FinancialRow[],
+    nextName: string,
+    nextKind: DataSourceKind,
+    nextCurrency: CurrencyCode,
+    nextUnit: UnitScale
   ) => {
-    setBudgetRows((prev) =>
-      prev.map((row) => (row.id === id ? { ...row, [field]: Number.isFinite(val) ? val : 0 } : row))
-    );
+    const periods = Array.from(new Set(nextRows.map((r) => r.period))).sort();
+    const report = runValidationAndReconciliation(nextRows);
+    const record: SavedDatasetRecord = {
+      id: `active-${Date.now()}`,
+      name: nextName,
+      sourceKind: nextKind,
+      currency: nextCurrency,
+      unit: nextUnit,
+      periods,
+      rowCount: nextRows.length,
+      qualityScore: report.score,
+      isVerified: report.errorsCount === 0,
+      savedAt: new Date().toISOString(),
+      storageMode: "localStorage",
+      rows: nextRows,
+    };
+    try {
+      window.localStorage.setItem(ACTIVE_DATASET_STORAGE_KEY, JSON.stringify(record));
+    } catch {
+      // Ignore quota errors
+    }
   };
 
-  const exportBudgetCsv = () => {
-    const header = "Department,Q1 ($M),Q2 ($M),Q3 ($M),Q4 ($M),Annual Budget ($M),Actual YTD ($M),Variance vs Q1-Q3 ($M)";
-    const lines = budgetRows.map((r) => {
-      const annual = r.q1BudgetM + r.q2BudgetM + r.q3BudgetM + r.q4BudgetM;
-      const q1q3 = r.q1BudgetM + r.q2BudgetM + r.q3BudgetM;
-      const variance = q1q3 - r.actualYtdM;
-      return `"${r.department}",${r.q1BudgetM.toFixed(2)},${r.q2BudgetM.toFixed(2)},${r.q3BudgetM.toFixed(2)},${r.q4BudgetM.toFixed(2)},${annual.toFixed(2)},${r.actualYtdM.toFixed(2)},${variance.toFixed(2)}`;
-    });
-    const blob = new Blob([[header, ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "orbistone-department-budget.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleLoadIndustrySample = (industry: IndustryKind) => {
+    const sample = buildIndustrySampleRows(industry);
+    setRows(sample.rows);
+    setDatasetName(sample.name);
+    setSourceKind("demo");
+    setCurrency(sample.currency);
+    setUnit(sample.unit);
+    setSheetSections([
+      {
+        rawName: "Consolidated_Schedule",
+        smartTitle: `${industry} P&L, Cash Flow & Cost Structure`,
+        targetRoute: "/corporate-finance/profitability-analysis",
+        targetLabel: "Open Profitability",
+        detectedIndustry: industry,
+        summary: "Multi-period revenue, direct costs, operating expenses, and cash liquidity.",
+        rowCount: sample.rows.length,
+      },
+    ]);
+    persistActiveDataset(sample.rows, sample.name, "demo", sample.currency, sample.unit);
+    setStatusMessage(`Loaded ${industry} sample dataset (${sample.rows.length} rows).`);
+    setAiHistory([]);
   };
 
-  const statementColumns: TableColumn<{
-    line: string;
-    incomeStmtM: number;
-    balanceSheetM: number;
-    cashFlowM: number;
-  }>[] = [
-    { key: "line", header: "Line Item", render: (r) => <span className="font-semibold">{r.line}</span> },
-    {
-      key: "is",
-      header: "Income Stmt ($M)",
-      align: "right",
-      render: (r) => <span className="font-mono">${r.incomeStmtM.toFixed(1)}M</span>,
-    },
-    {
-      key: "bs",
-      header: "Balance Sheet ($M)",
-      align: "right",
-      render: (r) => <span className="font-mono">${r.balanceSheetM.toFixed(1)}M</span>,
-    },
-    {
-      key: "cf",
-      header: "Cash Flow ($M)",
-      align: "right",
-      render: (r) => <span className="font-mono">${r.cashFlowM.toFixed(1)}M</span>,
-    },
-  ];
+  const handleClearDataset = () => {
+    setRows([]);
+    setDatasetName("");
+    setSourceKind("none");
+    setSheetSections([]);
+    setStatusMessage("");
+    setAiHistory([]);
+    try {
+      window.localStorage.removeItem(ACTIVE_DATASET_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleFileUpload = async (file: File) => {
+    const lowerName = file.name.toLowerCase();
+    const ext = lowerName.split(".").pop() ?? "";
+    if (!["xlsx", "xls", "csv", "pdf", "json"].includes(ext)) {
+      setStatusMessage(`Unsupported file ".${ext}". Upload Excel (.xlsx, .xls), CSV, PDF, or JSON.`);
+      return;
+    }
+
+    try {
+      let combinedRows: FinancialRow[] = [];
+      const classifications: SheetClassification[] = [];
+
+      if (ext === "xlsx" || ext === "xls") {
+        const buffer = await file.arrayBuffer();
+        const extractedSheets = await extractSheetsFromXlsxBuffer(buffer);
+
+        extractedSheets.forEach(({ name: sheetName, matrix }) => {
+          const cleaned = normalizeMessyMatrixToRows(matrix, sheetName, currency, unit);
+          if (cleaned.rows.length === 0) return;
+
+          classifications.push(classifyWorkbookSheet(sheetName, cleaned.headers, cleaned.rows, file.name));
+          const mapping = autoDetectMapping(cleaned.headers);
+          const transformed = transformMappedRows({
+            rawRows: cleaned.rows,
+            mapping,
+            targetCurrency: currency,
+            targetUnit: unit,
+            sourceUnitDefault: unit,
+          });
+          combinedRows = combinedRows.concat(transformed.rows);
+        });
+      } else if (ext === "csv") {
+        const text = await file.text();
+        const parsed = parseCsvText(text);
+        const mapping = autoDetectMapping(parsed.headers);
+        classifications.push(classifyWorkbookSheet("CSV_Data", parsed.headers, parsed.rows, file.name));
+        combinedRows = transformMappedRows({
+          rawRows: parsed.rows,
+          mapping,
+          targetCurrency: currency,
+          targetUnit: unit,
+          sourceUnitDefault: unit,
+        }).rows;
+      } else if (ext === "pdf") {
+        const buffer = await file.arrayBuffer();
+        const rawText = new TextDecoder("utf-8", { fatal: false }).decode(buffer);
+        const printable = rawText.replace(/[^\x20-\x7E\r\n]/g, " ");
+        const extracted = extractLinesFromPdfText(printable);
+        const mapping = autoDetectMapping(extracted.headers);
+        classifications.push(classifyWorkbookSheet("PDF_Report", extracted.headers, extracted.rows, file.name));
+        combinedRows = transformMappedRows({
+          rawRows: extracted.rows,
+          mapping,
+          targetCurrency: currency,
+          targetUnit: unit,
+          sourceUnitDefault: unit,
+        }).rows;
+      } else if (ext === "json") {
+        const text = await file.text();
+        const parsedJson = JSON.parse(text);
+        const arr: Record<string, unknown>[] = Array.isArray(parsedJson)
+          ? parsedJson
+          : Array.isArray(parsedJson?.rows)
+            ? parsedJson.rows
+            : [];
+        const headers = arr.length > 0 ? Object.keys(arr[0]) : [];
+        const mapping = autoDetectMapping(headers);
+        classifications.push(classifyWorkbookSheet("JSON_Payload", headers, arr, file.name));
+        combinedRows = transformMappedRows({
+          rawRows: arr,
+          mapping,
+          targetCurrency: currency,
+          targetUnit: unit,
+          sourceUnitDefault: unit,
+        }).rows;
+      }
+
+      if (combinedRows.length === 0) {
+        setStatusMessage(
+          `Parsed "${file.name}", but no numeric financial line items were found. Check that the file contains numeric amounts.`
+        );
+        return;
+      }
+
+      setRows(combinedRows);
+      setDatasetName(file.name);
+      setSourceKind("uploaded");
+      setSheetSections(classifications);
+      setAiHistory([]);
+      persistActiveDataset(combinedRows, file.name, "uploaded", currency, unit);
+      setStatusMessage(
+        `Analyzed "${file.name}": ${combinedRows.length} normalized financial rows across ${classifications.length} section(s).`
+      );
+    } catch (err) {
+      setStatusMessage(`Error reading "${file.name}": ${err instanceof Error ? err.message : "Invalid file format"}`);
+    }
+  };
+
+  const intelligence = useMemo(() => {
+    if (rows.length === 0) return null;
+    return analyzeDatasetIntelligence(rows, datasetName);
+  }, [rows, datasetName]);
+
+  const handleRunAiCommand = (customPrompt?: string) => {
+    const query = (customPrompt ?? aiPrompt).trim();
+    if (!query || rows.length === 0) return;
+
+    const result = applyAiCommandToRows(rows, query);
+    const updated = result.changedCount > 0;
+    if (updated) {
+      setRows(result.updatedRows);
+      persistActiveDataset(result.updatedRows, datasetName, sourceKind, currency, unit);
+    }
+    setAiHistory((prev) => [
+      ...prev,
+      { role: "user", text: query },
+      { role: "assistant", text: result.summary, updated },
+    ]);
+    if (!customPrompt) setAiPrompt("");
+  };
 
   return (
     <div className="space-y-6">
       <Card
-        title="08 · Corporate Finance & FP&A Suite"
-        subtitle="Corporate budgeting, variance analysis, cash flow planning, forecast models, and upload-based financial data analysis"
+        title="08 · Corporate Finance & FP&A Command Center"
+        subtitle="Upload any company financial file (Excel, CSV, PDF, JSON) for instant P&L analysis, cost optimization, and AI-driven scenario updates"
         action={
-          <div className="flex items-center gap-2">
-            <DataSourceTag origin="DEMO" label="Forecast assumptions only" />
-            <div className="flex gap-1 rounded-lg bg-[var(--bg-muted)] p-1 text-xs">
-              {(["Base", "Bull", "Bear"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setCaseMode(mode)}
-                  className={`rounded-md px-2.5 py-1 font-semibold transition ${
-                    caseMode === mode
-                      ? "bg-[#2563EB] text-white"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
+          rows.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="primary">{intelligence?.industry ?? "Corporate"}</Badge>
+              <Badge variant={sourceKind === "uploaded" ? "positive" : "neutral"}>
+                {sourceKind === "uploaded" ? "Uploaded File" : "Sample Dataset"}
+              </Badge>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+              >
+                Upload New File
+              </button>
+              <button
+                type="button"
+                onClick={handleClearDataset}
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                Reset
+              </button>
             </div>
-          </div>
+          ) : null
         }
       >
-        <div className="flex flex-wrap gap-2">
-          {[
-            { id: "overview", label: "Finance & Cash Flow Overview" },
-            { id: "budget", label: "Budget Builder & Variance" },
-            { id: "statements", label: "3-Statement Forecast Model" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id as typeof activeTab)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                activeTab === tab.id
-                  ? "border-[#2563EB] bg-[#2563EB] text-white"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-primary)]"
-              }`}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".xlsx,.xls,.csv,.pdf,.json"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void handleFileUpload(f);
+            e.currentTarget.value = "";
+          }}
+          className="hidden"
+        />
+
+        {rows.length === 0 ? (
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              const dropped = e.dataTransfer.files?.[0];
+              if (dropped) void handleFileUpload(dropped);
+            }}
+            className={`rounded-2xl border-2 border-dashed p-8 text-center transition ${
+              isDragging
+                ? "border-[#2563EB] bg-blue-500/10"
+                : "border-[var(--border-subtle)] bg-[var(--bg-muted)]/50"
+            }`}
+          >
+            <div className="mx-auto max-w-2xl space-y-3">
+              <h2 className="text-lg font-bold text-[var(--text-primary)]">
+                Upload Your Financial Workbook or Statement to Begin
+              </h2>
+              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                Supports multi-sheet Excel workbooks (.xlsx, .xls), CSV exports, PDF reports, and JSON files—even with
+                blank spacer rows, title banners, or wide multi-period columns. No placeholder numbers are shown until
+                your data is loaded.
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <select
+                  aria-label="Currency"
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium"
+                >
+                  <option value="USD">Currency: USD ($)</option>
+                  <option value="KRW">Currency: KRW (₩)</option>
+                  <option value="EUR">Currency: EUR (€)</option>
+                  <option value="GBP">Currency: GBP (£)</option>
+                </select>
+                <select
+                  aria-label="Unit scale"
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value as UnitScale)}
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium"
+                >
+                  <option value="units">Scale: Exact Units</option>
+                  <option value="thousands">Scale: Thousands (K)</option>
+                  <option value="millions">Scale: Millions (M)</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="rounded-lg bg-[#2563EB] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500"
+                >
+                  Choose Financial File (.xlsx, .csv, .pdf)
+                </button>
+              </div>
+
+              {statusMessage && (
+                <p className="pt-2 text-xs font-medium text-[#DC2626]">{statusMessage}</p>
+              )}
+
+              <div className="border-t border-[var(--border-subtle)] pt-5">
+                <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Or Explore an Industry-Specific Sample Dataset
+                </div>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {(
+                    [
+                      "Restaurant & Hospitality",
+                      "Retail",
+                      "Real Estate",
+                      "Corporate & SaaS",
+                    ] as IndustryKind[]
+                  ).map((ind) => (
+                    <button
+                      key={ind}
+                      type="button"
+                      onClick={() => handleLoadIndustrySample(ind)}
+                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:border-[#2563EB] hover:text-[#2563EB]"
+                    >
+                      {ind}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-muted)]/60 px-4 py-3 text-xs">
+            <div>
+              <span className="font-semibold text-[var(--text-primary)]">{datasetName}</span>
+              <span className="ml-2 text-[var(--text-secondary)]">
+                · {rows.length} line items · {statusMessage}
+              </span>
+            </div>
+            <Link
+              href="/corporate-finance/financial-statements"
+              className="font-semibold text-[#2563EB] hover:underline"
             >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+              Inspect Raw Mapping & Data Hygiene →
+            </Link>
+          </div>
+        )}
       </Card>
 
-      <CorporateFileWorkspace />
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricTile
-          label="Forecast Revenue"
-          value={`$${modelSummary.projectedRevenue.toFixed(1)}M`}
-          delta={`${caseMode} Case`}
-          trend="up"
-          subtext={`Gross Margin: ${grossMarginPct.toFixed(1)}% · Hypothetical forecast`}
-          badge={<Badge variant="primary">Forecast</Badge>}
-        />
-        <MetricTile
-          label="Forecast EBITDA"
-          value={`$${modelSummary.ebitda.toFixed(1)}M`}
-          subtext={`Net Income: $${modelSummary.netIncome.toFixed(1)}M`}
-        />
-        <MetricTile
-          label="Ending Cash Balance"
-          value={`$${modelSummary.endingCash.toFixed(1)}M`}
-          subtext={`OCF: ${modelSummary.operatingCashFlow >= 0 ? "+" : ""}$${modelSummary.operatingCashFlow.toFixed(1)}M`}
-          trend={modelSummary.operatingCashFlow >= 0 ? "up" : "down"}
-          delta={modelSummary.operatingCashFlow >= 0 ? "Cash Positive" : "Net Burn"}
-        />
-        <MetricTile
-          label="Budget Variance (Q1–Q3)"
-          value={`${budgetTotals.varianceM >= 0 ? "+" : ""}$${budgetTotals.varianceM.toFixed(1)}M`}
-          subtext={`Annual Budget: $${budgetTotals.totalBudget.toFixed(1)}M · Runway: ${modelSummary.runwayMonths}m`}
-          trend={budgetTotals.varianceM >= 0 ? "up" : "down"}
-          delta={budgetTotals.varianceM >= 0 ? "Favorable" : "Over Plan"}
-        />
-      </div>
-
-      {activeTab === "overview" && (
-        <Card
-          title="Forecast Drivers & Cash Flow Planning"
-          subtitle="Adjust assumptions below to see hypothetical P&L, cash flow, and runway impacts"
-        >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5 text-xs">
-            <div>
-              <label className="block font-medium">Base Revenue ($M)</label>
-              <input
-                type="number"
-                step="1"
-                value={baseRevenueM}
-                onChange={(e) => setBaseRevenueM(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
-              />
-            </div>
-            <div>
-              <label className="block font-medium">Revenue Growth (%)</label>
-              <input
-                type="number"
-                step="0.5"
-                value={revGrowthPct}
-                onChange={(e) => setRevGrowthPct(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
-              />
-            </div>
-            <div>
-              <label className="block font-medium">Gross Margin (%)</label>
-              <input
-                type="number"
-                step="0.5"
-                value={grossMarginPct}
-                onChange={(e) => setGrossMarginPct(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
-              />
-            </div>
-            <div>
-              <label className="block font-medium">OpEx Ratio (% Rev)</label>
-              <input
-                type="number"
-                step="0.5"
-                value={opexRatioPct}
-                onChange={(e) => setOpexRatioPct(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
-              />
-            </div>
-            <div>
-              <label className="block font-medium">Starting Cash ($M)</label>
-              <input
-                type="number"
-                step="0.5"
-                value={startingCashM}
-                onChange={(e) => setStartingCashM(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5"
-              />
-            </div>
+      {intelligence && (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <MetricTile
+              label="Latest Period Revenue"
+              value={formatCompactAmount(intelligence.totalRevenue, currency, unit)}
+              subtext={`Detected Sector: ${intelligence.industry}`}
+              badge={<Badge variant="primary">{intelligence.industry}</Badge>}
+            />
+            <MetricTile
+              label="Total Operating Costs"
+              value={formatCompactAmount(intelligence.totalExpenses, currency, unit)}
+              subtext={
+                intelligence.topCostDriver
+                  ? `Top Cost: ${intelligence.topCostDriver.lineItem} (${intelligence.topCostDriver.pctOfRevenue.toFixed(1)}%)`
+                  : "No expense lines"
+              }
+              trend="down"
+            />
+            <MetricTile
+              label="Net Operating Income"
+              value={formatCompactAmount(intelligence.netOperatingIncome, currency, unit)}
+              subtext={`Operating Margin: ${intelligence.operatingMarginPct.toFixed(1)}%`}
+              trend={intelligence.netOperatingIncome >= 0 ? "up" : "down"}
+              delta={`${intelligence.operatingMarginPct.toFixed(1)}% Margin`}
+            />
+            <MetricTile
+              label="Reinvestment Headroom"
+              value={intelligence.reinvestmentAreas[0]?.split("(")[0].trim() || "Margin Optimization"}
+              subtext={
+                intelligence.fastestGrowingCost && intelligence.fastestGrowingCost.growthPct !== null
+                  ? `Fastest Rising Cost: ${intelligence.fastestGrowingCost.lineItem} (+${intelligence.fastestGrowingCost.growthPct.toFixed(1)}%)`
+                  : "Ready for AI scenario modeling"
+              }
+            />
           </div>
-        </Card>
-      )}
 
-      {activeTab === "budget" && (
-        <Card
-          title="Spreadsheet Budget Builder & Variance Analysis"
-          subtitle="Edit quarterly budget cells ($M) and YTD actuals to compute variance"
-          action={
-            <button
-              type="button"
-              onClick={exportBudgetCsv}
-              className="rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
-            >
-              Export CSV
-            </button>
-          }
-          noPadding
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full text-left font-mono text-xs">
-              <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-secondary)]">
-                <tr>
-                  <th className="px-4 py-2.5 font-sans">Department</th>
-                  <th className="px-3 py-2.5 text-right">Q1</th>
-                  <th className="px-3 py-2.5 text-right">Q2</th>
-                  <th className="px-3 py-2.5 text-right">Q3</th>
-                  <th className="px-3 py-2.5 text-right">Q4</th>
-                  <th className="px-3 py-2.5 text-right">Annual</th>
-                  <th className="px-3 py-2.5 text-right">Actual YTD</th>
-                  <th className="px-4 py-2.5 text-right">Variance</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {budgetRows.map((row) => {
-                  const annual = row.q1BudgetM + row.q2BudgetM + row.q3BudgetM + row.q4BudgetM;
-                  const q1q3 = row.q1BudgetM + row.q2BudgetM + row.q3BudgetM;
-                  const variance = q1q3 - row.actualYtdM;
-                  return (
-                    <tr key={row.id}>
-                      <td className="px-4 py-2 font-sans font-semibold">{row.department}</td>
-                      {(["q1BudgetM", "q2BudgetM", "q3BudgetM", "q4BudgetM", "actualYtdM"] as const).map(
-                        (field) => (
-                          <td key={field} className="px-2 py-1.5 text-right">
-                            <input
-                              type="number"
-                              step="0.1"
-                              value={row[field]}
-                              onChange={(e) => updateBudgetCell(row.id, field, Number(e.target.value))}
-                              className="w-20 rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2 py-1 text-right font-mono text-xs"
-                            />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="lg:col-span-2 space-y-6">
+              <Card
+                title="Cost & Spend Optimization Intelligence"
+                subtitle="Automatically ranks your expense structure, flags highest-cost drivers, and identifies where to reinvest"
+                noPadding
+              >
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-secondary)]">
+                      <tr>
+                        <th className="px-4 py-2.5">Expense / Cost Category</th>
+                        <th className="px-3 py-2.5 text-right">Amount</th>
+                        <th className="px-3 py-2.5 text-right">% of Rev</th>
+                        <th className="px-3 py-2.5 text-right">QoQ Change</th>
+                        <th className="px-3 py-2.5">Action Signal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-subtle)]">
+                      {intelligence.costInsights.map((item) => (
+                        <tr key={item.lineItem} className="hover:bg-[var(--bg-muted)]/40">
+                          <td className="px-4 py-2.5">
+                            <div className="font-semibold text-[var(--text-primary)]">{item.lineItem}</div>
+                            <div className="text-[11px] text-[var(--text-secondary)]">{item.rationale}</div>
                           </td>
-                        )
-                      )}
-                      <td className="px-3 py-2 text-right font-semibold">${annual.toFixed(1)}M</td>
-                      <td
-                        className={`px-4 py-2 text-right font-semibold ${
-                          variance >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"
-                        }`}
+                          <td className="px-3 py-2.5 text-right font-mono font-semibold">
+                            {formatCompactAmount(item.totalAmount, currency, unit)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-mono">
+                            {item.pctOfRevenue.toFixed(1)}%
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-mono">
+                            {item.growthPct !== null
+                              ? `${item.growthPct >= 0 ? "+" : ""}${item.growthPct.toFixed(1)}%`
+                              : "—"}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <Badge
+                              variant={
+                                item.recommendation === "Reduce / Audit"
+                                  ? "negative"
+                                  : item.recommendation === "Reinvest / Scale"
+                                    ? "positive"
+                                    : "neutral"
+                              }
+                            >
+                              {item.recommendation}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+
+              {sheetSections.length > 0 && (
+                <Card
+                  title="Auto-Classified Workbook Sections"
+                  subtitle="Sheets and tables are labeled by financial function rather than raw tab names"
+                >
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {sheetSections.map((sec) => (
+                      <div
+                        key={sec.rawName}
+                        className="flex flex-col justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-muted)]/40 p-3.5"
                       >
-                        {variance >= 0 ? "+" : ""}
-                        ${variance.toFixed(1)}M
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-[var(--text-primary)]">{sec.smartTitle}</span>
+                            <Badge variant="neutral">{sec.rowCount} rows</Badge>
+                          </div>
+                          <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{sec.summary}</p>
+                        </div>
+                        <div className="mt-3 flex items-center justify-between text-[11px]">
+                          <span className="text-[var(--text-muted)]">Source: {sec.rawName}</span>
+                          <Link href={sec.targetRoute} className="font-semibold text-[#2563EB] hover:underline">
+                            {sec.targetLabel} →
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              )}
+            </div>
+
+            <div className="space-y-6">
+              <Card
+                title="AI Financial Copilot (Live Data Editor)"
+                subtitle="Ask questions or modify your uploaded numbers directly—changes sync across all FP&A views"
+              >
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      "Which cost is highest?",
+                      "Cut all expenses by 8%",
+                      "Increase marketing by 15%",
+                      "Grow revenue by 12%",
+                    ].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => handleRunAiCommand(preset)}
+                        className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:border-[#2563EB]"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-muted)]/40 p-3 text-xs">
+                    {aiHistory.length === 0 ? (
+                      <p className="text-[var(--text-secondary)]">
+                        Try asking <strong>&ldquo;Which cost is highest?&rdquo;</strong> or give an edit command like{" "}
+                        <strong>&ldquo;Cut COGS by 6%&rdquo;</strong> to update your P&L and margins live.
+                      </p>
+                    ) : (
+                      aiHistory.map((msg, idx) => (
+                        <div
+                          key={idx}
+                          className={`rounded-lg p-2.5 ${
+                            msg.role === "user"
+                              ? "ml-6 bg-[#2563EB] text-white"
+                              : "mr-4 border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                          }`}
+                        >
+                          <div>{msg.text}</div>
+                          {msg.updated && (
+                            <div className="mt-1 text-[10px] font-semibold text-[#16A34A]">
+                              ✓ Dataset updated & synced to storage
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleRunAiCommand();
+                    }}
+                    className="flex gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={aiPrompt}
+                      onChange={(e) => setAiPrompt(e.target.value)}
+                      placeholder="e.g., Reduce labor by 5% or Increase ads by 10%..."
+                      className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+                    >
+                      Run
+                    </button>
+                  </form>
+                </div>
+              </Card>
+
+              <Card
+                title="Connected FP&A Workspaces"
+                subtitle="Modules automatically unlock based on the columns and statements inside your file"
+              >
+                <div className="space-y-2.5">
+                  {intelligence.availableModules.map((mod) => (
+                    <div
+                      key={mod.id}
+                      className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs ${
+                        mod.available
+                          ? "border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-muted)]/30 opacity-60"
+                      }`}
+                    >
+                      <div>
+                        <div className="font-semibold text-[var(--text-primary)]">{mod.label}</div>
+                        <div className="text-[11px] text-[var(--text-secondary)]">{mod.reason}</div>
+                      </div>
+                      {mod.available ? (
+                        <Link
+                          href={mod.href}
+                          className="rounded-md bg-[#2563EB]/10 px-2.5 py-1 font-semibold text-[#2563EB] hover:bg-[#2563EB] hover:text-white"
+                        >
+                          Open
+                        </Link>
+                      ) : (
+                        <Badge variant="neutral">Needs Data</Badge>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            </div>
           </div>
-        </Card>
+        </>
       )}
-
-      {activeTab === "statements" && (
-        <Card
-          title="Three-Statement Forecast Schedule ($M)"
-          subtitle={`Hypothetical ${caseMode} case projection — assumptions and limitations apply`}
-          noPadding
-        >
-          <DataTable
-            columns={statementColumns}
-            rows={modelSummary.threeStatementRows}
-            rowKey={(r) => r.line}
-          />
-        </Card>
-      )}
-
     </div>
   );
 }

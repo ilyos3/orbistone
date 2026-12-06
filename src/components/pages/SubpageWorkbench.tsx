@@ -6,6 +6,13 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { NAV_ITEMS, EXTRA_NAV_GROUPS } from "@/lib/constants/navigation";
 import { CorporateFileWorkspace } from "@/components/corporate-finance/CorporateFileWorkspace";
+import { FinancialDataWorkspace } from "@/components/corporate-finance/FinancialDataWorkspace";
+import {
+  ACTIVE_DATASET_STORAGE_KEY,
+  analyzeDatasetIntelligence,
+  type FinancialRow,
+  type SavedDatasetRecord,
+} from "@/lib/corporate-finance/financialDataEngine";
 
 interface SubpageWorkbenchProps {
   slugPath: string;
@@ -215,6 +222,26 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
   const fullHref = `/${slugPath}`;
   const isCorporateFinancePage = slugPath.startsWith("corporate-finance/");
   const [actionBanner, setActionBanner] = useState<string | null>(null);
+  const [activeFinancialDatasetName, setActiveFinancialDatasetName] = useState<string | null>(null);
+  const [activeFinancialRows, setActiveFinancialRows] = useState<FinancialRow[]>([]);
+
+  useEffect(() => {
+    if (!isCorporateFinancePage) return;
+    try {
+      const raw = window.localStorage.getItem("orbistone_active_financial_dataset_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const rec = parsed as SavedDatasetRecord;
+        if (rec && Array.isArray(rec.rows) && rec.rows.length > 0 && rec.sourceKind !== "none") {
+          setActiveFinancialDatasetName(rec.name || "Active Financial Dataset");
+          setActiveFinancialRows(rec.rows);
+        } else {
+          setActiveFinancialDatasetName(null);
+          setActiveFinancialRows([]);
+        }
+      }
+    } catch {}
+  }, [isCorporateFinancePage, fullHref]);
   const [note, setNote] = useState("");
   const [notesByPage, setNotesByPage] = useState<Record<string, string[]>>({});
 
@@ -779,7 +806,57 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
       ]
     : null;
 
-  const activeKpis = isMarketSnapshot && liveKpis
+  const cfLiveSpec = useMemo(() => {
+    if (!isCorporateFinancePage || activeFinancialRows.length === 0) return null;
+    const intel = analyzeDatasetIntelligence(activeFinancialRows, activeFinancialDatasetName ?? "");
+    const fmt = (n: number) =>
+      Math.abs(n) >= 1_000_000
+        ? `${(n / 1_000_000).toFixed(2)}M`
+        : Math.abs(n) >= 1_000
+          ? `${(n / 1_000).toFixed(1)}K`
+          : `${n.toFixed(0)}`;
+
+    return {
+      summary: `${intel.industry} analysis for "${activeFinancialDatasetName ?? "Uploaded Dataset"}" (${activeFinancialRows.length} rows).`,
+      kpis: [
+        {
+          label: "Revenue (Latest)",
+          value: fmt(intel.totalRevenue),
+          delta: intel.industry,
+          positive: intel.totalRevenue >= 0,
+        },
+        {
+          label: "Operating Costs",
+          value: fmt(intel.totalExpenses),
+          delta: intel.topCostDriver ? `Top: ${intel.topCostDriver.pctOfRevenue.toFixed(1)}% of rev` : "Expenses",
+          positive: false,
+        },
+        {
+          label: "Net Operating Income",
+          value: fmt(intel.netOperatingIncome),
+          delta: `${intel.operatingMarginPct.toFixed(1)}% margin`,
+          positive: intel.netOperatingIncome >= 0,
+        },
+        {
+          label: "Top Cost Driver",
+          value: intel.topCostDriver ? intel.topCostDriver.lineItem : "None",
+          delta: intel.topCostDriver ? intel.topCostDriver.recommendation : "Ready",
+          positive: intel.topCostDriver?.recommendation === "Reinvest / Scale",
+        },
+      ],
+      rows: intel.costInsights.map((c) => ({
+        col1: c.lineItem,
+        col2: c.recommendation,
+        col3: fmt(c.totalAmount),
+        col4: `${c.pctOfRevenue.toFixed(1)}% rev`,
+        positive: c.recommendation === "Reinvest / Scale",
+      })),
+    };
+  }, [isCorporateFinancePage, activeFinancialRows, activeFinancialDatasetName]);
+
+  const activeKpis = cfLiveSpec
+    ? cfLiveSpec.kpis
+    : isMarketSnapshot && liveKpis
     ? liveKpis
     : isWatchlist
     ? watchlistKpis
@@ -795,7 +872,9 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
     ? calendarKpis
     : spec.kpis;
 
-  const activeRows = isMarketSnapshot && liveRows
+  const activeRows = cfLiveSpec
+    ? cfLiveSpec.rows
+    : isMarketSnapshot && liveRows
     ? liveRows
     : isWatchlist
     ? watchlistRows
@@ -822,6 +901,14 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
     }));
     setNote("");
   };
+
+  if (fullHref === "/corporate-finance/financial-data" || fullHref === "/corporate-finance/financial-statements") {
+    return (
+      <div className="space-y-5">
+        <FinancialDataWorkspace subpageSlug={slugPath} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -865,7 +952,18 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
           </div>
         ) : null}
 
-        {isCorporateFinancePage ? <div className="mt-5"><CorporateFileWorkspace /></div> : null}
+        {isCorporateFinancePage && activeFinancialDatasetName ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-2.5 text-xs text-sky-200">
+            <div>
+              <span className="font-semibold">Active Financial Dataset:</span> {activeFinancialDatasetName}
+            </div>
+            <Link href="/corporate-finance/financial-statements" className="font-semibold text-sky-400 hover:underline">
+              Manage in Financial Statements →
+            </Link>
+          </div>
+        ) : null}
+
+        {isCorporateFinancePage && fullHref !== "/corporate-finance/financial-data" && fullHref !== "/corporate-finance/financial-statements" ? <div className="mt-5"><CorporateFileWorkspace /></div> : null}
 
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {activeKpis.map((k) => (
@@ -975,6 +1073,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
           </div>
         </div>
 
+        {fullHref !== "/corporate-finance/financial-data" && fullHref !== "/corporate-finance/financial-statements" ? (
         <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--muted)] p-4">
           <h2 className="text-sm font-semibold text-[var(--foreground)]">Notes for {meta.pageLabel}</h2>
           <form onSubmit={handleAddNote} className="mt-3 flex gap-2">
@@ -1005,6 +1104,7 @@ export function SubpageWorkbench({ slugPath }: SubpageWorkbenchProps) {
             </ul>
           ) : null}
         </div>
+        ) : null}
       </section>
     </div>
   );

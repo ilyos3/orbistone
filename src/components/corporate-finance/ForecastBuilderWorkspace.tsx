@@ -44,6 +44,7 @@ type BuilderTab =
 type StatementSubTab = "income" | "balance" | "cashflow";
 
 const MODELS_STORAGE_KEY = "orbistone_forecast_models_v1";
+const ACTIVE_DATASET_STORAGE_KEY = "orbistone_active_financial_dataset_v1";
 
 function parseCsvRows(text: string): string[][] {
   return text
@@ -79,6 +80,7 @@ export function ForecastBuilderWorkspace() {
   const [histDebtInput, setHistDebtInput] = useState("260000");
   const [histEquityInput, setHistEquityInput] = useState("740000");
   const [accountClassFilter, setAccountClassFilter] = useState<string>("All Accounts");
+  const [activeFinancialDatasetName, setActiveFinancialDatasetName] = useState<string | null>(null);
 
   const [customScName, setCustomScName] = useState("Custom Sensitivity");
   const [customRevDelta, setCustomRevDelta] = useState("5");
@@ -89,6 +91,15 @@ export function ForecastBuilderWorkspace() {
   const [customWcDaysDelta, setCustomWcDaysDelta] = useState("0");
 
   useEffect(() => {
+    try {
+      const dsRaw = window.localStorage.getItem(ACTIVE_DATASET_STORAGE_KEY);
+      if (dsRaw) {
+        const dsParsed = JSON.parse(dsRaw);
+        if (dsParsed && typeof dsParsed.name === "string" && dsParsed.name.trim()) {
+          setActiveFinancialDatasetName(dsParsed.name);
+        }
+      }
+    } catch {}
     try {
       const raw = window.localStorage.getItem(MODELS_STORAGE_KEY);
       if (!raw) {
@@ -387,6 +398,16 @@ export function ForecastBuilderWorkspace() {
 
   return (
     <div className="space-y-6">
+      {activeFinancialDatasetName ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-2.5 text-xs text-sky-200">
+          <div>
+            <span className="font-semibold">Active Financial Dataset:</span> {activeFinancialDatasetName}
+          </div>
+          <a href="/corporate-finance/financial-statements" className="font-semibold text-sky-400 hover:underline">
+            Open Financial Statements →
+          </a>
+        </div>
+      ) : null}
       <CorporateFileWorkspace />
       <Card
         title="Forecast Builder"

@@ -35,6 +35,7 @@ type CorpTab = "overview" | "revenue" | "expenses" | "departments" | "scenarios"
 type ReportingPeriod = "monthly" | "quarterly" | "annual";
 
 const STORAGE_KEY = "orbistone_corporate_budget_v1";
+const ACTIVE_DATASET_STORAGE_KEY = "orbistone_active_financial_dataset_v1";
 
 const STARTER_REVENUE: RevenueStreamInput[] = [
   {
@@ -117,11 +118,21 @@ export function CorporateBudgetBuilder() {
   const [customHires, setCustomHires] = useState("2");
 
   const [errorBanner, setErrorBanner] = useState("");
+  const [activeFinancialDatasetName, setActiveFinancialDatasetName] = useState<string | null>(null);
   const [persistenceStatus, setPersistenceStatus] = useState(
     "Demonstration starter inputs loaded — edit any cell with your own data"
   );
 
   useEffect(() => {
+    try {
+      const dsRaw = window.localStorage.getItem(ACTIVE_DATASET_STORAGE_KEY);
+      if (dsRaw) {
+        const dsParsed = JSON.parse(dsRaw);
+        if (dsParsed && typeof dsParsed.name === "string" && dsParsed.name.trim()) {
+          setActiveFinancialDatasetName(dsParsed.name);
+        }
+      }
+    } catch {}
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
@@ -363,6 +374,16 @@ export function CorporateBudgetBuilder() {
 
   return (
     <div className="space-y-6">
+      {activeFinancialDatasetName ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-2.5 text-xs text-sky-200">
+          <div>
+            <span className="font-semibold">Active Financial Dataset:</span> {activeFinancialDatasetName}
+          </div>
+          <a href="/corporate-finance/financial-statements" className="font-semibold text-sky-400 hover:underline">
+            Open Financial Statements →
+          </a>
+        </div>
+      ) : null}
       <CorporateFileWorkspace />
       <Card
         title="Corporate Budget Builder (FP&A)"
