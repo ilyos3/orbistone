@@ -1273,10 +1273,23 @@ export function normalizeMessyMatrixToRows(
       });
       itemColIdx = bestTextCol;
     }
-    const stmtColIdx = cleanHeaders.findIndex((h) => /^(statement|stmt|type)$/i.test(h.trim()));
-    let activeSectionStmt: StatementKind = inferStatementFromLineItem(sheetName);
 
+    const hasExplicitStatementSections = dataRows.some((r) => {
+      const label = (r[validColIndices[itemColIdx]] ?? "").trim();
+      return /^(income statement|statement of operations|profit and loss|p&l|balance sheet|statement of financial position|cash flow statement|statement of cash flows)$/i.test(
+        label
+      );
+    });
+
+    const stmtColIdx = cleanHeaders.findIndex((h) => /^(statement|stmt|type)$/i.test(h.trim()));
+    let activeSectionStmt: StatementKind | null = hasExplicitStatementSections
+      ? null
+      : inferStatementFromLineItem(sheetName);
+    let inNonStatementSection = false;
+
+    const seenKeys = new Set<string>();
     const unpivoted: Record<string, string>[] = [];
+
     for (const r of dataRows) {
       const lineItem = (r[validColIndices[itemColIdx]] ?? "").trim();
       if (!lineItem) continue;
@@ -1285,24 +1298,42 @@ export function normalizeMessyMatrixToRows(
       const hasAnyNumber = numericValues.some((v) => v !== null);
 
       if (!hasAnyNumber) {
-        if (/income statement|statement of operations|profit and loss|p&l/i.test(lineItem)) {
+        if (/^(income statement|statement of operations|profit and loss|p&l)$/i.test(lineItem)) {
           activeSectionStmt = "IS";
-        } else if (/balance sheet|financial position/i.test(lineItem)) {
+          inNonStatementSection = false;
+        } else if (/^(balance sheet|statement of financial position)$/i.test(lineItem)) {
           activeSectionStmt = "BS";
-        } else if (/cash flow/i.test(lineItem)) {
+          inNonStatementSection = false;
+        } else if (/^(cash flow statement|statement of cash flows|cash flows)$/i.test(lineItem)) {
           activeSectionStmt = "CF";
+          inNonStatementSection = false;
+        } else if (
+          /(assumptions|supporting schedules|working capital schedule|depreciation schedule|debt schedule|tax schedule|ratios|valuation|dcf)/i.test(
+            lineItem
+          )
+        ) {
+          inNonStatementSection = true;
         }
         continue;
       }
 
+      if (inNonStatementSection) continue;
+      if (hasExplicitStatementSections && !activeSectionStmt) continue;
+      if (/\(%|\(days\)|days in period|balance sheet check|\bcheck\b/i.test(lineItem)) continue;
+
       const explicitStmt = stmtColIdx >= 0 ? (r[validColIndices[stmtColIdx]] ?? "").trim() : "";
-      const stmt = explicitStmt || inferStatementFromLineItem(lineItem) || activeSectionStmt;
+      const stmt = explicitStmt || activeSectionStmt || inferStatementFromLineItem(lineItem);
 
       for (let pIdx = 0; pIdx < periodCols.length; pIdx++) {
         const { h: periodHeader, i: colIdx } = periodCols[pIdx];
         const rawVal = (r[validColIndices[colIdx]] ?? "").trim();
         if (!rawVal || rawVal === "-" || rawVal === "—") continue;
         if (numericValues[pIdx] === null) continue;
+
+        const dedupeKey = `${stmt}||${periodHeader}||${lineItem.toLowerCase()}`;
+        if (seenKeys.has(dedupeKey)) continue;
+        seenKeys.add(dedupeKey);
+
         unpivoted.push({
           Period: periodHeader,
           Statement: stmt,
