@@ -71,7 +71,7 @@ assert.equal(pdfExtracted.rows[1].Period, "2025");
 
 // AI deterministic mutation test
 const mutated = applyAiCommandToRows(rows, "Cut all expenses by 10%");
-assert.ok(mutated.updatedCount > 0);
+assert.ok(mutated.changedCount > 0);
 
 const demo = createDemoDataset();
 assert.ok(demo.rows.length > 0);
