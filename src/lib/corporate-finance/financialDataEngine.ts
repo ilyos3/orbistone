@@ -308,31 +308,117 @@ export function extractLinesFromPdfText(text: string): { headers: string[]; rows
   const rows: Record<string, string>[] = [];
   const rawLines = text
     .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter((l) => l.length >= 4);
+
+  let activeStatement: StatementKind = "IS";
+  let activePeriods: string[] = [];
+
+  const isJunkLine = (line: string): boolean => {
+    if (/^(page\s+\d+|\d+\s+of\s+\d+|confidential|table of contents|notes?\s+to\s+(consolidated\s+)?financial\s+statements)$/i.test(line)) {
+      return true;
+    }
+    if (/^\d{1,3}$/.test(line)) return true;
+    return false;
+  };
+
+  const detectStatementFromLine = (line: string): StatementKind | null => {
+    if (/(balance sheet|statement of financial position|assets|liabilities|stockholders'? equity|shareholders'? equity)/i.test(line)) {
+      return "BS";
+    }
+    if (/(cash flow|operating activities|investing activities|financing activities|free cash flow)/i.test(line)) {
+      return "CF";
+    }
+    if (/(income statement|statement of operations|profit and loss|p&l|revenue|gross profit|ebitda|operating income|net income)/i.test(line)) {
+      return "IS";
+    }
+    return null;
+  };
 
   for (const line of rawLines) {
-    const match = line.match(/^(20\d{2}-Q[1-4]|FY20\d{2}|20\d{2})\s+(IS|BS|CF)\s+(.+?)\s+([-(]?[$€£¥₩]?\d[\d,.]*\)?%?)$/i);
-    if (match) {
+    if (isJunkLine(line)) continue;
+
+    // Detect period header rows like "Line Item 2024 2025" or "FY2023 FY2024 FY2025"
+    const periodTokens = Array.from(
+      line.matchAll(/\b(20\d{2}-Q[1-4]|Q[1-4]\s*20\d{2}|FY\s*20\d{2}|20\d{2})\b/gi)
+    ).map((m) => m[1].replace(/\s+/g, ""));
+
+    const hasNumbers = /[$€£¥₩]?[-(]?\d[\d,.]*\)?%?/.test(line);
+    if (periodTokens.length >= 2 && !hasNumbers) {
+      activePeriods = periodTokens;
+      continue;
+    }
+
+    const stmtHint = detectStatementFromLine(line);
+    if (stmtHint && !hasNumbers) {
+      activeStatement = stmtHint;
+      continue;
+    }
+
+    // Explicit "Period STMT LineItem Amount" line
+    const explicitMatch = line.match(
+      /^(20\d{2}-Q[1-4]|FY20\d{2}|20\d{2})\s+(IS|BS|CF)\s+(.+?)\s+([-(]?[$€£¥₩]?\d[\d,.]*\)?%?)$/i
+    );
+    if (explicitMatch) {
       rows.push({
-        Period: match[1],
-        Statement: match[2].toUpperCase(),
-        "Line Item": match[3].trim(),
-        Amount: match[4].trim(),
+        Period: explicitMatch[1],
+        Statement: explicitMatch[2].toUpperCase(),
+        "Line Item": explicitMatch[3].trim(),
+        Amount: explicitMatch[4].trim(),
         Currency: "USD",
         Unit: "thousands",
         _confidence: "high",
       });
-    } else if (/\d/.test(line) && line.length > 6) {
-      const numMatch = line.match(/([-(]?[$€£¥₩]?\d[\d,.]*\)?%?)/);
+      continue;
+    }
+
+    // Extract numeric tokens from the line
+    const numMatches = Array.from(
+      line.matchAll(/(?:[$€£¥₩]\s*)?[-(]?\d{1,3}(?:,\d{3})*(?:\.\d+)?\)?%?|\b\d+(?:\.\d+)?%?/g)
+    ).map((m) => m[0].trim());
+
+    if (numMatches.length === 0) continue;
+
+    // Strip trailing/embedded numeric tokens to get the line item label
+    let label = line;
+    for (const tok of numMatches) {
+      label = label.replace(tok, " ");
+    }
+    label = label
+      .replace(/\b(20\d{2}-Q[1-4]|FY\s*20\d{2}|20\d{2})\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (!label || label.length < 2 || /^[-–—.,:]+$/.test(label)) continue;
+
+    const lineStmt = detectStatementFromLine(label) ?? activeStatement;
+
+    if (activePeriods.length > 1 && numMatches.length > 1) {
+      const count = Math.min(activePeriods.length, numMatches.length);
+      for (let i = 0; i < count; i++) {
+        rows.push({
+          Period: activePeriods[i],
+          Statement: lineStmt,
+          "Line Item": label,
+          Amount: numMatches[i],
+          Currency: "USD",
+          Unit: "thousands",
+          _confidence: "medium",
+        });
+      }
+    } else {
+      const periodFromLine =
+        line.match(/\b(20\d{2}-Q[1-4]|FY\s*20\d{2}|20\d{2})\b/i)?.[1]?.replace(/\s+/g, "") ??
+        activePeriods[0] ??
+        "Current Period";
       rows.push({
-        Period: "2024-Q4",
-        Statement: "IS",
-        "Line Item": line.replace(numMatch?.[0] ?? "", "").trim() || line,
-        Amount: numMatch?.[0] ?? "0",
+        Period: periodFromLine,
+        Statement: lineStmt,
+        "Line Item": label,
+        Amount: numMatches[numMatches.length - 1],
         Currency: "USD",
         Unit: "thousands",
-        _confidence: "low",
+        _confidence: numMatches.length === 1 ? "medium" : "low",
       });
     }
   }
@@ -1151,7 +1237,7 @@ export function normalizeMessyMatrixToRows(
     for (const r of dataRows) {
       const cells = validColIndices.map((cIdx) => r[cIdx] ?? "");
       const lineItem = (cells[itemColIdx] ?? "").trim();
-      if (!lineItem || /^(total|subtotal|note|source)/i.test(lineItem)) continue;
+      if (!lineItem || /^(note|source|disclaimer|page\s+\d+)/i.test(lineItem)) continue;
 
       const explicitStmt = stmtColIdx >= 0 ? normalizeStatement(cells[stmtColIdx]) : null;
       const statement = explicitStmt ?? inferStatementFromLineItem(lineItem);

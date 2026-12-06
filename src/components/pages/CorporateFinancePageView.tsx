@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { parseFinancialUploadFile } from "@/lib/corporate-finance/fileParser";
 import { Card } from "@/components/ui/Card";
 import { MetricTile } from "@/components/ui/MetricTile";
 import { Badge } from "@/components/ui/Badge";
@@ -45,129 +46,6 @@ function formatCompactAmount(amount: number, currency: CurrencyCode, unit: UnitS
   return `${sign}${sym}${abs.toFixed(0)}`;
 }
 
-/**
- * Zero-dependency browser XLSX parser: reads ZIP local file headers & inflates XML worksheets
- * so .xlsx workbooks work on Vercel/browser without requiring external npm binaries.
- */
-async function extractSheetsFromXlsxBuffer(
-  buffer: ArrayBuffer
-): Promise<{ name: string; matrix: unknown[][] }[]> {
-  const bytes = new Uint8Array(buffer);
-  const view = new DataView(buffer);
-  const entries = new Map<string, Uint8Array>();
-
-  let offset = 0;
-  while (offset + 30 <= bytes.length) {
-    const sig = view.getUint32(offset, true);
-    if (sig !== 0x04034b50) break;
-    const method = view.getUint16(offset + 8, true);
-    const compSize = view.getUint32(offset + 18, true);
-    const nameLen = view.getUint16(offset + 26, true);
-    const extraLen = view.getUint16(offset + 28, true);
-    const nameBytes = bytes.slice(offset + 30, offset + 30 + nameLen);
-    const fileName = new TextDecoder().decode(nameBytes);
-    const dataStart = offset + 30 + nameLen + extraLen;
-    const compData = bytes.slice(dataStart, dataStart + compSize);
-
-    if (method === 0) {
-      entries.set(fileName, compData);
-    } else if (method === 8 && typeof DecompressionStream !== "undefined") {
-      try {
-        const ds = new DecompressionStream("deflate-raw");
-        const writer = ds.writable.getWriter();
-        void writer.write(compData);
-        void writer.close();
-        const outBuf = await new Response(ds.readable).arrayBuffer();
-        entries.set(fileName, new Uint8Array(outBuf));
-      } catch {
-        // Skip unreadable entry
-      }
-    }
-    offset = dataStart + compSize;
-  }
-
-  const decoder = new TextDecoder();
-  const parser = new DOMParser();
-
-  // Shared strings lookup
-  const sharedStrings: string[] = [];
-  const ssBytes = entries.get("xl/sharedStrings.xml");
-  if (ssBytes) {
-    const ssDoc = parser.parseFromString(decoder.decode(ssBytes), "application/xml");
-    ssDoc.querySelectorAll("si").forEach((si) => {
-      const parts = Array.from(si.querySelectorAll("t")).map((t) => t.textContent ?? "");
-      sharedStrings.push(parts.join(""));
-    });
-  }
-
-  // Sheet names from workbook.xml
-  const sheetNames: string[] = [];
-  const wbBytes = entries.get("xl/workbook.xml");
-  if (wbBytes) {
-    const wbDoc = parser.parseFromString(decoder.decode(wbBytes), "application/xml");
-    wbDoc.querySelectorAll("sheet").forEach((el) => {
-      const n = el.getAttribute("name");
-      if (n) sheetNames.push(n);
-    });
-  }
-
-  const colLettersToIndex = (ref: string): number => {
-    const letters = ref.replace(/[^A-Z]/gi, "").toUpperCase();
-    let idx = 0;
-    for (let i = 0; i < letters.length; i++) {
-      idx = idx * 26 + (letters.charCodeAt(i) - 64);
-    }
-    return Math.max(0, idx - 1);
-  };
-
-  const results: { name: string; matrix: unknown[][] }[] = [];
-  const sheetKeys = Array.from(entries.keys())
-    .filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k))
-    .sort((a, b) => {
-      const na = Number(a.match(/(\d+)/)?.[1] ?? 0);
-      const nb = Number(b.match(/(\d+)/)?.[1] ?? 0);
-      return na - nb;
-    });
-
-  sheetKeys.forEach((key, sIdx) => {
-    const xmlBytes = entries.get(key);
-    if (!xmlBytes) return;
-    const doc = parser.parseFromString(decoder.decode(xmlBytes), "application/xml");
-    const matrix: unknown[][] = [];
-
-    doc.querySelectorAll("sheetData > row").forEach((rowEl) => {
-      const rowArr: unknown[] = [];
-      rowEl.querySelectorAll("c").forEach((cEl) => {
-        const ref = cEl.getAttribute("r") ?? "";
-        const cIdx = ref ? colLettersToIndex(ref) : rowArr.length;
-        const type = cEl.getAttribute("t") ?? "";
-        const vText = cEl.querySelector("v")?.textContent ?? "";
-        const inlineText = cEl.querySelector("is > t")?.textContent ?? "";
-
-        let val: string | number = "";
-        if (type === "s") {
-          val = sharedStrings[Number(vText)] ?? "";
-        } else if (type === "inlineStr") {
-          val = inlineText;
-        } else if (type === "str") {
-          val = vText;
-        } else if (vText !== "") {
-          const num = Number(vText);
-          val = Number.isFinite(num) ? num : vText;
-        }
-        rowArr[cIdx] = val;
-      });
-      matrix.push(rowArr);
-    });
-
-    results.push({
-      name: sheetNames[sIdx] || `Sheet_${sIdx + 1}`,
-      matrix,
-    });
-  });
-
-  return results;
-}
 
 export function CorporateFinancePageView() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -268,81 +146,10 @@ export function CorporateFinancePageView() {
   };
 
   const handleFileUpload = async (file: File) => {
-    const lowerName = file.name.toLowerCase();
-    const ext = lowerName.split(".").pop() ?? "";
-    if (!["xlsx", "xls", "csv", "pdf", "json"].includes(ext)) {
-      setStatusMessage(`Unsupported file ".${ext}". Upload Excel (.xlsx, .xls), CSV, PDF, or JSON.`);
-      return;
-    }
-
     try {
-      let combinedRows: FinancialRow[] = [];
-      const classifications: SheetClassification[] = [];
-
-      if (ext === "xlsx" || ext === "xls") {
-        const buffer = await file.arrayBuffer();
-        const extractedSheets = await extractSheetsFromXlsxBuffer(buffer);
-
-        extractedSheets.forEach(({ name: sheetName, matrix }) => {
-          const cleaned = normalizeMessyMatrixToRows(matrix, sheetName, currency, unit);
-          if (cleaned.rows.length === 0) return;
-
-          classifications.push(classifyWorkbookSheet(sheetName, cleaned.headers, cleaned.rows, file.name));
-          const mapping = autoDetectMapping(cleaned.headers);
-          const transformed = transformMappedRows({
-            rawRows: cleaned.rows,
-            mapping,
-            targetCurrency: currency,
-            targetUnit: unit,
-            sourceUnitDefault: unit,
-          });
-          combinedRows = combinedRows.concat(transformed.rows);
-        });
-      } else if (ext === "csv") {
-        const text = await file.text();
-        const parsed = parseCsvText(text);
-        const mapping = autoDetectMapping(parsed.headers);
-        classifications.push(classifyWorkbookSheet("CSV_Data", parsed.headers, parsed.rows, file.name));
-        combinedRows = transformMappedRows({
-          rawRows: parsed.rows,
-          mapping,
-          targetCurrency: currency,
-          targetUnit: unit,
-          sourceUnitDefault: unit,
-        }).rows;
-      } else if (ext === "pdf") {
-        const buffer = await file.arrayBuffer();
-        const rawText = new TextDecoder("utf-8", { fatal: false }).decode(buffer);
-        const printable = rawText.replace(/[^\x20-\x7E\r\n]/g, " ");
-        const extracted = extractLinesFromPdfText(printable);
-        const mapping = autoDetectMapping(extracted.headers);
-        classifications.push(classifyWorkbookSheet("PDF_Report", extracted.headers, extracted.rows, file.name));
-        combinedRows = transformMappedRows({
-          rawRows: extracted.rows,
-          mapping,
-          targetCurrency: currency,
-          targetUnit: unit,
-          sourceUnitDefault: unit,
-        }).rows;
-      } else if (ext === "json") {
-        const text = await file.text();
-        const parsedJson = JSON.parse(text);
-        const arr: Record<string, unknown>[] = Array.isArray(parsedJson)
-          ? parsedJson
-          : Array.isArray(parsedJson?.rows)
-            ? parsedJson.rows
-            : [];
-        const headers = arr.length > 0 ? Object.keys(arr[0]) : [];
-        const mapping = autoDetectMapping(headers);
-        classifications.push(classifyWorkbookSheet("JSON_Payload", headers, arr, file.name));
-        combinedRows = transformMappedRows({
-          rawRows: arr,
-          mapping,
-          targetCurrency: currency,
-          targetUnit: unit,
-          sourceUnitDefault: unit,
-        }).rows;
-      }
+      const parsed = await parseFinancialUploadFile(file, currency, unit);
+      const combinedRows = parsed.rows;
+      const classifications = parsed.sheets.map((s) => s.classification);
 
       if (combinedRows.length === 0) {
         setStatusMessage(

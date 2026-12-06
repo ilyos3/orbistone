@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import {
+  applyAiCommandToRows,
   createDemoDataset,
+  extractLinesFromPdfText,
+  normalizeMessyMatrixToRows,
   parseCsvText,
   parseFinancialNumber,
   runValidationAndReconciliation,
@@ -37,6 +40,38 @@ const { rows } = transformMappedRows({
 const report = runValidationAndReconciliation(rows, []);
 assert.equal(report.errorsCount, 0);
 assert.ok(report.score >= 80);
+
+// Wide multi-period matrix test (like messy Excel sheets)
+const wideNormalized = normalizeMessyMatrixToRows(
+  [
+    ["Company Summary", "", ""],
+    ["Line Item", "2024", "2025"],
+    ["Revenue", "1000", "1200"],
+    ["Total Assets", "2500", "2900"],
+  ],
+  "IS_BS",
+  "USD",
+  "thousands"
+);
+assert.equal(wideNormalized.rows.length, 4);
+
+// Multi-column PDF line extraction test
+const pdfExtracted = extractLinesFromPdfText(
+  [
+    "Page 1 of 2",
+    "Consolidated Statements of Operations",
+    "Line Item 2024 2025",
+    "Revenue 500 625",
+    "Net Income 110 145",
+  ].join("\n")
+);
+assert.equal(pdfExtracted.rows.length, 4);
+assert.equal(pdfExtracted.rows[0].Period, "2024");
+assert.equal(pdfExtracted.rows[1].Period, "2025");
+
+// AI deterministic mutation test
+const mutated = applyAiCommandToRows(rows, "Cut all expenses by 10%");
+assert.ok(mutated.updatedCount > 0);
 
 const demo = createDemoDataset();
 assert.ok(demo.rows.length > 0);

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { parseFinancialUploadFile } from "@/lib/corporate-finance/fileParser";
 import {
   ACTIVE_DATASET_STORAGE_KEY,
   NOTES_STORAGE_KEY,
@@ -258,145 +259,45 @@ export function FinancialDataWorkspace({ subpageSlug = "" }: { subpageSlug?: str
   };
 
   const handleFileSelected = async (file: File) => {
-    const lowerName = file.name.toLowerCase();
-    const ext = lowerName.split(".").pop() ?? "";
-    if (!["csv", "xlsx", "xls", "pdf", "json"].includes(ext)) {
-      setStatusMessage(`Unsupported file format ".${ext}". Please upload CSV, XLSX, XLS, PDF, or JSON.`);
-      return;
-    }
-
     try {
-      if (ext === "csv") {
-        const text = await file.text();
-        const parsed = parseCsvText(text);
-        if (parsed.rows.length === 0) {
-          setStatusMessage(`Could not parse tabular rows from "${file.name}".`);
-          return;
-        }
-        const detected = autoDetectMapping(parsed.headers);
-        setMapping(detected);
-        const sheets: RawSheet[] = [{ name: "CSV_Sheet1", headers: parsed.headers, rows: parsed.rows }];
-        setRawSource({
-          fileName: file.name,
-          fileType: "CSV",
-          sheets,
-          activeSheetName: "CSV_Sheet1",
-          sourceUnitDefault: unit,
-        });
-        applyTransformation(sheets, "CSV_Sheet1", detected, currency, unit, unit, file.name, "uploaded");
-        return;
-      }
-
-      if (ext === "json") {
-        const text = await file.text();
-        const json = JSON.parse(text);
-        const rawArr: unknown[] = Array.isArray(json)
-          ? json
-          : Array.isArray(json?.rows)
-            ? json.rows
-            : Array.isArray(json?.data)
-              ? json.data
-              : [];
-        const arr = rawArr.filter(
-          (item): item is Record<string, unknown> =>
-            typeof item === "object" && item !== null && !Array.isArray(item)
+      const parsed = await parseFinancialUploadFile(file, currency, unit);
+      if (parsed.rows.length === 0) {
+        setStatusMessage(
+          `Parsed "${file.name}", but no numeric financial line items were auto-detected. Check that the file has numeric amounts.`
         );
-        if (arr.length === 0) {
-          setStatusMessage(`JSON file "${file.name}" must contain an array of financial row objects.`);
-          return;
-        }
-        const headers: string[] = Array.from(new Set(arr.flatMap((item) => Object.keys(item))));
-        const detected = autoDetectMapping(headers);
-        setMapping(detected);
-        const sheets: RawSheet[] = [{ name: "JSON_Data", headers, rows: arr }];
-        setRawSource({
-          fileName: file.name,
-          fileType: "JSON",
-          sheets,
-          activeSheetName: "JSON_Data",
-          sourceUnitDefault: unit,
-        });
-        applyTransformation(sheets, "JSON_Data", detected, currency, unit, unit, file.name, "uploaded");
         return;
       }
-
-      if (ext === "xlsx" || ext === "xls") {
-        const buf = await file.arrayBuffer();
-        const importer = new Function("m", "return import(m)") as (m: string) => Promise<{
-          read?: (data: ArrayBuffer, opts: { type: "array" }) => {
-            SheetNames: string[];
-            Sheets: Record<string, unknown>;
-          };
-          utils?: {
-            sheet_to_json: (ws: unknown, opts: { defval: string }) => unknown[];
-          };
-        }>;
-        const xlsxModule = await importer("xlsx").catch(() => null);
-        if (!xlsxModule?.read || !xlsxModule?.utils) {
-          setStatusMessage(
-            "Excel parser package (xlsx) is not installed in this environment. Export to CSV or JSON to import."
-          );
-          return;
-        }
-        const wb = xlsxModule.read(buf, { type: "array" });
-        const sheets: RawSheet[] = wb.SheetNames
-          .map((name: string) => {
-            const ws = wb.Sheets[name];
-            const rawJson = xlsxModule.utils!.sheet_to_json(ws, { defval: "" });
-            const objRows = rawJson.filter(
-              (r): r is Record<string, unknown> =>
-                typeof r === "object" && r !== null && !Array.isArray(r)
-            );
-            const headers: string[] =
-              objRows.length > 0 ? Object.keys(objRows[0]) : ["Period", "Statement", "Line Item", "Amount"];
-            return { name, headers, rows: objRows };
-          })
-          .filter((s: RawSheet) => s.rows.length > 0);
-
-        if (sheets.length === 0) {
-          setStatusMessage(`Workbook "${file.name}" has no non-empty sheets.`);
-          return;
-        }
-        const detected = autoDetectMapping(sheets[0].headers);
-        setMapping(detected);
-        setRawSource({
-          fileName: file.name,
-          fileType: ext.toUpperCase(),
-          sheets,
-          activeSheetName: sheets[0].name,
-          sourceUnitDefault: unit,
-        });
-        applyTransformation(sheets, sheets[0].name, detected, currency, unit, unit, file.name, "uploaded");
-        return;
-      }
-
-      if (ext === "pdf") {
-        const buf = await file.arrayBuffer();
-        const bytes = new Uint8Array(buf);
-        const decoder = new TextDecoder("latin1");
-        const rawLatin = decoder.decode(bytes);
-        const textChunks = Array.from(rawLatin.matchAll(/\(([^()]{3,120})\)/g)).map((m) => m[1]);
-        const combinedText = textChunks.join("\n");
-        const extracted = extractLinesFromPdfText(combinedText);
-        if (extracted.rows.length === 0) {
-          setStatusMessage(
-            `Parsed "${file.name}" PDF container, but no numeric statement lines were auto-detected. You can switch to Sample Data or inspect raw text.`
-          );
-          return;
-        }
-        const detected = autoDetectMapping(extracted.headers);
-        setMapping(detected);
-        const sheets: RawSheet[] = [{ name: "PDF_Extracted", headers: extracted.headers, rows: extracted.rows }];
-        setRawSource({
-          fileName: file.name,
-          fileType: "PDF",
-          sheets,
-          activeSheetName: "PDF_Extracted",
-          sourceUnitDefault: unit,
-          rawTextPreview: combinedText.slice(0, 1200),
-        });
-        applyTransformation(sheets, "PDF_Extracted", detected, currency, unit, unit, file.name, "uploaded");
-      }
+      const primarySheet = parsed.sheets[0] ?? {
+        name: "Uploaded_Sheet",
+        headers: ["Period", "Statement", "Line Item", "Amount"],
+        rows: [],
+      };
+      const detected = autoDetectMapping(primarySheet.headers);
+      setMapping(detected);
+      const rawSheets: RawSheet[] = parsed.sheets.map((s) => ({
+        name: s.name,
+        headers: s.headers,
+        rows: s.rows,
+      }));
+      setRawSource({
+        fileName: file.name,
+        fileType: parsed.fileType,
+        sheets: rawSheets,
+        activeSheetName: primarySheet.name,
+        sourceUnitDefault: unit,
+        rawTextPreview: parsed.rawTextPreview,
+      });
+      setRows(parsed.rows);
+      setDatasetName(file.name);
+      setSourceKind("uploaded");
+      setHighlightedRowIds([]);
+      const validation = runValidationAndReconciliation(parsed.rows, []);
+      setMismatches([]);
+      setCompletenessPct(validation.score);
+      persistActiveDataset(parsed.rows, file.name, "uploaded", currency, unit);
+      setStatusMessage(
+        `Imported ${parsed.rows.length} normalized line items from "${file.name}" (${parsed.sheets.length} sheet${parsed.sheets.length === 1 ? "" : "s"}).${validation.score < 100 ? ` Quality score: ${validation.score}/100.` : ""}`
+      );
     } catch (err) {
       setStatusMessage(
         `Failed to parse "${file.name}": ${err instanceof Error ? err.message : "Unknown error"}`
