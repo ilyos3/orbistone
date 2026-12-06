@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileSpreadsheet, Trash2, Upload } from "lucide-react";
 import type { FileRecord } from "@/app/api/files/route";
 import { ProvenanceBadge } from "@/components/ui/state-primitives";
+import type { NormalizedPeriodStatement, ReconciliationCheck } from "@/lib/financial-data";
 
 const STORAGE_KEY = "orbistone_corporate_selected_file_id_v1";
 const LEGACY_STORAGE_KEY = "orbistone_corporate_uploaded_data_v1";
+const ACTIVE_DATASET_STORAGE_KEY = "orbistone_active_financial_dataset_v1";
 
 interface CorporateFileData {
   fileId: string;
@@ -30,6 +32,7 @@ interface CorporateActualRecord {
   statement_type: string;
   period_label: string;
   line_item: string;
+  account_category?: string | null;
   amount: string | number;
   source_amount: string | number;
   scale_multiplier: string | number;
@@ -102,6 +105,8 @@ export function CorporateFileWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [requestedFileId, setRequestedFileId] = useState<string | null>(null);
   const [actuals, setActuals] = useState<CorporateActualRecord[]>([]);
+  const [normalizedStatements, setNormalizedStatements] = useState<NormalizedPeriodStatement[]>([]);
+  const [reconciliations, setReconciliations] = useState<ReconciliationCheck[]>([]);
   const [actualsLoading, setActualsLoading] = useState(true);
   const [actualsNotice, setActualsNotice] = useState<string | null>(null);
   const [importCurrency, setImportCurrency] = useState("USD");
@@ -142,176 +147,144 @@ export function CorporateFileWorkspace() {
           ? "corporate_cash_flow"
           : "corporate_income_statement"
     );
-    setRequestedFileId(selected.fileId);
-    setSaveNotice(null);
-    setSearch("");
     try {
       window.localStorage.setItem(STORAGE_KEY, selected.fileId);
-    } catch {
-      setError("The file is loaded for this visit, but its selection could not be saved in browser storage.");
-    }
-  }, []);
-
-  useEffect(() => {
-    try {
-      const requestedId = new URLSearchParams(window.location.search).get("fileId");
-      setRequestedFileId(requestedId || window.localStorage.getItem(STORAGE_KEY));
       window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {
-      setError("The previously selected file could not be restored. Choose it from your uploaded files.");
+      // Ignore storage errors
     }
   }, []);
 
   const loadFiles = useCallback(async () => {
     setLoadingFiles(true);
     try {
-      const response = await fetch("/api/files", { cache: "no-store" });
+      const response = await fetch("/api/files?type=all", { cache: "no-store" });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not load uploaded files.");
-      setAvailableFiles(Array.isArray(data.files) ? data.files : []);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load uploaded files.");
+      if (!response.ok) {
+        throw new Error(data.error || "Could not load uploaded files.");
+      }
+      const files: FileRecord[] = Array.isArray(data.files) ? data.files : [];
+      setAvailableFiles(files);
+      const savedId = (() => {
+        try {
+          return window.localStorage.getItem(STORAGE_KEY);
+        } catch {
+          return null;
+        }
+      })();
+      const chosen =
+        (requestedFileId ? files.find((item) => item.id === requestedFileId) : null) ??
+        (savedId ? files.find((item) => item.id === savedId) : null) ??
+        files.find((item) => item.sheets.some((sheet) => sheet.rows.length > 0)) ??
+        null;
+      if (chosen) {
+        const extracted = extractFileData(chosen);
+        if (extracted) selectFileData(extracted);
+      } else {
+        setFileData(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load uploaded files.");
     } finally {
       setLoadingFiles(false);
     }
-  }, []);
-
-  useEffect(() => {
-    void loadFiles();
-  }, [loadFiles]);
-
-  useEffect(() => {
-    setRequestedFileId(new URLSearchParams(window.location.search).get("fileId"));
-  }, []);
-
-  useEffect(() => {
-    if (!requestedFileId || requestedFileId === fileData?.fileId) return;
-    const file = availableFiles.find((item) => item.id === requestedFileId);
-    if (!file) {
-      if (!loadingFiles) {
-        try {
-          window.localStorage.removeItem(STORAGE_KEY);
-        } catch {
-          setError("The previous file selection is no longer available and could not be cleared.");
-        }
-        setRequestedFileId(null);
-      }
-      return;
-    }
-    const extracted = extractFileData(file);
-    if (!extracted) {
-      setError("The selected file has no structured rows available to inspect.");
-      return;
-    }
-    selectFileData(extracted);
-  }, [availableFiles, fileData?.fileId, loadingFiles, requestedFileId, selectFileData]);
+  }, [requestedFileId, selectFileData]);
 
   const loadActuals = useCallback(async () => {
     setActualsLoading(true);
+    setActualsNotice(null);
     try {
       const response = await fetch("/api/corporate-actuals", { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) {
         setActuals([]);
-        setActualsNotice(data.error || "Saved corporate actuals are unavailable.");
+        setNormalizedStatements([]);
+        setReconciliations([]);
+        setActualsNotice(data.error || "Saved actuals are unavailable.");
         return;
       }
-      setActuals(Array.isArray(data.actuals) ? data.actuals : []);
-      setActualsNotice(null);
-    } catch (loadError) {
+      const rows = Array.isArray(data.actuals) ? data.actuals : [];
+      const stmts = Array.isArray(data.normalizedStatements) ? data.normalizedStatements : [];
+      const checks = Array.isArray(data.reconciliations) ? data.reconciliations : [];
+      setActuals(rows);
+      setNormalizedStatements(stmts);
+      setReconciliations(checks);
+
+      if (stmts.length > 0) {
+        try {
+          window.localStorage.setItem(
+            ACTIVE_DATASET_STORAGE_KEY,
+            JSON.stringify({
+              name: `Corporate Actuals (${stmts.map((s: NormalizedPeriodStatement) => s.period).join(", ")})`,
+              source: "corporate_actuals",
+              updatedAt: new Date().toISOString(),
+              statements: stmts,
+            })
+          );
+        } catch {
+          // Ignore storage errors
+        }
+      }
+    } catch {
       setActuals([]);
-      setActualsNotice(
-        loadError instanceof Error ? loadError.message : "Saved corporate actuals could not be loaded."
-      );
+      setActualsNotice("Saved actuals could not be loaded.");
     } finally {
       setActualsLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    void loadFiles();
     void loadActuals();
-  }, [loadActuals]);
+  }, [loadActuals, loadFiles]);
 
-  const numericRows = useMemo(
-    () =>
-      fileData?.rows.flatMap((row) => {
-        const value = numericValue(row[amountColumn]);
-        return value === null ? [] : [{ row, value }];
-      }) ?? [],
-    [amountColumn, fileData]
-  );
-  const filteredRows = useMemo(() => {
-    if (!fileData) return [];
-    const query = search.trim().toLowerCase();
-    return fileData.rows.filter(
-      (row) => !query || fileData.headers.some((header) => String(row[header] ?? "").toLowerCase().includes(query))
-    );
-  }, [fileData, search]);
-  const total = numericRows.reduce((sum, item) => sum + item.value, 0);
-  const positiveRows = numericRows.filter((item) => item.value > 0).length;
-  const negativeRows = numericRows.filter((item) => item.value < 0).length;
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const fileId = params.get("fileId");
+    if (fileId) setRequestedFileId(fileId);
+  }, []);
 
-  const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
     setUploading(true);
     setError(null);
+    setSaveNotice(null);
     try {
       const body = new FormData();
       body.append("file", file);
       const response = await fetch("/api/files", { method: "POST", body });
       const data = await response.json();
       if (!response.ok || !data.file) {
-        throw new Error(data.error || "The file could not be uploaded.");
+        throw new Error(data.error || "Upload failed.");
       }
-      const uploadedFile = data.file as FileRecord;
-      setAvailableFiles((current) => [
-        uploadedFile,
-        ...current.filter((item) => item.id !== uploadedFile.id),
-      ]);
-      const extracted = extractFileData(uploadedFile);
-      if (!extracted) {
-        throw new Error(
-          "The file was uploaded, but no structured rows were detected. For PDFs, use a text-based statement PDF; scanned PDFs need OCR. CSV or Excel files should include a header row."
-        );
+      const record: FileRecord = data.file;
+      setAvailableFiles((current) => [record, ...current.filter((item) => item.id !== record.id)]);
+      const extracted = extractFileData(record);
+      if (extracted) {
+        selectFileData(extracted);
+      } else {
+        setFileData(null);
+        setError(record.errorMessage || "No tabular statement rows could be read from this file.");
       }
-      selectFileData(extracted);
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "The file could not be uploaded.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
       setUploading(false);
-      event.target.value = "";
     }
-  };
+  }
 
-  const handleSelectExistingFile = (fileId: string) => {
-    const file = availableFiles.find((item) => item.id === fileId);
-    if (!file) return;
-    const extracted = extractFileData(file);
-    if (!extracted) {
-      setError("This file has no structured rows to analyze. Use a text-based PDF statement or a CSV/Excel file with a header row.");
-      return;
-    }
-    setError(null);
-    selectFileData(extracted);
-  };
-
-  const handleSelectStatement = (sheetName: string) => {
-    if (!fileData?.statementSheets) return;
+  function handleSelectStatement(sheetName: string) {
+    if (!fileData) return;
+    setSaveNotice(null);
     selectFileData({ ...fileData, activeSheetName: sheetName });
-  };
+  }
 
-  const handleSaveStatement = async () => {
-    if (!fileData || !fileData.activeSheetName) return;
-    if (fileData.sourceMode !== "supabase") {
-      setSaveNotice("This file is only in temporary session memory. Configure private Supabase storage and sign in to save actuals.");
-      return;
-    }
-    if (fileData.rowCount > fileData.rows.length) {
-      setSaveNotice("Partial statement imports are disabled. The preview does not contain every source row.");
-      return;
-    }
-
+  async function handleSaveStatement(event: React.FormEvent) {
+    event.preventDefault();
+    if (!fileData) return;
     setSavingStatement(true);
     setError(null);
     setSaveNotice(null);
@@ -321,190 +294,215 @@ export function CorporateFileWorkspace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fileId: fileData.fileId,
-          sheetName: fileData.activeSheetName,
+          sheetName: fileData.activeSheetName || fileData.headers[0] || "Statement",
           targetDestination,
           currency: importCurrency,
           scaleMultiplier,
         }),
       });
       const data = await response.json();
-      if (!response.ok || !data.batch) {
-        throw new Error(data.error || "Corporate statement could not be saved.");
+      if (!response.ok) {
+        throw new Error(data.error || "Could not save statement to Corporate Finance.");
       }
-      setSaveNotice(data.message || "Corporate statement saved.");
+      setSaveNotice(
+        data.message ||
+          `Saved ${data.batch?.rowsImported ?? 0} values to Corporate Finance.`
+      );
       await loadActuals();
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Corporate statement could not be saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save statement to Corporate Finance.");
     } finally {
       setSavingStatement(false);
     }
-  };
+  }
 
-  const clearFile = () => {
+  function clearFile() {
     setFileData(null);
-    setRequestedFileId(null);
-    setAmountColumn("");
-    setSearch("");
-    setError(null);
+    setSaveNotice(null);
     try {
       window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {
-      setError("Could not clear the saved file from browser storage.");
+      // Ignore storage errors
     }
-  };
+  }
+
+  const filteredRows = useMemo(() => {
+    if (!fileData) return [];
+    const term = search.trim().toLowerCase();
+    if (!term) return fileData.rows;
+    return fileData.rows.filter((row) =>
+      fileData.headers.some((header) => String(row[header] ?? "").toLowerCase().includes(term))
+    );
+  }, [fileData, search]);
+
+  const { total, positiveRows, negativeRows } = useMemo(() => {
+    if (!fileData || !amountColumn) return { total: 0, positiveRows: 0, negativeRows: 0 };
+    let sum = 0;
+    let pos = 0;
+    let neg = 0;
+    for (const row of fileData.rows) {
+      const parsed = numericValue(row[amountColumn]);
+      if (parsed === null) continue;
+      sum += parsed;
+      if (parsed > 0) pos += 1;
+      else if (parsed < 0) neg += 1;
+    }
+    return { total: sum, positiveRows: pos, negativeRows: neg };
+  }, [fileData, amountColumn]);
+
+  const latestStatement = normalizedStatements[normalizedStatements.length - 1] ?? null;
+  const isPartialPreview = Boolean(fileData && fileData.rowCount > fileData.rows.length);
 
   return (
-    <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-[var(--primary)]/10 p-2.5 text-[var(--primary)]">
-            <FileSpreadsheet className="h-5 w-5" />
+    <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-[var(--foreground)]">
+              Corporate financial file workspace
+            </h2>
+            <ProvenanceBadge
+              origin={actuals.length > 0 ? "UPLOADED_FILE" : fileData ? "UPLOADED_FILE" : "DEMO"}
+              timestamp={fileData?.uploadedAt || "Workspace"}
+            />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-[var(--foreground)]">Work with your financial data</h2>
-              {fileData ? (
-                <ProvenanceBadge origin="UPLOADED_FILE" timestamp={fileData.period} />
-              ) : (
-                <ProvenanceBadge origin="DEMO" timestamp="Upload a file to use your data" />
-              )}
-            </div>
-            <p className="mt-1 max-w-3xl text-xs text-[var(--muted-foreground)]">
-              Upload a CSV, Excel file, or text-based PDF financial statement to inspect its rows and calculate totals.
-              PDF extraction is automatic but must be checked against the original. Your selected file stays available
-              across Corporate Finance pages in this browser. Saving actuals requires authenticated private storage.
-            </p>
-          </div>
+          <p className="text-xs text-[var(--muted-foreground)]">
+            {fileData
+              ? `Active file: ${fileData.filename} (${fileData.currency})`
+              : "Upload a CSV, XLSX, or PDF statement to inspect rows and import actuals."}
+          </p>
         </div>
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)]">
-          <Upload className="h-4 w-4" />
-          {uploading ? "Uploading..." : "Upload financial file"}
-          <input
-            type="file"
-            accept=".csv,.xlsx,.xls,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
-            onChange={handleUpload}
-            disabled={uploading}
-            className="sr-only"
-          />
-        </label>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {!loadingFiles && availableFiles.length > 0 ? (
+            <label className="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
+              <span>Uploaded file</span>
+              <select
+                value={fileData?.fileId ?? ""}
+                onChange={(event) => {
+                  const chosen = availableFiles.find((item) => item.id === event.target.value);
+                  if (!chosen) return;
+                  const extracted = extractFileData(chosen);
+                  if (extracted) {
+                    setError(null);
+                    selectFileData(extracted);
+                  } else {
+                    setError(chosen.errorMessage || "No tabular statement rows could be read from this file.");
+                  }
+                }}
+                className="max-w-xs rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
+              >
+                {availableFiles.map((file) => (
+                  <option key={file.id} value={file.id}>
+                    {file.originalFilename}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-[var(--primary-foreground)] hover:opacity-95">
+            <Upload className="h-3.5 w-3.5" />
+            <span>{uploading ? "Uploading..." : "Upload statement"}</span>
+            <input
+              type="file"
+              accept=".csv,.xlsx,.xls,.pdf"
+              onChange={handleFileChange}
+              disabled={uploading}
+              className="sr-only"
+            />
+          </label>
+        </div>
       </div>
 
-      {availableFiles.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="corporate-existing-file" className="text-xs font-medium text-[var(--muted-foreground)]">
-            Or open an uploaded file
-          </label>
-          <select
-            id="corporate-existing-file"
-            value={fileData?.fileId ?? ""}
-            onChange={(event) => handleSelectExistingFile(event.target.value)}
-            disabled={loadingFiles}
-            className="max-w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
-          >
-            <option value="">Select a file...</option>
-            {availableFiles.map((file) => (
-              <option key={file.id} value={file.id}>
-                {file.originalFilename}
-              </option>
-            ))}
-          </select>
+      {error ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-[var(--negative)]"
+        >
+          {error}
         </div>
       ) : null}
 
-      {error ? (
-        <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
-          {error}
-        </p>
+      {saveNotice ? (
+        <div
+          role="status"
+          className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-[var(--positive)]"
+        >
+          {saveNotice}
+        </div>
       ) : null}
 
       {fileData ? (
         <>
-          {fileData.warnings.length > 0 ? (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-              {fileData.warnings.slice(0, 3).join(" ")}
-            </div>
-          ) : null}
-          <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--secondary-surface)] p-4">
-            <p className="text-[11px] text-[var(--muted-foreground)]">
-              Import mapping: the first column is saved as the line item, and each remaining column heading is saved as a reporting period. Verify the statement, currency, and source scale before saving.
-            </p>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="text-[11px] font-semibold text-[var(--muted-foreground)]">
-                Save as
-                <select
-                  value={targetDestination}
-                  onChange={(event) =>
-                    setTargetDestination(
-                      event.target.value as (typeof STATEMENT_DESTINATIONS)[number]["value"]
-                    )
-                  }
-                  className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
-                >
-                  {STATEMENT_DESTINATIONS.map((destination) => (
-                    <option key={destination.value} value={destination.value}>
-                      {destination.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-[11px] font-semibold text-[var(--muted-foreground)]">
-                Currency
-                <input
-                  value={importCurrency}
-                  onChange={(event) => setImportCurrency(event.target.value.toUpperCase())}
-                  maxLength={3}
-                  autoCapitalize="characters"
-                  className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
-                />
-              </label>
-              <label className="text-[11px] font-semibold text-[var(--muted-foreground)]">
-                Source amount scale
-                <select
-                  value={scaleMultiplier}
-                  onChange={(event) => setScaleMultiplier(Number(event.target.value))}
-                  className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
-                >
-                  {SOURCE_SCALES.map((scale) => (
-                    <option key={scale.value} value={scale.value}>
-                      {scale.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleSaveStatement}
-                disabled={
-                  savingStatement ||
-                  fileData.sourceMode !== "supabase" ||
-                  fileData.rowCount > fileData.rows.length
+          <form
+            onSubmit={handleSaveStatement}
+            className="grid gap-3 rounded-xl border border-[var(--border)] bg-[var(--secondary-surface)] p-4 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            <label className="block text-xs text-[var(--muted-foreground)]">
+              Statement type
+              <select
+                value={targetDestination}
+                onChange={(event) =>
+                  setTargetDestination(
+                    event.target.value as (typeof STATEMENT_DESTINATIONS)[number]["value"]
+                  )
                 }
-                className="rounded-lg bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
               >
-                {savingStatement ? "Saving statement..." : "Save statement to Corporate Finance"}
+                {STATEMENT_DESTINATIONS.map((dest) => (
+                  <option key={dest.value} value={dest.value}>
+                    {dest.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block text-xs text-[var(--muted-foreground)]">
+              Currency
+              <input
+                type="text"
+                maxLength={3}
+                value={importCurrency}
+                onChange={(event) => setImportCurrency(event.target.value.toUpperCase())}
+                className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 font-mono text-xs text-[var(--foreground)]"
+              />
+            </label>
+
+            <label className="block text-xs text-[var(--muted-foreground)]">
+              Source scale
+              <select
+                value={scaleMultiplier}
+                onChange={(event) => setScaleMultiplier(Number(event.target.value))}
+                className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
+              >
+                {SOURCE_SCALES.map((scale) => (
+                  <option key={scale.value} value={scale.value}>
+                    {scale.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="flex items-end">
+              <button
+                type="submit"
+                disabled={savingStatement || isPartialPreview}
+                className="w-full rounded-lg bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-[var(--primary-foreground)] hover:opacity-95 disabled:opacity-50"
+              >
+                {savingStatement ? "Saving..." : "Save statement to Corporate Finance"}
               </button>
-              <span className="text-[11px] text-[var(--muted-foreground)]">
-                Storage: {fileData.sourceMode === "supabase" ? "Private Supabase" : "Temporary session memory"}
-              </span>
             </div>
-            {fileData.rowCount > fileData.rows.length ? (
-              <p className="text-xs text-amber-700 dark:text-amber-300">
-                This preview is partial ({fileData.rows.length} of {fileData.rowCount} rows); partial imports are blocked.
-              </p>
-            ) : null}
-            {saveNotice ? (
-              <p role="status" className="text-xs text-[var(--foreground)]">{saveNotice}</p>
-            ) : null}
-          </div>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold text-[var(--foreground)]">{fileData.filename}</p>
-              <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
-                {fileData.period} · {fileData.currency} · {fileData.rowCount.toLocaleString()} rows
-                {fileData.rowCount > fileData.rows.length ? " (preview is limited to 200 rows)" : ""}
-              </p>
+          </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+            <div className="flex items-center gap-2">
+              <FileSpreadsheet className="h-4 w-4 text-[var(--primary)]" />
+              <span>
+                {fileData.activeSheetName ? `Sheet: ${fileData.activeSheetName}` : "Tabular statement"} ·{" "}
+                {fileData.rows.length.toLocaleString()} rows in preview
+              </span>
             </div>
             {fileData.statementSheets && fileData.statementSheets.length > 1 ? (
               <label className="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
@@ -515,7 +513,9 @@ export function CorporateFileWorkspace() {
                   className="max-w-full rounded-lg border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--foreground)]"
                 >
                   {fileData.statementSheets.map((sheet) => (
-                    <option key={sheet.name} value={sheet.name}>{sheet.name}</option>
+                    <option key={sheet.name} value={sheet.name}>
+                      {sheet.name}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -533,15 +533,13 @@ export function CorporateFileWorkspace() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary-surface)] p-3">
               <p className="text-[11px] text-[var(--muted-foreground)]">Rows available</p>
-              <p className="mt-1 text-lg font-semibold text-[var(--foreground)]">{fileData.rowCount.toLocaleString()}</p>
+              <p className="mt-1 text-lg font-semibold text-[var(--foreground)]">
+                {fileData.rowCount.toLocaleString()}
+              </p>
             </div>
             <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary-surface)] p-3">
               <label htmlFor="corporate-amount-column" className="text-[11px] text-[var(--muted-foreground)]">
-                {fileData.fileType === "pdf"
-                  ? "Raw column sum (not a statement metric)"
-                  : fileData.rowCount > fileData.rows.length
-                    ? `Preview total (${fileData.rows.length} rows)`
-                    : "Total this numeric column"}
+                Total this numeric column
               </label>
               <select
                 id="corporate-amount-column"
@@ -550,7 +548,9 @@ export function CorporateFileWorkspace() {
                 className="mt-1 block max-w-full rounded border border-[var(--border)] bg-[var(--input)] px-2 py-1 text-xs text-[var(--foreground)]"
               >
                 {fileData.headers.map((header) => (
-                  <option key={header} value={header}>{header}</option>
+                  <option key={header} value={header}>
+                    {header}
+                  </option>
                 ))}
               </select>
               <p className="mt-1 truncate text-sm font-semibold text-[var(--foreground)]">
@@ -559,11 +559,15 @@ export function CorporateFileWorkspace() {
             </div>
             <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary-surface)] p-3">
               <p className="text-[11px] text-[var(--muted-foreground)]">Positive values in preview</p>
-              <p className="mt-1 text-lg font-semibold text-[var(--positive)]">{positiveRows.toLocaleString()}</p>
+              <p className="mt-1 text-lg font-semibold text-[var(--positive)]">
+                {positiveRows.toLocaleString()}
+              </p>
             </div>
             <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary-surface)] p-3">
               <p className="text-[11px] text-[var(--muted-foreground)]">Negative values in preview</p>
-              <p className="mt-1 text-lg font-semibold text-[var(--negative)]">{negativeRows.toLocaleString()}</p>
+              <p className="mt-1 text-lg font-semibold text-[var(--negative)]">
+                {negativeRows.toLocaleString()}
+              </p>
             </div>
           </div>
 
@@ -583,7 +587,9 @@ export function CorporateFileWorkspace() {
               <thead className="sticky top-0 bg-[var(--table-header)] text-[var(--muted-foreground)]">
                 <tr>
                   {fileData.headers.map((header) => (
-                    <th key={header} className="px-3 py-2 font-semibold">{header}</th>
+                    <th key={header} className="px-3 py-2 font-semibold">
+                      {header}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -591,29 +597,72 @@ export function CorporateFileWorkspace() {
                 {filteredRows.slice(0, 50).map((row, index) => (
                   <tr key={`${fileData.fileId}-${index}`} className="text-[var(--foreground)]">
                     {fileData.headers.map((header) => (
-                      <td key={header} className="max-w-xs truncate px-3 py-2">{String(row[header] ?? "—")}</td>
+                      <td key={header} className="max-w-xs truncate px-3 py-2">
+                        {String(row[header] ?? "—")}
+                      </td>
                     ))}
                   </tr>
                 ))}
-                {filteredRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={fileData.headers.length} className="px-3 py-6 text-center text-[var(--muted-foreground)]">
-                      No rows match your filter.
-                    </td>
-                  </tr>
-                ) : null}
               </tbody>
             </table>
           </div>
-          <p className="text-[11px] text-[var(--muted-foreground)]">
-            Showing {Math.min(filteredRows.length, 50)} of {filteredRows.length.toLocaleString()} matching rows.
-          </p>
         </>
       ) : (
         <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--secondary-surface)] px-4 py-5 text-xs text-[var(--muted-foreground)]">
           No financial file is loaded. Upload a CSV, Excel workbook, or text-based PDF statement above to replace the demo-only sample with inspectable data.
         </div>
       )}
+
+      {latestStatement ? (
+        <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--secondary-surface)] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[var(--foreground)]">
+              Normalized Statement Summary ({latestStatement.period})
+            </h3>
+            <span className="text-[11px] text-[var(--muted-foreground)]">
+              {normalizedStatements.length} period(s) normalized
+            </span>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
+              <p className="text-[11px] text-[var(--muted-foreground)]">Revenue</p>
+              <p className="mt-0.5 font-mono text-sm font-semibold text-[var(--foreground)]">
+                {formatCurrency(latestStatement.revenue, latestStatement.currency)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
+              <p className="text-[11px] text-[var(--muted-foreground)]">Gross Profit</p>
+              <p className="mt-0.5 font-mono text-sm font-semibold text-[var(--foreground)]">
+                {formatCurrency(latestStatement.grossProfit, latestStatement.currency)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
+              <p className="text-[11px] text-[var(--muted-foreground)]">Operating Profit (EBIT)</p>
+              <p className="mt-0.5 font-mono text-sm font-semibold text-[var(--foreground)]">
+                {formatCurrency(latestStatement.operatingProfit, latestStatement.currency)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
+              <p className="text-[11px] text-[var(--muted-foreground)]">Net Income</p>
+              <p className="mt-0.5 font-mono text-sm font-semibold text-[var(--foreground)]">
+                {formatCurrency(latestStatement.netIncome, latestStatement.currency)}
+              </p>
+            </div>
+          </div>
+          {reconciliations.length > 0 ? (
+            <div className="space-y-1 text-xs">
+              {reconciliations.slice(0, 4).map((chk, idx) => (
+                <p
+                  key={`${chk.code}-${idx}`}
+                  className={chk.passed ? "text-[var(--positive)]" : "text-[var(--negative)]"}
+                >
+                  {chk.passed ? "✓" : "!"} {chk.message}
+                </p>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="space-y-3 rounded-xl border border-[var(--border)] p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -634,6 +683,7 @@ export function CorporateFileWorkspace() {
                   <th className="px-3 py-2 font-semibold">Statement</th>
                   <th className="px-3 py-2 font-semibold">Period</th>
                   <th className="px-3 py-2 font-semibold">Line Item</th>
+                  <th className="px-3 py-2 font-semibold">Category</th>
                   <th className="px-3 py-2 text-right font-semibold">Amount</th>
                   <th className="px-3 py-2 font-semibold">Source</th>
                 </tr>
@@ -641,9 +691,14 @@ export function CorporateFileWorkspace() {
               <tbody className="divide-y divide-[var(--border)]">
                 {actuals.slice(0, 100).map((actual) => (
                   <tr key={actual.id} className="text-[var(--foreground)]">
-                    <td className="px-3 py-2">{actual.statement_type.replace("corporate_", "").replace(/_/g, " ")}</td>
+                    <td className="px-3 py-2">
+                      {actual.statement_type.replace("corporate_", "").replace(/_/g, " ")}
+                    </td>
                     <td className="px-3 py-2">{actual.period_label}</td>
                     <td className="px-3 py-2">{actual.line_item}</td>
+                    <td className="px-3 py-2 text-[var(--muted-foreground)]">
+                      {actual.account_category || "Auto-mapped"}
+                    </td>
                     <td className="px-3 py-2 text-right font-mono">
                       {formatCurrency(Number(actual.amount), actual.currency)}
                     </td>
@@ -657,9 +712,6 @@ export function CorporateFileWorkspace() {
           <p className="text-xs text-[var(--muted-foreground)]">
             No saved actuals yet. Review a complete statement above and save it to this workspace.
           </p>
-        ) : null}
-        {actuals.length > 100 ? (
-          <p className="text-[11px] text-[var(--muted-foreground)]">Showing the 100 most recent values.</p>
         ) : null}
       </div>
     </section>

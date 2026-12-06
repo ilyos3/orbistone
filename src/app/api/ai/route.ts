@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { calculateFundamentalMetrics, calculatePortfolioAnalytics } from "@/lib/finance/calculationEngine";
+import { calculateFundamentalMetrics } from "@/lib/finance/calculationEngine";
 import { runDcfValuation } from "@/lib/finance/dcf";
 import { calculateWacc } from "@/lib/finance/wacc";
+import { getServerAuthContext } from "@/lib/server/authGuard";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,7 @@ const AiRequestSchema = z.object({
   context: z
     .object({
       symbol: z.string().optional(),
+      companyId: z.string().uuid().optional().nullable(),
       dcfInputs: z
         .object({
           baseFreeCashFlow: z.number(),
@@ -104,6 +107,44 @@ export async function POST(req: NextRequest) {
   }
 
   const hasVerifiedInputs = Object.keys(computedMetrics).length > 0;
+
+  if (hasVerifiedInputs) {
+    try {
+      const auth = await getServerAuthContext();
+      if (auth.authenticated && auth.userId) {
+        const supabase = await createSupabaseServerClient();
+        if (supabase) {
+          const companyId = context?.companyId ?? null;
+          const { data: runRow } = await supabase
+            .from("calculation_runs")
+            .insert({
+              owner_user_id: auth.userId,
+              company_id: companyId,
+              run_type: `ai_${agent}`,
+              input_summary: {
+                symbol: context?.symbol ?? null,
+                promptPreview: prompt.slice(0, 200),
+              },
+              output_summary: computedMetrics,
+            })
+            .select("id")
+            .single();
+
+          await supabase.from("financial_audit_log").insert({
+            owner_user_id: auth.userId,
+            company_id: companyId,
+            action: "AI_CALCULATION_RUN",
+            entity_type: "calculation_runs",
+            entity_id: runRow?.id ?? null,
+            details: { agent, symbol: context?.symbol ?? null },
+          });
+        }
+      }
+    } catch {
+      // Non-blocking audit logging
+    }
+  }
+
   const uncertaintyNote = hasVerifiedInputs
     ? "Outputs depend on user-supplied assumptions, historical accuracy, and market regimes; verify primary filings before decision-making."
     : "No structured financial dataset or calculation payload was attached to this request; only general methodological guidance is provided without inventing company figures.";

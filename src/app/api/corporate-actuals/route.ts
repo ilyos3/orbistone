@@ -1,12 +1,23 @@
 import { NextResponse } from "next/server";
 import { getServerAuthContext } from "@/lib/server/authGuard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  adaptDbActualsToCanonical,
+  buildNormalizedPeriodStatements,
+  reconcilePeriodStatement,
+  type DbCorporateActualRow,
+} from "@/lib/financial-data";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   const auth = await getServerAuthContext();
   if (!auth.supabaseConfigured) {
     return NextResponse.json(
-      { error: "Corporate actuals require configured Supabase authentication and storage.", code: "SUPABASE_NOT_CONFIGURED" },
+      {
+        error: "Corporate actuals require configured Supabase authentication and storage.",
+        code: "SUPABASE_NOT_CONFIGURED",
+      },
       { status: 503 }
     );
   }
@@ -40,11 +51,24 @@ export async function GET() {
     );
   }
 
-  return NextResponse.json({
-    ok: true,
-    actuals: data ?? [],
-    dataOrigin: "UPLOADED_FILE",
-  }, {
-    headers: { "Cache-Control": "private, no-store" },
-  });
+  const rawRows = (data ?? []) as DbCorporateActualRow[];
+  const canonical = adaptDbActualsToCanonical(rawRows);
+  const normalizedStatements = buildNormalizedPeriodStatements(canonical);
+  const reconciliations = normalizedStatements.flatMap((stmt) =>
+    reconcilePeriodStatement(stmt)
+  );
+
+  return NextResponse.json(
+    {
+      ok: true,
+      actuals: rawRows,
+      canonicalRecords: canonical,
+      normalizedStatements,
+      reconciliations,
+      dataOrigin: "UPLOADED_FILE",
+    },
+    {
+      headers: { "Cache-Control": "private, no-store" },
+    }
+  );
 }
