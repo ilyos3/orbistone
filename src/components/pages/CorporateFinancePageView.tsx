@@ -198,7 +198,7 @@ export function CorporateFinancePageView() {
   return (
     <div className="space-y-6">
       <Card
-        title="08 · Corporate Finance & FP&A Command Center"
+        title="08 · Corporate Finance & FP&A Command Center · Engine v2.1"
         subtitle="Upload any company financial file (Excel, CSV, PDF, JSON) for instant P&L analysis, cost optimization, and AI-driven scenario updates"
         action={
           rows.length > 0 ? (
