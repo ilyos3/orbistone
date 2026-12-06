@@ -401,8 +401,8 @@ export function CorporateFinancePageView() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border-subtle)]">
-                      {intelligence.costInsights.map((item) => (
-                        <tr key={item.lineItem} className="hover:bg-[var(--bg-muted)]/40">
+                      {intelligence.costInsights.map((item, idx) => (
+                      <tr key={`${item.lineItem}-${idx}`} className="hover:bg-[var(--bg-muted)]/40">
                           <td className="px-4 py-2.5">
                             <div className="font-semibold text-[var(--text-primary)]">{item.lineItem}</div>
                             <div className="text-[11px] text-[var(--text-secondary)]">{item.rationale}</div>
